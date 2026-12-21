@@ -49,6 +49,8 @@ known-first-party = ["safariops_core", "safariops_api", "safariops_bo", "tests",
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S608", "PLR0915", "PLC0415", "PT018", "SIM117"]
 "conftest.py" = ["PLC0415"]
+# Seeded, reproducible synthetic data: random.Random is the point, not a security risk.
+"packages/safariops_core/src/safariops_core/synthetic/**" = ["S311"]
 # Read-only mirrors of Alembic tables: nullable columns stay nullable, no __str__ needed.
 "services/backoffice/src/safariops_bo/ops/models.py" = ["DJ001", "DJ008"]
 "services/backoffice/backoffice_tests/**" = ["S101", "S105", "S106", "PLC0415", "PT018"]

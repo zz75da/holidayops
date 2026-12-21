@@ -1,0 +1,191 @@
+"""Extractor: validation, re-ask, grounding and confidence, checked over the whole dataset."""
+
+import json
+from datetime import date
+from typing import Any
+
+import pytest
+
+from safariops_core.domain.catalog import CAMPS
+from safariops_core.extraction.alignment import MatchKind
+from safariops_core.extraction.extractor import (
+    CampRef,
+    EmailText,
+    Extractor,
+    build_system_prompt,
+    compose_source,
+)
+from safariops_core.extraction.llm import FakeLLMClient, LLMError, LLMRequest
+from safariops_core.synthetic.emails import GoldEmail, generate
+
+CAMP_REFS = [CampRef(c.code, c.name) for c in CAMPS]
+EMAIL = EmailText(
+    subject="Booking request",
+    body=(
+        "Hello,\n\nWe would like to book at Savanna Kopje Camp from 12 to 16 March 2027, "
+        "for two adults and 1 child. Mia has a severe peanut allergy.\n\nKind regards,\n"
+        "Emily Carter"
+    ),
+    received_on=date(2027, 1, 10),
+    language="en",
+)
+
+
+def _answer(**overrides: Any) -> str:
+    answer: dict[str, Any] = {
+        "category": {"value": "new_booking", "quote": "We would like to book"},
+        "client_name": {"value": "Emily Carter", "quote": "Emily Carter"},
+        "camp_code": {"value": "KOP", "quote": "Savanna Kopje Camp"},
+        "check_in": {"value": "2027-03-12", "quote": "from 12 to 16 March 2027"},
+        "check_out": {"value": "2027-03-16", "quote": "from 12 to 16 March 2027"},
+        "adults": {"value": 2, "quote": "two adults"},
+        "children": {"value": 1, "quote": "1 child"},
+        "dossier_reference": {"value": None, "quote": None},
+        "health": [
+            {
+                "kind": "allergy",
+                "label": "peanut",
+                "severity": "severe",
+                "traveller": "Mia",
+                "quote": "Mia has a severe peanut allergy",
+            }
+        ],
+    }
+    answer.update(overrides)
+    return json.dumps(answer)
+
+
+def _run(*answers: str) -> Any:
+    return Extractor(FakeLLMClient(list(answers)), CAMP_REFS).run(EMAIL)
+
+
+def test_clean_answer_is_fully_grounded() -> None:
+    outcome = _run(_answer())
+    result = outcome.result
+    assert result.ok
+    assert result.attempts == 1
+    assert result.min_confidence == 1.0
+    assert outcome.source == compose_source(EMAIL.subject, EMAIL.body)
+    for name, f in result.fields.items():
+        if f.present:
+            assert f.match is MatchKind.EXACT, name
+            assert outcome.source[f.start : f.end] == f.quote, name
+    assert result.value("dossier_reference") is None
+    assert result.field("dossier_reference").confidence is None
+    assert result.health[0].confidence == 1.0
+
+
+def test_invalid_answer_is_re_asked_with_the_error() -> None:
+    client = FakeLLMClient(["not json", _answer()])
+    outcome = Extractor(client, CAMP_REFS).run(EMAIL)
+    assert outcome.result.ok
+    assert outcome.result.attempts == 2
+    assert "previous answer was invalid" in client.requests[1].prompt
+
+
+def test_two_invalid_answers_fail_the_extraction() -> None:
+    result = _run('{"adults": {"value": -3}}', '{"health": [{"kind": "x"}]}').result
+    assert not result.ok
+    assert result.attempts == 2
+    assert result.error
+    assert result.min_confidence == 0.0
+
+
+def test_llm_error_fails_without_retry() -> None:
+    def boom(_request: LLMRequest) -> str:
+        raise LLMError("down")
+
+    result = Extractor(FakeLLMClient(boom), CAMP_REFS).run(EMAIL).result
+    assert not result.ok
+    assert result.error == "down"
+    assert result.attempts == 1
+
+
+def test_hallucinated_quote_gets_zero_confidence() -> None:
+    result = _run(_answer(camp_code={"value": "CRT", "quote": "Savanna Crater Lodge"})).result
+    camp = result.field("camp_code")
+    assert camp.confidence == 0.0
+    assert "quote_not_found" in camp.issues
+    assert result.min_confidence == 0.0
+
+
+def test_value_missing_from_its_quote_is_penalised() -> None:
+    result = _run(_answer(adults={"value": 3, "quote": "two adults"})).result
+    adults = result.field("adults")
+    assert adults.confidence == 0.5
+    assert "value_not_in_quote" in adults.issues
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "issue"),
+    [
+        ("camp_code", {"value": "XYZ", "quote": "Savanna Kopje Camp"}, "unknown_camp_code"),
+        ("check_in", {"value": "12/03/2027", "quote": "12 to 16 March"}, "invalid_date"),
+        ("dossier_reference", {"value": "42", "quote": "Hello"}, "invalid_reference_format"),
+    ],
+)
+def test_invalid_values_get_zero_confidence(field: str, value: Any, issue: str) -> None:
+    result = _run(_answer(**{field: value})).result
+    assert result.field(field).confidence == 0.0
+    assert issue in result.field(field).issues
+
+
+def test_value_without_quote_is_flagged() -> None:
+    result = _run(_answer(client_name={"value": "Emily Carter", "quote": None})).result
+    assert result.field("client_name").confidence == 0.0
+    assert "missing_quote" in result.field("client_name").issues
+
+
+def test_wrong_date_in_a_real_quote_is_penalised() -> None:
+    result = _run(_answer(check_out={"value": "2027-03-18", "quote": "16 March 2027"})).result
+    assert result.field("check_out").confidence == 0.5
+
+
+def test_payload_keeps_health_apart_for_the_api() -> None:
+    payload = _run(_answer()).result.to_payload()
+    assert set(payload) == {"fields", "health", "meta"}
+    assert payload["health"][0]["label"] == "peanut"
+    assert "health" not in payload["fields"]
+    json.dumps(payload)  # JSON-serialisable
+
+
+def test_system_prompt_lists_camps_and_received_date() -> None:
+    prompt = build_system_prompt(CAMP_REFS, date(2027, 1, 10))
+    assert "KOP: Savanna Kopje Camp" in prompt
+    assert "2027-01-10" in prompt
+    assert "Never guess" in prompt
+
+
+# --------------------------------------------------------------------- dataset-wide oracle
+def _oracle(gold: GoldEmail) -> str:
+    """What a perfect model would answer: the gold labels."""
+    answer: dict[str, Any] = dict(gold.fields)
+    answer["health"] = gold.health
+    return json.dumps(answer, ensure_ascii=False)
+
+
+EXPECTED_PENALTIES = {
+    # Tags under which a correct value legitimately cannot be read back from its quote.
+    "check_out": "derived_checkout",
+    "adults": "implicit_pax",
+    "client_name": "no_accents",
+}
+
+
+@pytest.mark.parametrize("gold", generate(), ids=lambda g: g.id)
+def test_gold_labels_are_grounded_exactly(gold: GoldEmail) -> None:
+    email = EmailText(gold.subject, gold.body, date.fromisoformat(gold.received_on))
+    outcome = Extractor(FakeLLMClient([_oracle(gold)]), CAMP_REFS).run(email)
+    result = outcome.result
+    assert result.ok
+    for name, field in result.fields.items():
+        assert field.value == gold.fields[name]["value"], name
+        if not field.present:
+            continue
+        assert field.match is MatchKind.EXACT, name
+        assert outcome.source[field.start : field.end] == gold.fields[name]["quote"]
+        if field.issues:
+            assert field.issues == ["value_not_in_quote"], (name, field.issues)
+            assert EXPECTED_PENALTIES.get(name) in gold.tags, (name, gold.tags)
+    assert len(result.health) == len(gold.health)
+    assert all(h.match is MatchKind.EXACT for h in result.health)
