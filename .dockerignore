@@ -1,0 +1,21 @@
+# Keep build contexts small and never send secrets to the Docker daemon.
+.git
+.env
+.env.*
+secrets
+**/__pycache__
+**/*.pyc
+.venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+htmlcov
+.coverage*
+data
+evaluation
+docs
+tests
+services/backoffice/backoffice_tests
+services/backoffice/staticfiles
+pipelines
+**/node_modules

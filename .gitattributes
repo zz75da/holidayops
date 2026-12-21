@@ -1,0 +1,7 @@
+# Normalise line endings: LF everywhere (shell scripts run inside Linux containers),
+# CRLF only for Windows-native scripts.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.pdf binary
+*.xlsx binary
+*.png binary
