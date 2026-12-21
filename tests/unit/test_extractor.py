@@ -219,3 +219,22 @@ def test_ood_gold_labels_are_grounded_exactly(gold: GoldEmail) -> None:
         if field.present:
             assert field.match is MatchKind.EXACT, name
             assert "quote_not_found" not in field.issues
+
+
+def test_schema_requires_every_key_so_the_model_must_quote() -> None:
+    from safariops_core.extraction.schema import LLMExtraction
+
+    schema = LLMExtraction.model_json_schema()
+    assert set(schema["required"]) == set(json.loads(_answer()))
+    for name in ("LLMText", "LLMInt", "LLMCategory"):
+        assert schema["$defs"][name]["required"] == ["value", "quote"]
+    assert "quote" in schema["$defs"]["LLMHealthItem"]["required"]
+
+
+def test_answer_without_quotes_is_re_asked() -> None:
+    no_quotes = json.loads(_answer())
+    del no_quotes["category"]["quote"]
+    client = FakeLLMClient([json.dumps(no_quotes), _answer()])
+    result = Extractor(client, CAMP_REFS).run(EMAIL).result
+    assert result.ok
+    assert result.attempts == 2

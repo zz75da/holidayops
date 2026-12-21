@@ -106,8 +106,20 @@ def test_health_false_positive_is_counted() -> None:
     gold = next(e for e in email_data.generate() if not e.health)
     answer = json.loads(_oracle(gold))
     answer["health"] = [
-        {"kind": "allergy", "label": "x", "severity": "mild", "quote": "Subject"},
-        {"kind": "allergy", "label": "y", "severity": "mild", "quote": "not in the email at all"},
+        {
+            "kind": "allergy",
+            "label": "x",
+            "severity": "mild",
+            "traveller": None,
+            "quote": "Subject",
+        },
+        {
+            "kind": "allergy",
+            "label": "y",
+            "severity": "mild",
+            "traveller": None,
+            "quote": "not in the email at all",
+        },
     ]
     outcome = Extractor(FakeLLMClient([json.dumps(answer)]), bench.CAMP_REFS).run(
         bench.email_text(gold)

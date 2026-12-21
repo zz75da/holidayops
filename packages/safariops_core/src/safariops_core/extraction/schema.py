@@ -28,42 +28,44 @@ FIELD_NAMES = (
 
 
 class _Strict(BaseModel):
+    # Every key is *required* (nullable, no default): Ollama's schema-constrained decoding only
+    # forces required keys, so an optional "quote" lets the model skip grounding altogether.
     model_config = ConfigDict(extra="ignore")
 
 
 class LLMText(_Strict):
-    value: str | None = None
-    quote: str | None = None
+    value: str | None
+    quote: str | None
 
 
 class LLMInt(_Strict):
-    value: int | None = Field(default=None, ge=0, le=60)
-    quote: str | None = None
+    value: int | None = Field(ge=0, le=60)
+    quote: str | None
 
 
 class LLMCategory(_Strict):
-    value: RequestCategory | None = None
-    quote: str | None = None
+    value: RequestCategory | None
+    quote: str | None
 
 
 class LLMHealthItem(_Strict):
     kind: HealthKind
     label: str = Field(min_length=1, max_length=120)
-    severity: Severity = Severity.UNKNOWN
-    traveller: str | None = None
-    quote: str | None = None
+    severity: Severity
+    traveller: str | None
+    quote: str = Field(min_length=1)  # a health item without evidence is not accepted
 
 
 class LLMExtraction(_Strict):
-    category: LLMCategory = Field(default_factory=LLMCategory)
-    client_name: LLMText = Field(default_factory=LLMText)
-    camp_code: LLMText = Field(default_factory=LLMText)
-    check_in: LLMText = Field(default_factory=LLMText)
-    check_out: LLMText = Field(default_factory=LLMText)
-    adults: LLMInt = Field(default_factory=LLMInt)
-    children: LLMInt = Field(default_factory=LLMInt)
-    dossier_reference: LLMText = Field(default_factory=LLMText)
-    health: list[LLMHealthItem] = Field(default_factory=list)
+    category: LLMCategory
+    client_name: LLMText
+    camp_code: LLMText
+    check_in: LLMText
+    check_out: LLMText
+    adults: LLMInt
+    children: LLMInt
+    dossier_reference: LLMText
+    health: list[LLMHealthItem] = Field(max_length=12)
 
 
 class Grounding(BaseModel):

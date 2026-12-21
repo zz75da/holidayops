@@ -32,7 +32,7 @@ DOSSIER_REFERENCE = re.compile(r"^SO-\d{4}-\d{5}$")
 # Confidence multiplier when the value cannot be found in its own quote.
 INCONSISTENT_PENALTY = 0.5
 
-PROMPT_VERSION = "2026-12-21.2"  # .2: email wrapped as untrusted data
+PROMPT_VERSION = "2026-12-21.3"  # .2 untrusted-data wrapper; .3 all schema keys required
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,8 @@ Fields:
 - dossier_reference: an existing booking reference like SO-2027-00042, else null.
 - health: every allergy, intolerance, dietary preference or mobility need mentioned, with the
   traveller's name when given and a severity (mild, moderate, severe, anaphylactic, unknown).
-  Do not list anything the email says is absent ("no allergies")."""
+  Do not list anything the email says is absent ("no allergies"); when there is no health
+  information at all, return an empty list. Every item needs its exact quote."""
 
 
 def _parse_date(value: str | None) -> date | None:
