@@ -28,7 +28,7 @@ document differ: **edit both together**.
 | quote.view | A | - | - | - | A | A | - | C | - |
 | quote.create | A | - | - | - | - | A | - | - | - |
 | invoice.view | - | - | - | - | - | A | - | - | - |
-| rate.view | A | - | - | - | - | - | A | C | - |
+| rate.view | A | - | - | - | - | A | A | C | - |
 | rate.approve | - | - | - | - | - | - | A | - | - |
 | recon.view | - | - | - | - | - | A | - | C | - |
 | recon.handle | - | - | - | - | - | A | - | - | - |
@@ -71,7 +71,8 @@ Allergies are **health data**. Levels:
   anonymous** counts (adults / children per camp and per night), with no name, age or
   health information. It feeds supply forecasting (phase 5).
 - **Finance** has no access to requests (customer emails); it works on dossiers,
-  quotes, invoices and reconciliation, plus its own task queue.
+  quotes, invoices and reconciliation, plus its own task queue, and reads rates (read-only)
+  to check invoices against contracts. It never approves rates.
 - An object **without a camp** (e.g. an email whose destination is not known yet) is only
   visible through an `A` grant.
 - **Service accounts** (worker, Airflow, Zoho sync) authenticate with an API key whose
@@ -82,9 +83,9 @@ Allergies are **health data**. Levels:
   on `ops.traveller_health`. Health data is only reachable through the API, which logs
   every read.
 
-## Decisions to revisit
+## Decisions log
 
-Rows added during phase 1 that were not in the plan's original matrix (please confirm):
-`request.create`, `dossier.edit`, `invoice.view`, `headcount.view` for camp managers.
-Phase-1 interpretations: Finance keeps its own `finance` task queue but no longer has
-`rate.view`; F&B sees the `flag` outside the time window.
+- Phase 1 review: `request.create`, `dossier.edit`, `invoice.view`, `headcount.view` (Purchasing
+  all camps, camp managers own camps) approved; F&B sees the `flag` outside the 7-day window.
+- Phase 1 review: **Finance keeps read-only `rate.view` (all camps)** to check invoices against
+  contracts (`WRONG_CHANNEL_RATE`, reconciliation). Only Purchasing has `rate.approve`.

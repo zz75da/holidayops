@@ -91,9 +91,23 @@ git clone https://github.com/zz75da/safariops.git; cd safariops
 | http://localhost:8000/docs | API (OpenAPI) |
 | http://localhost:8025 | Mailpit |
 
-**Demo users**: `resa`, `fnb.kop`, `fnb.crt`, `hk.kop`, `act.kop`, `guest`, `finance`,
-`purchasing`, `manager.kop`, `admin`. Their password is the `DEMO_USER_PASSWORD` value that
-`init-env` generated in your `.env`.
+## Demo accounts
+
+Created by `.\tasks.ps1 seed`. **Password**: the `DEMO_USER_PASSWORD` value that `init-env`
+generated in your local `.env` (it is never written in the repository or printed by the tasks).
+
+| Username | Role | Camps | Typical view |
+|---|---|---|---|
+| `resa` | Reservations | all | requests to validate, all dossiers, full health data |
+| `fnb.kop` | F&B (restauration) | KOP | KOP F&B queue; allergy details from 7 days before arrival |
+| `fnb.crt` | F&B | CRT | CRT F&B queue (stay in 60 days: flag only) |
+| `hk.kop` | Housekeeping | KOP | KOP housekeeping queue; "dietary requirement to check" flag |
+| `act.kop` | Activities | KOP | KOP activities queue; flag only |
+| `guest` | Guest relations | all | requests and dossiers, no health data |
+| `finance` | Finance | all | dossiers, quotes, invoices, rates (read-only), reconciliation |
+| `purchasing` | Purchasing | KOP, BAO, RIV | rates (approval), anonymous guests per night, logistics queue |
+| `manager.kop` | Camp manager | KOP | everything about KOP, including health data |
+| `admin` | Admin | – | users and roles only; no business or health data |
 
 ## Commands
 
@@ -152,7 +166,7 @@ Standard modules are used: **Contacts** = client, **Deals** = safari dossier.
 .\tasks.ps1 check
 ```
 
-Phase 1: **281 tests**, 98 % coverage overall (`safariops_core` 99 %), ruff and mypy
+Phase 1: **282 tests**, 98 % coverage overall (`safariops_core` 99 %), ruff and mypy
 strict clean. Highlights:
 
 - `tests/permissions/`: the Markdown matrix is parsed and compared with the code; the real API
@@ -219,7 +233,7 @@ Docker Desktop, GPU 4 Go), avec des **données 100 % synthétiques**.
   simple indicateur pour Housekeeping et Activités, rien pour les autres (admin compris) ;
   chaque consultation est journalisée dans un journal d'audit non modifiable.
 - **Phase 1 terminée** : socle Docker Compose par profils, PostgreSQL, Alembic, API, back-office,
-  matrice de permissions, 281 tests (couverture 98 %), CI GitHub Actions, gitleaks, scripts
+  matrice de permissions, 282 tests (couverture 98 %), CI GitHub Actions, gitleaks, scripts
   OAuth Zoho (EU). Prochaines phases : extraction d'emails par LLM local avec citations
   vérifiées, tarifs et devis explicables, pipelines Airflow/dbt et démonstration de bout en bout.
 - Démarrage : `.\tasks.ps1 init-env`, `.\tasks.ps1 keys`, `.\tasks.ps1 up core`,

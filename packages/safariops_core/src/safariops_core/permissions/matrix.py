@@ -102,6 +102,8 @@ MATRIX: Final = MappingProxyType(
                 _X.QUOTE_VIEW: A,
                 _X.QUOTE_CREATE: A,
                 _X.INVOICE_VIEW: A,
+                # Read-only: check invoices against contracts (never approve rates).
+                _X.RATE_VIEW: A,
                 _X.RECON_VIEW: A,
                 _X.RECON_HANDLE: A,
             }

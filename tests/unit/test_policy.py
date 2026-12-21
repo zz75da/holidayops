@@ -53,6 +53,16 @@ def test_request_view_scope(
     assert is_allowed(user(role, *camps), Action.REQUEST_VIEW, camp=camp) is expected
 
 
+def test_finance_reads_rates_but_never_approves_them() -> None:
+    """Phase 1 review: Finance checks invoices against contracts; only Purchasing approves."""
+    finance = user(Role.FINANCE)
+    assert is_allowed(finance, Action.RATE_VIEW, camp="KOP")
+    assert visible_camps(finance, Action.RATE_VIEW) is None  # all camps
+    assert not can(finance, Action.RATE_APPROVE)
+    approvers = {r for r in Role if can(user(r, "KOP"), Action.RATE_APPROVE)}
+    assert approvers == {Role.PURCHASING}
+
+
 def test_department_restriction_on_tasks() -> None:
     hk = user(Role.HOUSEKEEPING, "KOP")
     assert is_allowed(hk, Action.TASK_UPDATE, camp="KOP", department=Department.HOUSEKEEPING)
