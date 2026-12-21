@@ -158,6 +158,10 @@ SafariOps tasks (.\tasks.ps1 <task>):
     test-unit             tests that need no database
     lint | format | typecheck | check (= lint + typecheck + test) | secrets-scan
 
+  Emails & AI
+    gen-emails            generate the synthetic multilingual email dataset (JSONL, gitignored)
+    review-sheet          write evaluation/review_sheet.csv (40 emails to grade by hand)
+
   Zoho CRM (optional; the local mock is used when ZOHO_* is empty)
     zoho-auth             exchange a Self Client grant code for a refresh token -> .env
     zoho-check            read-only check: current user + Contacts/Deals fields
@@ -166,7 +170,7 @@ SafariOps tasks (.\tasks.ps1 <task>):
     clean                 remove SafariOps containers, volumes, images and caches (this repo only)
     disk                  show Docker disk usage
 
-  Later phases: bench-llm (phase 2), demo (phase 4)
+  Later: bench-llm (phase 2, needs pulled models), demo (phase 4)
 '@ | Write-Host
 }
 
@@ -380,6 +384,8 @@ function Invoke-Task {
             'zoho-check' { Invoke-ZohoCheck }
             'clean' { Invoke-Clean }
             'disk' { Invoke-Native docker @('system', 'df') }
+            'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'safariops_core.synthetic', 'emails') }
+            'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'safariops_core.synthetic', 'review-sheet') }
             'bench-llm' { Write-Warning 'bench-llm arrives in phase 2 (Emails & AI).' }
             'demo' { Write-Warning 'demo arrives in phase 4 (Data).' }
             default { Show-Help; throw "Unknown task '$Task'." }

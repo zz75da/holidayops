@@ -1,0 +1,686 @@
+﻿email_id,split,language,category,tags,email_text,extracted_labels,correct?,comment
+en-003,dev,en,other,,"Subject: Question
+
+Good morning,
+
+Could you recommend a photography guide? We are planning a trip later this year.
+
+Many thanks,
+James Whitfield","category: other  <- ""Could you recommend a photography guide""
+client_name: James Whitfield  <- ""James Whitfield""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: -
+health: -",,
+en-006,dev,en,new_booking,derived_checkout health severe_health,"Subject: Booking request
+
+Hi there,
+
+We would like to book at the Kopje camp, 3 nights from 1 November 2027, for two adults and 2 children. Mia is coeliac, strictly gluten-free please.
+
+Best wishes,
+Marcus Reid","category: new_booking  <- ""We would like to book""
+client_name: Marcus Reid  <- ""Marcus Reid""
+camp_code: KOP  <- ""the Kopje camp""
+check_in: 2027-11-01  <- ""3 nights from 1 November 2027""
+check_out: 2027-11-04  <- ""3 nights from 1 November 2027""
+adults: 2  <- ""two adults""
+children: 2  <- ""2 children""
+dossier_reference: -
+health: intolerance / gluten (coeliac) / severe / Mia  <- ""Mia is coeliac, strictly gluten-free please""",,
+en-008,dev,en,other,lowercase,"Subject: Question
+
+dear savanna team,
+
+do you organise private bush dinners? we are planning a trip later this year.
+
+best wishes,
+emily carter","category: other  <- ""do you organise private bush dinners""
+client_name: Emily Carter  <- ""emily carter""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: -
+health: -",,
+en-012,dev,en,modification,distractor_dates health severe_health signature_numbers,"Subject: Date change
+
+Hello,
+
+We need to change our booking SO-2027-00083 (Savanna Swamp Camp): instead of from 12 to 14 January 2028, we would now come arriving 5 January and leaving 7 January 2028. James has a severe peanut allergy (anaphylaxis, carries an EpiPen). James is lactose intolerant. Could you also arrange a balloon flight?
+
+Many thanks,
+James Whitfield
+Tel. +44 7700 900898","category: modification  <- ""We need to change our booking""
+client_name: James Whitfield  <- ""James Whitfield""
+camp_code: SWP  <- ""Savanna Swamp Camp""
+check_in: 2028-01-05  <- ""5 January""
+check_out: 2028-01-07  <- ""7 January 2028""
+adults: -
+children: -
+dossier_reference: SO-2027-00083  <- ""SO-2027-00083""
+health: allergy / peanut / anaphylactic / James  <- ""James has a severe peanut allergy (anaphylaxis, carries an EpiPen)""
+health: intolerance / lactose / mild / James  <- ""James is lactose intolerant""",,
+en-022,test,en,new_booking,health lowercase no_year severe_health signature_numbers,"Subject: Booking request
+
+hi there,
+
+we would like to book at the baobab, from 21 to 24 april, for 3 adults. sophie has a severe peanut allergy (anaphylaxis, carries an epipen).
+
+many thanks,
+sophie langley
+tel. +44 7700 900813","category: new_booking  <- ""we would like to book""
+client_name: Sophie Langley  <- ""sophie langley""
+camp_code: BAO  <- ""the baobab""
+check_in: 2027-04-21  <- ""from 21 to 24 april""
+check_out: 2027-04-24  <- ""from 21 to 24 april""
+adults: 3  <- ""3 adults""
+children: -
+dossier_reference: -
+health: allergy / peanut / anaphylactic / Sophie  <- ""sophie has a severe peanut allergy (anaphylaxis, carries an epipen)""",,
+en-027,test,en,new_booking,negated_health no_camp,"Subject: Availability and reservation
+
+Hello,
+
+We would like to book a safari camp in the Serengeti, from 3 to 8 October 2027, for 2 adults. No allergies or special diets in our group. We land at Kilimanjaro airport.
+
+Many thanks,
+Emily Carter","category: new_booking  <- ""We would like to book""
+client_name: Emily Carter  <- ""Emily Carter""
+camp_code: -
+check_in: 2027-10-03  <- ""from 3 to 8 October 2027""
+check_out: 2027-10-08  <- ""from 3 to 8 October 2027""
+adults: 2  <- ""2 adults""
+children: -
+dossier_reference: -
+health: -",,
+en-038,test,en,cancellation,quoted_thread,"Subject: Cancellation
+
+Good morning,
+
+Please cancel our booking (booking SO-2027-00321) at Savanna Baobab Camp. Unfortunately a family emergency came up.
+
+Best wishes,
+Sophie Langley
+
+> Savanna Collection wrote:
+> Thank you for staying at Savanna Migration Camp from 11 to 14 May 2026 with 4 adults.","category: cancellation  <- ""Please cancel our booking""
+client_name: Sophie Langley  <- ""Sophie Langley""
+camp_code: BAO  <- ""Savanna Baobab Camp""
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-00321  <- ""SO-2027-00321""
+health: -",,
+en-042,test,en,cancellation,quoted_thread typo,"Subject: Cancellation
+
+Dear Savanna team,
+
+Please cancel our booking (booking SO-2027-00353). Unfortunately a family emergency came up.
+
+Many thanks,
+Emily Carter
+
+> Saavnna Collection wrote:
+> Thank you for staying at Savanna Baobab Camp from 18 to 21 September 2026 with 4 adults.","category: cancellation  <- ""Please cancel our booking""
+client_name: Emily Carter  <- ""Emily Carter""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-00353  <- ""SO-2027-00353""
+health: -",,
+en-049,test,en,billing_question,signature_numbers,"Subject: Question about payment
+
+Dear Savanna team,
+
+The deposit on our invoice looks wrong (booking SO-2027-00400). Could you send a corrected version?
+
+Best wishes,
+Daniel Okonkwo
+Tel. +44 7700 900179","category: billing_question  <- ""The deposit on our invoice looks wrong""
+client_name: Daniel Okonkwo  <- ""Daniel Okonkwo""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-00400  <- ""SO-2027-00400""
+health: -",,
+en-058,test,en,new_booking,implicit_pax no_year,"Subject: Booking request
+
+Hi there,
+
+We would like to book at the Kopje camp, arriving on May 19th and leaving on May 23rd, for my husband and I. We land at Kilimanjaro airport.
+
+Best wishes,
+Sophie Langley","category: new_booking  <- ""We would like to book""
+client_name: Sophie Langley  <- ""Sophie Langley""
+camp_code: KOP  <- ""the Kopje camp""
+check_in: 2027-05-19  <- ""May 19th""
+check_out: 2027-05-23  <- ""May 23rd""
+adults: 2  <- ""my husband and I""
+children: -
+dossier_reference: -
+health: -",,
+fr-001,dev,fr,modification,distractor_dates health no_year severe_health,"Subject: Modification SO-2027-00463
+
+Bonjour à toute l'équipe,
+
+Pourrions-nous décaler notre séjour SO-2027-00463 (crater lodge) : au lieu de du 28 juillet au 2 août 2027, nous viendrions arrivée le 11 août, départ le 16 août. Élodie a une allergie sévère aux arachides (choc anaphylactique). Élodie se déplace en fauteuil roulant.
+
+Bien à vous,
+Élodie Lefèvre","category: modification  <- ""Pourrions-nous décaler notre séjour""
+client_name: Élodie Lefèvre  <- ""Élodie Lefèvre""
+camp_code: CRT  <- ""crater lodge""
+check_in: 2027-08-11  <- ""11 août""
+check_out: 2027-08-16  <- ""16 août""
+adults: -
+children: -
+dossier_reference: SO-2027-00463  <- ""SO-2027-00463""
+health: allergy / peanut / anaphylactic / Élodie  <- ""Élodie a une allergie sévère aux arachides (choc anaphylactique)""
+health: mobility / wheelchair / unknown / Élodie  <- ""Élodie se déplace en fauteuil roulant""",,
+fr-006,dev,fr,new_booking,no_year,"Subject: Disponibilités
+
+Bonjour,
+
+Nous souhaitons réserver au Crater Lodge, arrivée le 21 août, départ le 23 août, pour 3 adultes et un enfant.
+
+Cordialement,
+Inès Benali","category: new_booking  <- ""Nous souhaitons réserver""
+client_name: Inès Benali  <- ""Inès Benali""
+camp_code: CRT  <- ""Crater Lodge""
+check_in: 2027-08-21  <- ""21 août""
+check_out: 2027-08-23  <- ""23 août""
+adults: 3  <- ""3 adultes""
+children: 1  <- ""un enfant""
+dossier_reference: -
+health: -",,
+fr-007,dev,fr,new_booking,health severe_health,"Subject: Demande de réservation
+
+Madame, Monsieur,
+
+Pourriez-vous nous réserver au Savanna River Camp, arrivée le 14 novembre, départ le 19 novembre 2027, pour un adulte. Julien a une allergie sévère aux arachides (choc anaphylactique). Nous arrivons à Kilimandjaro.
+
+Merci d'avance,
+Julien Moreau","category: new_booking  <- ""Pourriez-vous nous réserver""
+client_name: Julien Moreau  <- ""Julien Moreau""
+camp_code: RIV  <- ""Savanna River Camp""
+check_in: 2027-11-14  <- ""14 novembre""
+check_out: 2027-11-19  <- ""19 novembre 2027""
+adults: 1  <- ""un adulte""
+children: -
+dossier_reference: -
+health: allergy / peanut / anaphylactic / Julien  <- ""Julien a une allergie sévère aux arachides (choc anaphylactique)""",,
+fr-011,dev,fr,other,,"Subject: Question
+
+Bonjour à toute l'équipe,
+
+Organisez-vous des dîners privés dans la brousse ? Nous préparons un voyage plus tard dans l'année.
+
+Merci d'avance,
+Inès Benali","category: other  <- ""Organisez-vous des dîners privés dans la brousse""
+client_name: Inès Benali  <- ""Inès Benali""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: -
+health: -",,
+fr-018,test,fr,modification,distractor_dates health no_accents no_year typo,"Subject: Changement de dates
+
+Bnojour a toute l'equipe,
+
+Pourrions-nous decaler notre sejour SO-2027-00573 (Swamp camp) : au lieu de du 10 au 16 novembre 2027, nous viendrions du 17 au 23 novembre. Julien est vegetarien. Pourriez-vous ajouter un vol en montgolfiere ?
+
+Merci d'avance,
+Julien Moreau","category: modification  <- ""Pourrions-nous decaler notre sejour""
+client_name: Julien Moreau  <- ""Julien Moreau""
+camp_code: SWP  <- ""Swamp camp""
+check_in: 2027-11-17  <- ""du 17 au 23 novembre""
+check_out: 2027-11-23  <- ""du 17 au 23 novembre""
+adults: -
+children: -
+dossier_reference: SO-2027-00573  <- ""SO-2027-00573""
+health: dietary_preference / vegetarian / unknown / Julien  <- ""Julien est vegetarien""",,
+fr-029,test,fr,new_booking,no_camp no_year,"Subject: Demande de réservation
+
+Bonjour à toute l'équipe,
+
+Je voudrais réserver un camp dans le Serengeti, arrivée le 22 mars, départ le 28 mars, pour 2 adultes.
+
+Bien à vous,
+Mathieu Girard","category: new_booking  <- ""Je voudrais réserver""
+client_name: Mathieu Girard  <- ""Mathieu Girard""
+camp_code: -
+check_in: 2028-03-22  <- ""22 mars""
+check_out: 2028-03-28  <- ""28 mars""
+adults: 2  <- ""2 adultes""
+children: -
+dossier_reference: -
+health: -",,
+fr-030,test,fr,new_booking,no_year,"Subject: Disponibilités
+
+Bonjour,
+
+Nous souhaitons réserver au Savanna Baobab Camp, arrivée le 11 décembre, départ le 14 décembre, pour trois adultes et 2 enfants.
+
+Bien à vous,
+Hugo Rousseau
+Kilima Journeys","category: new_booking  <- ""Nous souhaitons réserver""
+client_name: Hugo Rousseau  <- ""Hugo Rousseau""
+camp_code: BAO  <- ""Savanna Baobab Camp""
+check_in: 2027-12-11  <- ""11 décembre""
+check_out: 2027-12-14  <- ""14 décembre""
+adults: 3  <- ""trois adultes""
+children: 2  <- ""2 enfants""
+dossier_reference: -
+health: -",,
+fr-031,test,fr,billing_question,typo,"Subject: Facture SO-2027-00645
+
+Madame, Monsieur,
+
+J'ai une question sur la facture (dossier SO-2027-00645). Pourriez-vous envoyer une verison corrigée ?
+
+Merci d'avance,
+Élodie Lefèvre","category: billing_question  <- ""J'ai une question sur la facture""
+client_name: Élodie Lefèvre  <- ""Élodie Lefèvre""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-00645  <- ""SO-2027-00645""
+health: -",,
+fr-032,test,fr,billing_question,typo,"Subject: Question paiement
+
+Bonjour,
+
+J'ai une question sur la facture (dossier SO-2027-00651). Pourriez-vous envoyer une vresion corrigée ?
+
+Merci d'avance,
+Mathieu Girard","category: billing_question  <- ""J'ai une question sur la facture""
+client_name: Mathieu Girard  <- ""Mathieu Girard""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-00651  <- ""SO-2027-00651""
+health: -",,
+fr-056,test,fr,cancellation,no_accents signature_numbers,"Subject: Annulation SO-2027-00786
+
+Bonjour,
+
+Merci d'annuler notre sejour (dossier SO-2027-00786). Malheureusement nous avons un empechement familial.
+
+Cordialement,
+Hugo Rousseau
+Tel. +44 7700 900343","category: cancellation  <- ""Merci d'annuler notre sejour""
+client_name: Hugo Rousseau  <- ""Hugo Rousseau""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-00786  <- ""SO-2027-00786""
+health: -",,
+de-004,dev,de,billing_question,,"Subject: Frage zur Zahlung
+
+Sehr geehrte Damen und Herren,
+
+Die Anzahlung auf der Rechnung stimmt nicht (Buchung SO-2027-00869). Könnten Sie eine korrigierte Fassung schicken?
+
+Beste Grüße
+Tobias Vogt","category: billing_question  <- ""Die Anzahlung auf der Rechnung stimmt nicht""
+client_name: Tobias Vogt  <- ""Tobias Vogt""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-00869  <- ""SO-2027-00869""
+health: -",,
+de-005,dev,de,modification,distractor_dates signature_numbers,"Subject: Terminänderung
+
+Sehr geehrte Damen und Herren,
+
+Könnten wir unsere Reservierung verschieben SO-2027-00888 (Savanna Migration Camp): statt vom 2. bis 8. Januar 2028 kämen wir jetzt Anreise am 16. Januar, Abreise am 22. Januar 2028. Wir landen am Kilimanjaro-Flughafen.
+
+Mit freundlichen Grüßen
+Anja Schröder
+Tel. +44 7700 900179","category: modification  <- ""Könnten wir unsere Reservierung verschieben""
+client_name: Anja Schröder  <- ""Anja Schröder""
+camp_code: MIG  <- ""Savanna Migration Camp""
+check_in: 2028-01-16  <- ""16. Januar""
+check_out: 2028-01-22  <- ""22. Januar 2028""
+adults: -
+children: -
+dossier_reference: SO-2027-00888  <- ""SO-2027-00888""
+health: -",,
+de-009,dev,de,billing_question,signature_numbers,"Subject: Frage zur Zahlung
+
+Sehr geehrte Damen und Herren,
+
+Die Anzahlung auf der Rechnung stimmt nicht (Buchung SO-2027-00913). Könnten Sie eine korrigierte Fassung schicken?
+
+Mit freundlichen Grüßen
+Jonas Weißmann
+Acacia Travel Desk
+Tel. +44 7700 900398","category: billing_question  <- ""Die Anzahlung auf der Rechnung stimmt nicht""
+client_name: Jonas Weißmann  <- ""Jonas Weißmann""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-00913  <- ""SO-2027-00913""
+health: -",,
+de-013,dev,de,new_booking,health signature_numbers,"Subject: Reservierung
+
+Hallo zusammen,
+
+Bitte reservieren Sie: Savanna Crater Lodge, Anreise am 16. Dezember, Abreise am 18. Dezember 2027, für 1 Erwachsenen und 1 Kind. Katrin verträgt keine Laktose. Katrin sitzt im Rollstuhl.
+
+Mit freundlichen Grüßen
+Katrin Hoffmann
+Blue Horizon DMC
+Tel. +44 7700 900861","category: new_booking  <- ""Bitte reservieren Sie""
+client_name: Katrin Hoffmann  <- ""Katrin Hoffmann""
+camp_code: CRT  <- ""Savanna Crater Lodge""
+check_in: 2027-12-16  <- ""16. Dezember""
+check_out: 2027-12-18  <- ""18. Dezember 2027""
+adults: 1  <- ""1 Erwachsenen""
+children: 1  <- ""1 Kind""
+dossier_reference: -
+health: intolerance / lactose / mild / Katrin  <- ""Katrin verträgt keine Laktose""
+health: mobility / wheelchair / unknown / Katrin  <- ""Katrin sitzt im Rollstuhl""",,
+de-017,test,de,modification,distractor_dates no_year quoted_thread,"Subject: Änderung SO-2027-00993
+
+Hallo zusammen,
+
+Könnten wir unsere Reservierung verschieben SO-2027-00993 (the river camp): statt vom 27. bis 29. November 2027 kämen wir jetzt Anreise am 6. November, Abreise am 8. November. Wir landen am Kilimanjaro-Flughafen.
+
+Viele Grüße
+Anja Schröder
+
+> Savanna Collection schrieb:
+> Danke für Ihren Aufenthalt im Savanna River Camp vom 5. bis 8. Juli 2026 mit 4 Erwachsenen.","category: modification  <- ""Könnten wir unsere Reservierung verschieben""
+client_name: Anja Schröder  <- ""Anja Schröder""
+camp_code: RIV  <- ""the river camp""
+check_in: 2027-11-06  <- ""6. November""
+check_out: 2027-11-08  <- ""8. November""
+adults: -
+children: -
+dossier_reference: SO-2027-00993  <- ""SO-2027-00993""
+health: -",,
+de-030,test,de,other,quoted_thread,"Subject: Anfrage
+
+Sehr geehrte Damen und Herren,
+
+Bieten Sie einen Fotoguide an? Wir planen eine Reise später im Jahr.
+
+Beste Grüße
+Jonas Weißmann
+
+> Savanna Collection schrieb:
+> Danke für Ihren Aufenthalt im Savanna River Camp vom 19. bis 22. Juni 2026 mit 4 Erwachsenen.","category: other  <- ""Bieten Sie einen Fotoguide an""
+client_name: Jonas Weißmann  <- ""Jonas Weißmann""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: -
+health: -",,
+de-032,test,de,modification,distractor_dates,"Subject: Änderung SO-2027-01113
+
+Guten Tag,
+
+Könnten wir unsere Reservierung verschieben SO-2027-01113 (crater lodge): statt vom 3. bis 8. Juli 2027 kämen wir jetzt vom 17. bis 22. Juli 2027.
+
+Beste Grüße
+Katrin Hoffmann","category: modification  <- ""Könnten wir unsere Reservierung verschieben""
+client_name: Katrin Hoffmann  <- ""Katrin Hoffmann""
+camp_code: CRT  <- ""crater lodge""
+check_in: 2027-07-17  <- ""vom 17. bis 22. Juli 2027""
+check_out: 2027-07-22  <- ""vom 17. bis 22. Juli 2027""
+adults: -
+children: -
+dossier_reference: SO-2027-01113  <- ""SO-2027-01113""
+health: -",,
+de-042,test,de,cancellation,,"Subject: Stornierung SO-2027-01187
+
+Guten Tag,
+
+Bitte stornieren Sie unsere Reservierung (Buchung SO-2027-01187) im Savanna Crater Lodge. Leider ist ein familiärer Notfall eingetreten.
+
+Viele Grüße
+Katrin Hoffmann","category: cancellation  <- ""Bitte stornieren Sie unsere Reservierung""
+client_name: Katrin Hoffmann  <- ""Katrin Hoffmann""
+camp_code: CRT  <- ""Savanna Crater Lodge""
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-01187  <- ""SO-2027-01187""
+health: -",,
+de-043,test,de,new_booking,health no_camp no_year numeric_dates severe_health,"Subject: Reservierung
+
+Hallo zusammen,
+
+Ich möchte reservieren: ein Camp in der Serengeti, Anreise am 17.04.2027, Abreise am 21.04.2027, für vier Erwachsene und zwei Kinder. Mia hat eine schwere Erdnussallergie (anaphylaktisch).
+
+Viele Grüße
+Tobias Vogt","category: new_booking  <- ""Ich möchte reservieren""
+client_name: Tobias Vogt  <- ""Tobias Vogt""
+camp_code: -
+check_in: 2027-04-17  <- ""17.04.2027""
+check_out: 2027-04-21  <- ""21.04.2027""
+adults: 4  <- ""vier Erwachsene""
+children: 2  <- ""zwei Kinder""
+dossier_reference: -
+health: allergy / peanut / anaphylactic / Mia  <- ""Mia hat eine schwere Erdnussallergie (anaphylaktisch)""",,
+de-046,test,de,billing_question,no_accents quoted_thread signature_numbers,"Subject: Frage zur Zahlung
+
+Guten Tag,
+
+Ich habe eine Frage zur Rechnung (Buchung SO-2027-01202). Konnten Sie eine korrigierte Fassung schicken?
+
+Mit freundlichen Grußen
+Tobias Vogt
+Tel. +44 7700 900339
+
+> Savanna Collection schrieb:
+> Danke fur Ihren Aufenthalt im Savanna Migration Camp vom 15. bis 18. Marz 2026 mit 4 Erwachsenen.","category: billing_question  <- ""Ich habe eine Frage zur Rechnung""
+client_name: Tobias Vogt  <- ""Tobias Vogt""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-01202  <- ""SO-2027-01202""
+health: -",,
+it-003,dev,it,new_booking,health lowercase no_camp no_year severe_health signature_numbers,"Subject: Richiesta di prenotazione
+
+gentile team savanna,
+
+potreste prenotare per noi un campo nel serengeti, arrivo il 30 novembre e partenza il 3 dicembre, per due adulti e 2 bambini. mia è celiaca, rigorosamente senza glutine. léa è vegetariana.
+
+cordiali saluti,
+luca marchetti
+tel. +44 7700 900100","category: new_booking  <- ""potreste prenotare per noi""
+client_name: Luca Marchetti  <- ""luca marchetti""
+camp_code: -
+check_in: 2027-11-30  <- ""30 novembre""
+check_out: 2027-12-03  <- ""3 dicembre""
+adults: 2  <- ""due adulti""
+children: 2  <- ""2 bambini""
+dossier_reference: -
+health: intolerance / gluten (coeliac) / severe / Mia  <- ""mia è celiaca, rigorosamente senza glutine""
+health: dietary_preference / vegetarian / unknown / Léa  <- ""léa è vegetariana""",,
+it-004,dev,it,billing_question,,"Subject: Fattura SO-2027-01297
+
+Buongiorno,
+
+Ho una domanda sulla fattura (pratica SO-2027-01297). Potreste inviare una versione corretta?
+
+Grazie mille,
+Chiara Esposito
+Blue Horizon DMC","category: billing_question  <- ""Ho una domanda sulla fattura""
+client_name: Chiara Esposito  <- ""Chiara Esposito""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-01297  <- ""SO-2027-01297""
+health: -",,
+it-010,dev,it,new_booking,health numeric_dates severe_health signature_numbers,"Subject: Disponibilità
+
+Gentile team Savanna,
+
+Potreste prenotare per noi al Savanna River Camp, arrivo il 07/09/2027 e partenza il 11/09/2027, per tre adulti. Davide ha una grave allergia alle arachidi (anafilassi).
+
+Cordiali saluti,
+Davide Romano
+Blue Horizon DMC
+Tel. +44 7700 900757","category: new_booking  <- ""Potreste prenotare per noi""
+client_name: Davide Romano  <- ""Davide Romano""
+camp_code: RIV  <- ""Savanna River Camp""
+check_in: 2027-09-07  <- ""07/09/2027""
+check_out: 2027-09-11  <- ""11/09/2027""
+adults: 3  <- ""tre adulti""
+children: -
+dossier_reference: -
+health: allergy / peanut / anaphylactic / Davide  <- ""Davide ha una grave allergia alle arachidi (anafilassi)""",,
+it-020,test,it,billing_question,quoted_thread,"Subject: Domanda sul pagamento
+
+Gentile team Savanna,
+
+Ho una domanda sulla fattura. Potreste inviare una versione corretta?
+
+Un saluto,
+Giulia Ferri
+
+> Savanna Collection ha scritto:
+> Grazie per il soggiorno al Savanna Baobab Camp dal 13 al 16 marzo 2026 con 4 adulti.","category: billing_question  <- ""Ho una domanda sulla fattura""
+client_name: Giulia Ferri  <- ""Giulia Ferri""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: -
+health: -",,
+it-024,test,it,other,quoted_thread,"Subject: Informazioni
+
+Gentile team Savanna,
+
+Organizzate cene private nella savana? Stiamo organizzando un viaggio entro l'anno.
+
+Grazie mille,
+Francesca Galli
+
+> Savanna Collection ha scritto:
+> Grazie per il soggiorno al Savanna Migration Camp dal 26 al 29 maggio 2026 con 4 adulti.","category: other  <- ""Organizzate cene private nella savana""
+client_name: Francesca Galli  <- ""Francesca Galli""
+camp_code: -
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: -
+health: -",,
+it-037,test,it,cancellation,html_residue,"Subject: Cancellazione SO-2027-01515
+
+Salve,
+
+&nbsp;<br>Dobbiamo annullare la prenotazione (pratica SO-2027-01515) al crater lodge. Purtroppo abbiamo avuto un imprevisto familiare.
+
+Grazie mille,
+Marco Bellini","category: cancellation  <- ""Dobbiamo annullare la prenotazione""
+client_name: Marco Bellini  <- ""Marco Bellini""
+camp_code: CRT  <- ""crater lodge""
+check_in: -
+check_out: -
+adults: -
+children: -
+dossier_reference: SO-2027-01515  <- ""SO-2027-01515""
+health: -",,
+it-038,test,it,new_booking,closed_camp no_year numeric_dates signature_numbers,"Subject: Richiesta di prenotazione
+
+Salve,
+
+Vorrei prenotare al the river camp, arrivo il 20/03/2028 e partenza il 23/03/2028, per due adulti. Sarebbe possibile un volo in mongolfiera?
+
+Grazie mille,
+Luca Marchetti
+Tel. +44 7700 900737","category: new_booking  <- ""Vorrei prenotare""
+client_name: Luca Marchetti  <- ""Luca Marchetti""
+camp_code: RIV  <- ""the river camp""
+check_in: 2028-03-20  <- ""20/03/2028""
+check_out: 2028-03-23  <- ""23/03/2028""
+adults: 2  <- ""due adulti""
+children: -
+dossier_reference: -
+health: -",,
+it-040,test,it,new_booking,derived_checkout html_residue,"Subject: Disponibilità
+
+Salve,
+
+&nbsp;<br>Potreste prenotare per noi al Migration Camp, 2 notti dal 12 gennaio 2028, per due adulti.
+
+Un saluto,
+Francesca Galli","category: new_booking  <- ""Potreste prenotare per noi""
+client_name: Francesca Galli  <- ""Francesca Galli""
+camp_code: MIG  <- ""Migration Camp""
+check_in: 2028-01-12  <- ""2 notti dal 12 gennaio 2028""
+check_out: 2028-01-14  <- ""2 notti dal 12 gennaio 2028""
+adults: 2  <- ""due adulti""
+children: -
+dossier_reference: -
+health: -",,
+it-053,test,it,modification,derived_checkout distractor_dates html_residue quoted_thread signature_numbers,"Subject: Cambio date
+
+Buongiorno,
+
+&nbsp;<br>Potremmo spostare il soggiorno SO-2027-01579 (Savanna Baobab Camp): invece di dal 11 al 14 dicembre 2027, verremmo 3 notti dal 20 novembre 2027. Atterriamo a Kilimanjaro.
+
+Un saluto,
+Chiara Esposito
+Tel. +44 7700 900135
+
+> Savanna Collection ha scritto:
+> Grazie per il soggiorno al Savanna Crater Lodge dal 23 al 26 marzo 2026 con 4 adulti.","category: modification  <- ""Potremmo spostare il soggiorno""
+client_name: Chiara Esposito  <- ""Chiara Esposito""
+camp_code: BAO  <- ""Savanna Baobab Camp""
+check_in: 2027-11-20  <- ""3 notti dal 20 novembre 2027""
+check_out: 2027-11-23  <- ""3 notti dal 20 novembre 2027""
+adults: -
+children: -
+dossier_reference: SO-2027-01579  <- ""SO-2027-01579""
+health: -",,
+it-060,test,it,modification,derived_checkout distractor_dates negated_health no_year,"Subject: Cambio date
+
+Gentile team Savanna,
+
+Dobbiamo modificare la nostra prenotazione SO-2027-01622 (Savanna Crater Lodge): invece di dal 20 al 23 gennaio 2028, verremmo 3 notti dal 27 gennaio. Nessuna allergia né dieta particolare nel gruppo. Atterriamo a Kilimanjaro.
+
+Un saluto,
+Chiara Esposito","category: modification  <- ""Dobbiamo modificare la nostra prenotazione""
+client_name: Chiara Esposito  <- ""Chiara Esposito""
+camp_code: CRT  <- ""Savanna Crater Lodge""
+check_in: 2028-01-27  <- ""3 notti dal 27 gennaio""
+check_out: 2028-01-30  <- ""3 notti dal 27 gennaio""
+adults: -
+children: -
+dossier_reference: SO-2027-01622  <- ""SO-2027-01622""
+health: -",,

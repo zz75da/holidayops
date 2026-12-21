@@ -7,12 +7,14 @@ PROFILES ?= core
 ALL_PROFILES := --profile core --profile ai --profile data --profile mocks
 
 .PHONY: help init-env keys install up down ps logs seed test-db test-db-down test test-unit \
-        lint format typecheck check secrets-scan zoho-auth zoho-check clean disk bench-llm demo
+        lint format typecheck check secrets-scan zoho-auth zoho-check clean disk gen-emails review-sheet \
+        bench-llm demo
 
 help:
 	@echo "init-env keys install | up [PROFILES='core ai'] down ps logs seed"
 	@echo "test-db test-db-down test test-unit lint format typecheck check secrets-scan"
-	@echo "zoho-auth zoho-check (need pwsh) | clean disk | bench-llm (phase 2) demo (phase 4)"
+	@echo "gen-emails review-sheet | zoho-auth zoho-check (need pwsh) | clean disk"
+	@echo "later: bench-llm (phase 2, needs pulled models) demo (phase 4)"
 
 init-env:  ## Same behaviour as tasks.ps1 (PowerShell 7 is cross-platform)
 	pwsh -NoProfile -File tasks.ps1 init-env
@@ -81,6 +83,12 @@ clean:
 
 disk:
 	docker system df
+
+gen-emails:
+	uv run python -m safariops_core.synthetic emails
+
+review-sheet:
+	uv run python -m safariops_core.synthetic review-sheet
 
 bench-llm:
 	@echo "bench-llm arrives in phase 2"
