@@ -130,7 +130,9 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `zoho-auth`, `zoho-check` | Zoho CRM OAuth setup and read-only check (see below) |
 | `clean` | Remove this project's containers, volumes, built images and caches (nothing outside the repo) |
 | `disk` | `docker system df` |
-| `bench-llm`, `demo` | Phase 2 and phase 4 |
+| `gen-emails` | Generate the 240 synthetic multilingual emails with gold labels and quotes (JSONL) |
+| `review-sheet` | Write `evaluation/review_sheet.csv`: 40 emails to grade by hand |
+| `bench-llm`, `demo` | Phase 2 (after the models are pulled) and phase 4 |
 
 ## Permissions in one paragraph
 
@@ -166,8 +168,8 @@ Standard modules are used: **Contacts** = client, **Deals** = safari dossier.
 .\tasks.ps1 check
 ```
 
-Phase 1: **282 tests**, 98 % coverage overall (`safariops_core` 99 %), ruff and mypy
-strict clean. Highlights:
+**594 tests**, 98 % coverage overall (`safariops_core` 98 %), ruff and mypy strict clean.
+Highlights:
 
 - `tests/permissions/`: the Markdown matrix is parsed and compared with the code; the real API
   is called for every role × own camp / other camp × endpoint (~160 cases).
@@ -175,6 +177,9 @@ strict clean. Highlights:
   to health data and writes to business tables; the audit log refuses UPDATE/DELETE/TRUNCATE.
 - `tests/unit/test_tokens.py`: expired, foreign-key, wrong-audience and algorithm-confusion
   (HS256) tokens are rejected.
+- `tests/unit/test_extractor.py`: the extractor runs over all 240 synthetic emails with an
+  oracle client answering the gold labels; every quote must align **exactly** at the right
+  code-point offsets, and confidence penalties may only appear on tagged hard cases.
 - `services/backoffice/backoffice_tests/`: per-role dashboards (no health detail in HTML),
   HTMX action writing through the real FastAPI app.
 
@@ -184,11 +189,14 @@ service with coverage gates, Docker image builds. `dbt build` joins in phase 4.
 ## Repository layout
 
 ```
-packages/safariops_core/   domain enums, permission matrix + policy, JWT (no framework, no DB)
+packages/safariops_core/   domain enums, camp catalogue, permission matrix + policy, JWT,
+                           extraction (LLMClient, quote alignment), rules engine,
+                           synthetic data generators (no framework, no DB)
 services/api/              FastAPI app, SQLAlchemy models, Alembic migrations, seed, CLI
 services/backoffice/       Django project: accounts (roles, JWT), read-only ops models, dashboard
 infra/postgres/            roles, databases and schemas bootstrap (shared with the tests)
 tests/                     unit, integration, permissions (API + DB)
+evaluation/                review sheet, model benchmark and evaluation reports
 docs/                      architecture, data model, permissions, ADRs, assumptions, AI log
 ```
 
@@ -207,7 +215,7 @@ docs/                      architecture, data model, permissions, ADRs, assumpti
 | Phase | Content | Status |
 |---|---|---|
 | 1. Foundation | Repo, Compose profiles, PostgreSQL + roles, Alembic, FastAPI, Django + JWT + unfold, permission matrix and tests, CI, gitleaks, Zoho OAuth scripts | **done** |
-| 2. Emails & AI | Synthetic multilingual emails, Mailpit ingestion, Ollama extraction with quote alignment, LLM benchmark (`bench-llm`), rules engine, Requests screen, tasks + notifications, evaluation and calibration report | next |
+| 2. Emails & AI | Synthetic multilingual emails, Mailpit ingestion, Ollama extraction with quote alignment, LLM benchmark (`bench-llm`), rules engine, Requests screen, tasks + notifications, evaluation and calibration report | **in progress**: dataset, extraction core, alignment, rules engine done; model benchmark waits for the model download |
 | 3. Rates | Generated PDF/XLSX rate cards (incl. degraded ones), fake supplier site + Playwright, pdfplumber -> Docling -> LLM, versioning, pricing engine, explainable quotes | |
 | 4. Data | Fake PMS/accounting/payments, Airflow, dbt models and tests, exact reconciliation, FX rates, Zoho sync (or mock), Metabase, Looker Studio export, `tasks demo` + e2e test | |
 | 5. After MVP | Fuzzy reconciliation with validation, supply forecasting, invitations + 2FA, audit screen, demo video | |
@@ -234,7 +242,10 @@ Docker Desktop, GPU 4 Go), avec des **données 100 % synthétiques**.
   chaque consultation est journalisée dans un journal d'audit non modifiable.
 - **Phase 1 terminée** : socle Docker Compose par profils, PostgreSQL, Alembic, API, back-office,
   matrice de permissions, 282 tests (couverture 98 %), CI GitHub Actions, gitleaks, scripts
-  OAuth Zoho (EU). Prochaines phases : extraction d'emails par LLM local avec citations
+  OAuth Zoho (EU). **Phase 2 en cours** : 240 emails synthétiques en 4 langues avec
+  étiquettes et citations de référence, client LLM (Ollama, faux, enregistré), alignement des
+  citations, moteur de règles ; le benchmark des modèles attend leur téléchargement.
+  Prochaines phases : extraction d'emails par LLM local avec citations
   vérifiées, tarifs et devis explicables, pipelines Airflow/dbt et démonstration de bout en bout.
 - Démarrage : `.\tasks.ps1 init-env`, `.\tasks.ps1 keys`, `.\tasks.ps1 up core`,
   `.\tasks.ps1 seed`, puis http://localhost:8080.

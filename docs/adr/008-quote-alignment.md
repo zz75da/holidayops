@@ -18,6 +18,22 @@ code points** (Python `str` indices), not bytes, so highlighting works for accen
 review), but it brings its own prompting and provider layer; we only need its alignment idea
 inside our existing Pydantic schemas and Ollama client.
 
+## Implementation note (phase 2): Instructor pattern without the Instructor package
+
+The two mechanisms we wanted from Instructor are implemented directly in
+`safariops_core.extraction.extractor` (about 40 lines): a Pydantic schema sent as Ollama's
+structured-output `format`, and one **re-ask with the validation error** when the answer does
+not validate. The `instructor` package itself is not a dependency because it routes through
+Ollama's OpenAI-compatible endpoint (pulling the `openai` SDK), while disabling thinking
+(`think: false`) is reliable only on the native API. **To be confirmed at the phase 2 review**;
+swapping Instructor in later only touches `OllamaClient`.
+
+Alignment (`safariops_core.extraction.alignment`): exact, then *normalized* (case, whitespace,
+typographic quotes and dashes folded, with an index map back to the original code points), then
+fuzzy (`rapidfuzz.fuzz.partial_ratio_alignment`, threshold 0.85, only for quotes of 6+
+characters). Confidence = alignment score, halved when the value cannot be read back from its
+own quote (e.g. `adults: 3` quoted as "two adults"); 0 when the quote is missing or not found.
+
 ## Consequences
 
 + Every field is traceable to the text; misalignments are measurable in the evaluation.

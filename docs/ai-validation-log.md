@@ -20,3 +20,14 @@ generated code is verified, not trusted.
 | 10 | Static assets lived outside any Django app and `STATICFILES_DIRS` was missing: `collectstatic` skipped them and the login page returned **500 in Docker** (tests passed because they use the non-manifest storage). | Smoke test of the running stack | `STATICFILES_DIRS`; regression test with the static finders. |
 | 11 | The pre-`up` memory warning compared with Windows free memory, which the WSL2 VM has already reserved (false alarm at 0.5 GB free). | Running `tasks up core` | Compare with Docker's VM memory (`docker info`). |
 | 12 | `HTTP_422_UNPROCESSABLE_ENTITY` is deprecated in Starlette 1.x. | Test warnings | `HTTP_422_UNPROCESSABLE_CONTENT`. |
+
+## Phase 2: Emails & AI
+
+| # | Problem in generated code | Found by | Fix |
+|---|---|---|---|
+| 13 | The health keyword safety net missed accent-free writing ("vegetarien"), so an email typed without accents could hide a dietary need from the reviewer. | Dataset-wide test (`test_health_mentions_cover_every_gold_health_item`) | Accent-insensitive matching on both the text and the stems. |
+| 14 | The first extractor used a builder class, a late import (`noqa: E402`) and an `assert` for type narrowing. | Self-review before tests | Single `Extractor` class with typed private methods. |
+| 15 | The generator tagged `closed_camp` for camps that never close (fallback to an open stay), which would have mislabelled rule R006 in the evaluation. | Review of the generator | Closed stays only drawn for camps with a closure; test checks tag == real closure overlap. |
+| 16 | Generated emails: modifications started with two greetings; German "für 1 Erwachsener" (wrong case); "my wife and I" whatever the writer. | Reading samples in each language | One greeting; accusative "einen Erwachsenen"; couple phrase follows the writer's gender. |
+| 17 | The review CSV mixed CRLF row ends with LF inside cells, which the `mixed-line-ending` hook would rewrite. | Review before commit | LF throughout (Excel reads it). |
+| 18 | `rules.engine` built a list of field and health groundings with an inferred element type too narrow for both. | mypy strict | Annotated as `list[tuple[str, Grounding]]`. |
