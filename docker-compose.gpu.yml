@@ -1,0 +1,11 @@
+# GPU override for Ollama (NVIDIA, Docker Desktop + WSL2).
+# Used by `.\tasks.ps1 up ai -Gpu`. Without it Ollama runs on CPU.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

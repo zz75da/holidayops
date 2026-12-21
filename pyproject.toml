@@ -1,0 +1,95 @@
+[project]
+name = "safariops"
+version = "0.1.0"
+description = "SafariOps: operations platform for a fictional Tanzanian safari operator (portfolio project)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "pytest-django>=4.9",
+    "ruff>=0.14",
+    "mypy>=1.15",
+    "pre-commit>=4.0",
+    "django-stubs[compatible-mypy]>=5.1",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/safariops_core", "services/api", "services/backoffice"]
+
+[tool.uv.sources]
+safariops-core = { workspace = true }
+safariops-api = { workspace = true }
+safariops-backoffice = { workspace = true }
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["**/migrations/**", "services/api/alembic/versions/**"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "DJ", "PT", "N", "C4", "PL"]
+ignore = [
+    "PLR0913",  # many-argument constructors are fine for value objects
+    "PLR2004",  # magic values in tests and enums
+    "RUF012",   # Django/SQLAlchemy class attributes
+    "PLR0917",  # FastAPI handlers take their dependencies as parameters
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["safariops_core", "safariops_api", "safariops_bo", "tests", "conftest"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S608", "PLR0915", "PLC0415", "PT018", "SIM117"]
+"conftest.py" = ["PLC0415"]
+# Read-only mirrors of Alembic tables: nullable columns stay nullable, no __str__ needed.
+"services/backoffice/src/safariops_bo/ops/models.py" = ["DJ001", "DJ008"]
+"services/backoffice/backoffice_tests/**" = ["S101", "S105", "S106", "PLC0415", "PT018"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy", "mypy_django_plugin.main"]
+mypy_path = ["packages/safariops_core/src", "services/api/src", "services/backoffice/src"]
+explicit_package_bases = true
+exclude = ["/migrations/", "alembic/versions/", "^tests/", "services/backoffice/backoffice_tests/"]
+
+[[tool.mypy.overrides]]
+module = ["unfold.*", "django_htmx.*", "argon2.*"]
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "safariops_bo.settings_test"
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests", "services/backoffice/backoffice_tests"]
+addopts = "-ra --strict-markers"
+DJANGO_SETTINGS_MODULE = "safariops_bo.settings_test"
+markers = [
+    "integration: needs the PostgreSQL test database (tasks test-db)",
+]
+filterwarnings = [
+    "error::DeprecationWarning:safariops_core.*",
+    # Starlette 1.x nudges towards httpx2; FastAPI TestClient still ships on httpx.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+    # whitenoise: collectstatic is not run for tests.
+    "ignore:No directory at:UserWarning",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["safariops_core", "safariops_api", "safariops_bo"]
+omit = ["*/migrations/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

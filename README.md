@@ -1,0 +1,240 @@
+# SafariOps
+
+Operations platform for **Savanna Collection**, a *fictional* operator of six camps and lodges in
+northern Tanzania (Serengeti, Tarangire, Ngorongoro, Mara). Portfolio project for a Python
+backend / data / AI role: one coherent, tested system where AI adds measurable value and every
+sensitive action goes through human validation.
+
+- **Local-first, zero cost**: no cloud account, no paid API, no credit card. Runs on
+  Windows 11 + Docker Desktop with a 4 GB GPU.
+- **100 % synthetic data**; every camp, person and document is invented
+  (see [design assumptions](docs/assumptions.md)).
+
+> **Status: phase 1 (foundation) complete.** Emails & AI (phase 2), rates and pricing (3),
+> data pipelines and the end-to-end demo (4) come next. See the [roadmap](#roadmap).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  BO["Django back-office<br/>auth · roles · HTMX UI"] -- "RS256 JWT" --> API["FastAPI<br/>business logic"]
+  BO -. "read-only" .-> PG[("PostgreSQL 16")]
+  API --> PG
+  W["Extraction worker"] -- "API key" --> API
+  W --> OL["Ollama (local LLM)"]
+  MP["Mailpit"] --> W
+  AF["Airflow"] --> API
+  AF --> DBT["dbt"] --> PG
+  MB["Metabase"] --> PG
+```
+
+FastAPI owns the `ops` schema and every business rule (Alembic migrations only). Django handles
+authentication, roles and screens, **reads** business tables through read-only models and
+**writes only through the API**, with a short-lived RS256 JWT carrying the user's role and camps.
+PostgreSQL roles enforce this split. Details: [docs/architecture.md](docs/architecture.md),
+[data model](docs/data-model.md), [permission matrix](docs/permissions.md),
+[decision records](docs/adr/README.md).
+
+| Layer | Technology |
+|---|---|
+| Business API | FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 |
+| Back-office | Django 5.2 LTS, HTMX, Alpine.js, django-unfold |
+| Database | PostgreSQL 16 (`ops`, `audit`, `backoffice`, `raw`, `staging`, `marts`) |
+| AI (phase 2) | Ollama, Pydantic + Instructor, quote alignment (LangExtract-style) |
+| Data (phase 4) | Airflow 3, dbt-postgres, Metabase, Looker Studio export |
+| Quality | pytest, ruff, mypy (strict), pre-commit, gitleaks, GitHub Actions |
+
+## Windows prerequisites
+
+1. **Windows 11 + WSL2 + Docker Desktop** (WSL2 backend). Python is *not* required on the host
+   for running the stack; for development install **uv** (`winget install --id=astral-sh.uv -e`),
+   which installs Python 3.12 for the project.
+2. **Give WSL2 enough memory, but not all of it.** Create or edit `%USERPROFILE%\.wslconfig`
+   (16 GB machine example), then run `wsl --shutdown` and restart Docker Desktop:
+
+   ```ini
+   [wsl2]
+   memory=10GB      # core needs ~1 GB, ai ~3 GB, data ~2.5 GB
+   processors=4
+   swap=4GB
+   ```
+
+3. **Check available memory before `tasks demo` or before starting several profiles:**
+
+   ```powershell
+   docker info --format "Docker VM memory: {{.MemTotal}} bytes"
+   Get-CimInstance Win32_OperatingSystem | Select-Object @{n='FreeGB';e={[math]::Round($_.FreePhysicalMemory/1MB,1)}}
+   docker stats --no-stream
+   ```
+
+   `tasks up` warns when the Docker VM has less memory than the requested profiles need.
+   Never start every profile at once on a 16 GB machine; stop `ai` before `data`.
+4. **Disk**: plan ~10-12 GB for all images and the LLM model. `.\tasks.ps1 disk` shows usage,
+   `.\tasks.ps1 clean` removes everything this project created.
+5. **GPU (optional)**: NVIDIA driver with WSL2 support; then `.\tasks.ps1 up ai -Gpu`.
+   Without it Ollama runs on CPU (slower, same results).
+
+## Quick start
+
+```powershell
+git clone https://github.com/zz75da/safariops.git; cd safariops
+.\tasks.ps1 init-env     # .env from .env.example, local secrets generated (never displayed)
+.\tasks.ps1 keys         # RS256 key pair in .\secrets (git-ignored)
+.\tasks.ps1 up core      # postgres, api, backoffice, mailpit
+.\tasks.ps1 seed         # 6 camps, demo dossiers/tasks, one demo user per role
+```
+
+| URL | What |
+|---|---|
+| http://localhost:8080 | Back-office (log in with a demo user) |
+| http://localhost:8080/admin/ | Users and roles (log in as `admin`) |
+| http://localhost:8000/docs | API (OpenAPI) |
+| http://localhost:8025 | Mailpit |
+
+## Demo accounts
+
+Created by `.\tasks.ps1 seed`. **Password**: the `DEMO_USER_PASSWORD` value that `init-env`
+generated in your local `.env` (it is never written in the repository or printed by the tasks).
+
+| Username | Role | Camps | Typical view |
+|---|---|---|---|
+| `resa` | Reservations | all | requests to validate, all dossiers, full health data |
+| `fnb.kop` | F&B (restauration) | KOP | KOP F&B queue; allergy details from 7 days before arrival |
+| `fnb.crt` | F&B | CRT | CRT F&B queue (stay in 60 days: flag only) |
+| `hk.kop` | Housekeeping | KOP | KOP housekeeping queue; "dietary requirement to check" flag |
+| `act.kop` | Activities | KOP | KOP activities queue; flag only |
+| `guest` | Guest relations | all | requests and dossiers, no health data |
+| `finance` | Finance | all | dossiers, quotes, invoices, rates (read-only), reconciliation |
+| `purchasing` | Purchasing | KOP, BAO, RIV | rates (approval), anonymous guests per night, logistics queue |
+| `manager.kop` | Camp manager | KOP | everything about KOP, including health data |
+| `admin` | Admin | – | users and roles only; no business or health data |
+
+## Commands
+
+Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
+
+| Task | What it does |
+|---|---|
+| `init-env` | Create `.env` from `.env.example`, generate missing secrets (values never printed); checks `.env` is git-ignored |
+| `keys` | Generate the JWT key pair in `./secrets` (never overwrites) |
+| `install` | `uv sync --all-packages` + install pre-commit hooks |
+| `up [profiles] [-Gpu]` | Start Compose profiles (default `core`; e.g. `up core ai -Gpu`), build images, wait until healthy |
+| `down`, `ps`, `logs [service]` | Stop (volumes kept), status, follow logs |
+| `seed` | Reference + demo data (API) and demo users (Django) |
+| `service-account <name> <scopes...>` | Create a scoped API key, printed once |
+| `test-db` / `test-db-down` | Throwaway PostgreSQL for tests (tmpfs, port 55432) |
+| `test` | Full test suite with coverage (needs `test-db`) |
+| `test-unit` | Tests that need no database |
+| `lint`, `format`, `typecheck`, `check` | ruff, ruff format, mypy strict; `check` = lint + typecheck + test |
+| `secrets-scan` | gitleaks over the working tree |
+| `zoho-auth`, `zoho-check` | Zoho CRM OAuth setup and read-only check (see below) |
+| `clean` | Remove this project's containers, volumes, built images and caches (nothing outside the repo) |
+| `disk` | `docker system df` |
+| `bench-llm`, `demo` | Phase 2 and phase 4 |
+
+## Permissions in one paragraph
+
+Role (what you can do) × camp scope (whose data you see), defined once in
+`safariops_core.permissions` and verified against [docs/permissions.md](docs/permissions.md) by
+tests. **Allergies are health data**: Reservations and camp managers see details; F&B sees them
+only from 7 days before arrival until departure; Housekeeping and Activities only see "dietary
+requirement to check"; everyone else, including the admin, sees nothing. Every read is written to
+an append-only audit log, and Django's database role cannot read health tables at all.
+Accounts are deactivated, never deleted.
+
+## Zoho CRM (optional)
+
+The CRM sync (phase 4) uses a local mock unless Zoho credentials are present. To connect a real
+Zoho CRM account (EU data centre):
+
+1. In https://api-console.zoho.eu create a **Self Client**; put its id and secret in `.env`
+   (`ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`). `ZOHO_ACCOUNTS_URL` / `ZOHO_API_DOMAIN` default to the
+   EU endpoints.
+2. In the Self Client, **Generate Code** with scope
+   `ZohoCRM.users.READ,ZohoCRM.settings.fields.READ,ZohoCRM.modules.contacts.ALL,ZohoCRM.modules.deals.ALL`.
+3. `.\tasks.ps1 zoho-auth` and paste the code in the hidden prompt: the refresh token is written
+   to `.env`, never displayed or logged.
+4. `.\tasks.ps1 zoho-check`: read-only calls (current user, Contacts and Deals fields).
+
+Standard modules are used: **Contacts** = client, **Deals** = safari dossier.
+
+## Tests and quality
+
+```powershell
+.\tasks.ps1 install
+.\tasks.ps1 test-db
+.\tasks.ps1 check
+```
+
+Phase 1: **282 tests**, 98 % coverage overall (`safariops_core` 99 %), ruff and mypy
+strict clean. Highlights:
+
+- `tests/permissions/`: the Markdown matrix is parsed and compared with the code; the real API
+  is called for every role × own camp / other camp × endpoint (~160 cases).
+- `tests/integration/test_database_security.py`: PostgreSQL itself refuses Django's role access
+  to health data and writes to business tables; the audit log refuses UPDATE/DELETE/TRUNCATE.
+- `tests/unit/test_tokens.py`: expired, foreign-key, wrong-audience and algorithm-confusion
+  (HS256) tokens are rejected.
+- `services/backoffice/backoffice_tests/`: per-role dashboards (no health detail in HTML),
+  HTMX action writing through the real FastAPI app.
+
+CI (GitHub Actions): gitleaks over the full history, ruff + mypy, tests against a PostgreSQL 16
+service with coverage gates, Docker image builds. `dbt build` joins in phase 4.
+
+## Repository layout
+
+```
+packages/safariops_core/   domain enums, permission matrix + policy, JWT (no framework, no DB)
+services/api/              FastAPI app, SQLAlchemy models, Alembic migrations, seed, CLI
+services/backoffice/       Django project: accounts (roles, JWT), read-only ops models, dashboard
+infra/postgres/            roles, databases and schemas bootstrap (shared with the tests)
+tests/                     unit, integration, permissions (API + DB)
+docs/                      architecture, data model, permissions, ADRs, assumptions, AI log
+```
+
+## Known limitations (phase 1)
+
+- Requests are seeded; email ingestion and LLM extraction arrive in phase 2. The validation
+  screen is a phase 2 deliverable (the API endpoints exist).
+- No token revocation list: a deactivated user's last token stays valid for at most 10 minutes.
+- The F&B health window uses the server's UTC date.
+- Local HTTP only; production would add HTTPS, secure cookies and a secrets manager.
+- Airflow runs as `standalone` locally (ADR 011); production would split its components.
+- Screenshots and the demo video come with the MVP (phase 4).
+
+## Roadmap
+
+| Phase | Content | Status |
+|---|---|---|
+| 1. Foundation | Repo, Compose profiles, PostgreSQL + roles, Alembic, FastAPI, Django + JWT + unfold, permission matrix and tests, CI, gitleaks, Zoho OAuth scripts | **done** |
+| 2. Emails & AI | Synthetic multilingual emails, Mailpit ingestion, Ollama extraction with quote alignment, LLM benchmark (`bench-llm`), rules engine, Requests screen, tasks + notifications, evaluation and calibration report | next |
+| 3. Rates | Generated PDF/XLSX rate cards (incl. degraded ones), fake supplier site + Playwright, pdfplumber -> Docling -> LLM, versioning, pricing engine, explainable quotes | |
+| 4. Data | Fake PMS/accounting/payments, Airflow, dbt models and tests, exact reconciliation, FX rates, Zoho sync (or mock), Metabase, Looker Studio export, `tasks demo` + e2e test | |
+| 5. After MVP | Fuzzy reconciliation with validation, supply forecasting, invitations + 2FA, audit screen, demo video | |
+
+AI-assisted development: corrections made to generated code are logged in
+[docs/ai-validation-log.md](docs/ai-validation-log.md).
+
+---
+
+## Résumé en français
+
+**SafariOps** simule la gestion opérationnelle de « Savanna Collection », une agence de safaris
+**fictive** (6 camps dans le nord de la Tanzanie). Projet portfolio pour un poste de développeur
+Python backend / data / IA. Tout tourne **en local, sans coût ni carte bancaire** (Windows 11 +
+Docker Desktop, GPU 4 Go), avec des **données 100 % synthétiques**.
+
+- **FastAPI** possède le schéma métier et toute la logique ; **Django** gère l'authentification,
+  les rôles et l'interface, lit les données en lecture seule et écrit uniquement via l'API, avec
+  un **JWT RS256** (rôle + camps autorisés). Les rôles PostgreSQL imposent cette séparation.
+- **Permissions** : rôle × périmètre camp, définies dans le code et vérifiées contre
+  `docs/permissions.md` par des tests. Les **allergies sont des données de santé** : accès
+  détaillé pour Réservations et managers, pour la Restauration seulement de J-7 au départ,
+  simple indicateur pour Housekeeping et Activités, rien pour les autres (admin compris) ;
+  chaque consultation est journalisée dans un journal d'audit non modifiable.
+- **Phase 1 terminée** : socle Docker Compose par profils, PostgreSQL, Alembic, API, back-office,
+  matrice de permissions, 282 tests (couverture 98 %), CI GitHub Actions, gitleaks, scripts
+  OAuth Zoho (EU). Prochaines phases : extraction d'emails par LLM local avec citations
+  vérifiées, tarifs et devis explicables, pipelines Airflow/dbt et démonstration de bout en bout.
+- Démarrage : `.\tasks.ps1 init-env`, `.\tasks.ps1 keys`, `.\tasks.ps1 up core`,
+  `.\tasks.ps1 seed`, puis http://localhost:8080.

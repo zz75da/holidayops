@@ -1,0 +1,237 @@
+"""Customer requests extracted from emails. Every request goes through human validation."""
+
+import uuid
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+from safariops_api.audit import record_event
+from safariops_api.models import Camp, InboundEmail, Request, RequestHealth
+from safariops_api.schemas import RequestCreate, RequestDetail, RequestOut, ReviewIn
+from safariops_api.security.deps import SessionDep, deny, require
+from safariops_core.auth.principal import Principal
+from safariops_core.domain.enums import RequestStatus
+from safariops_core.permissions.actions import Action, HealthView
+from safariops_core.permissions.policy import is_allowed, request_health_view, visible_camps
+
+router = APIRouter(prefix="/requests", tags=["requests"])
+
+# Keys of an extraction payload that hold health data; stored in ops.request_health.
+HEALTH_KEYS = ("health",)
+
+
+def _camp_code(req: Request) -> str | None:
+    return req.camp.code if req.camp else None
+
+
+def _summary(req: Request) -> RequestOut:
+    return RequestOut(
+        id=req.id,
+        camp_code=_camp_code(req),
+        category=req.category,
+        status=req.status,
+        min_confidence=req.min_confidence,
+        model=req.model,
+        subject=req.email.subject if req.email else None,
+        from_address=req.email.from_address if req.email else None,
+        reviewed_by=req.reviewed_by,
+        reviewed_at=req.reviewed_at,
+        created_at=req.created_at,
+    )
+
+
+def _detail(session: Session, principal: Principal, req: Request) -> RequestDetail:
+    view = request_health_view(principal, camp=_camp_code(req))
+    health_row = session.get(RequestHealth, req.id)
+    items = health_row.items if health_row else []
+    if view is not HealthView.NONE:
+        record_event(
+            session,
+            principal,
+            action="health.view",
+            entity_type="request",
+            entity_id=str(req.id),
+            camp_code=_camp_code(req),
+            outcome=view.value,
+            payload={"items": len(items)} if view is HealthView.FULL else {},
+        )
+    summary = _summary(req)
+    return RequestDetail(
+        **summary.model_dump(),
+        body_text=req.email.body_text if (req.email and view is HealthView.FULL) else None,
+        extraction=req.extraction,
+        health_view=view,
+        health=items if view is HealthView.FULL else None,
+        dietary_check_required=bool(items) if view is not HealthView.NONE else None,
+        review_note=req.review_note,
+    )
+
+
+def _load(session: Session, request_id: uuid.UUID) -> Request:
+    req = session.scalar(
+        select(Request)
+        .options(joinedload(Request.camp), joinedload(Request.email))
+        .where(Request.id == request_id)
+    )
+    if req is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "request not found")
+    return req
+
+
+def _split_health(extraction: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    clean = {k: v for k, v in extraction.items() if k not in HEALTH_KEYS}
+    health: list[dict[str, Any]] = []
+    for key in HEALTH_KEYS:
+        value = extraction.get(key)
+        if isinstance(value, list):
+            health.extend(v for v in value if isinstance(v, dict))
+    return clean, health
+
+
+@router.post("", response_model=RequestDetail, status_code=status.HTTP_201_CREATED)
+def create_request(
+    body: RequestCreate,
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require(Action.REQUEST_CREATE))],
+) -> RequestDetail:
+    camp: Camp | None = None
+    if body.camp_code:
+        camp = session.scalar(select(Camp).where(Camp.code == body.camp_code))
+        if camp is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown camp_code")
+    if not is_allowed(principal, Action.REQUEST_CREATE, camp=body.camp_code):
+        raise deny(session, principal, action=Action.REQUEST_CREATE, entity_type="request")
+    duplicate = session.scalar(
+        select(InboundEmail.id).where(InboundEmail.message_id == body.email.message_id)
+    )
+    if duplicate is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "email already ingested")
+
+    extraction, health = _split_health(body.extraction)
+    email = InboundEmail(**body.email.model_dump(mode="python"))
+    req = Request(
+        email=email,
+        camp=camp,
+        category=body.category,
+        status=RequestStatus.NEEDS_REVIEW,  # no request is ever auto-validated
+        extraction=extraction,
+        min_confidence=body.min_confidence,
+        model=body.model,
+        latency_ms=body.latency_ms,
+    )
+    session.add(req)
+    session.flush()
+    if health:
+        session.add(RequestHealth(request_id=req.id, items=health))
+    record_event(
+        session,
+        principal,
+        action=Action.REQUEST_CREATE.value,
+        entity_type="request",
+        entity_id=str(req.id),
+        camp_code=body.camp_code,
+        outcome="granted",
+        payload={"health_items": len(health)},
+    )
+    session.flush()
+    session.refresh(req)
+    return _detail(session, principal, req)
+
+
+@router.get("", response_model=list[RequestOut])
+def list_requests(
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require(Action.REQUEST_VIEW))],
+    status_: Annotated[RequestStatus | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[RequestOut]:
+    query = (
+        select(Request)
+        .options(joinedload(Request.camp), joinedload(Request.email))
+        .order_by(Request.created_at.desc())
+        .limit(limit)
+    )
+    camps = visible_camps(principal, Action.REQUEST_VIEW)
+    if camps is not None:
+        query = query.join(Request.camp).where(Camp.code.in_(camps))
+    if status_ is not None:
+        query = query.where(Request.status == status_)
+    return [_summary(r) for r in session.scalars(query)]
+
+
+@router.get("/{request_id}", response_model=RequestDetail)
+def get_request(
+    request_id: uuid.UUID,
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require(Action.REQUEST_VIEW))],
+) -> RequestDetail:
+    req = _load(session, request_id)
+    if not is_allowed(principal, Action.REQUEST_VIEW, camp=_camp_code(req)):
+        raise deny(
+            session,
+            principal,
+            action=Action.REQUEST_VIEW,
+            entity_type="request",
+            entity_id=str(req.id),
+            camp_code=_camp_code(req),
+        )
+    return _detail(session, principal, req)
+
+
+def _review(
+    session: Session,
+    principal: Principal,
+    request_id: uuid.UUID,
+    body: ReviewIn,
+    new_status: RequestStatus,
+) -> RequestDetail:
+    req = _load(session, request_id)
+    if not is_allowed(principal, Action.REQUEST_VALIDATE, camp=_camp_code(req)):
+        raise deny(
+            session,
+            principal,
+            action=Action.REQUEST_VALIDATE,
+            entity_type="request",
+            entity_id=str(req.id),
+            camp_code=_camp_code(req),
+        )
+    if req.status is not RequestStatus.NEEDS_REVIEW:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"request is {req.status.value}")
+    req.status = new_status
+    req.review_note = body.note
+    req.reviewed_by = principal.subject
+    req.reviewed_at = datetime.now(UTC)
+    record_event(
+        session,
+        principal,
+        action=f"request.{new_status.value}",
+        entity_type="request",
+        entity_id=str(req.id),
+        camp_code=_camp_code(req),
+        outcome="granted",
+    )
+    session.flush()
+    return _detail(session, principal, req)
+
+
+@router.post("/{request_id}/validate", response_model=RequestDetail)
+def validate_request(
+    request_id: uuid.UUID,
+    body: ReviewIn,
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require(Action.REQUEST_VALIDATE))],
+) -> RequestDetail:
+    return _review(session, principal, request_id, body, RequestStatus.VALIDATED)
+
+
+@router.post("/{request_id}/reject", response_model=RequestDetail)
+def reject_request(
+    request_id: uuid.UUID,
+    body: ReviewIn,
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require(Action.REQUEST_VALIDATE))],
+) -> RequestDetail:
+    return _review(session, principal, request_id, body, RequestStatus.REJECTED)

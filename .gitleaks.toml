@@ -1,0 +1,29 @@
+# gitleaks configuration: default ruleset + project-specific rules.
+# Used by the pre-commit hook and by the CI job (see docs/adr/017-secret-scanning.md).
+title = "safariops"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "zoho-oauth-token"
+description = "Zoho OAuth access/refresh token (1000.<hex>.<hex>)"
+regex = '''\b1000\.[a-f0-9]{32}\.[a-f0-9]{32}\b'''
+keywords = ["1000."]
+
+[[rules]]
+id = "zoho-client-id"
+description = "Zoho OAuth client id"
+regex = '''\b1000\.[A-Z0-9]{30}\b'''
+keywords = ["1000."]
+
+[[rules]]
+id = "dotenv-secret-assignment"
+description = "Non-empty secret assigned in a dotenv-style file"
+regex = '''(?i)\b((?:ZOHO_[A-Z_]*(?:SECRET|TOKEN|CLIENT_ID))|(?:[A-Z_]*_PASSWORD)|(?:DJANGO_SECRET_KEY))[ \t]*=[ \t]*["']?([^\s"'#]{8,})'''
+secretGroup = 2
+keywords = ["zoho_", "_password", "django_secret_key"]
+
+[allowlist]
+description = "Throwaway credentials of the ephemeral test database (tmpfs, never exposed)"
+regexes = ['''(?i)^test-only-[a-z0-9-]+$''']
