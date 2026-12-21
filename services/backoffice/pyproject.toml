@@ -1,0 +1,27 @@
+[project]
+name = "safariops-backoffice"
+version = "0.1.0"
+description = "SafariOps internal back-office: authentication, roles, human validation UI"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "safariops-core",
+    # 5.2 LTS.
+    "django>=5.2,<6",
+    # Admin theme for the CRUD screens (users, roles).
+    "django-unfold>=0.40",
+    # HTMX request helpers (partial page updates without a JS framework).
+    "django-htmx>=1.21",
+    "psycopg[binary]>=3.2",
+    # Production WSGI server and static files without a separate web server.
+    "gunicorn>=23.0",
+    "whitenoise>=6.8",
+    # Calls to the business API (all business writes go through FastAPI).
+    "httpx>=0.28",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/safariops_bo"]

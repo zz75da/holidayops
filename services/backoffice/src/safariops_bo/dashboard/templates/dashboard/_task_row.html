@@ -1,0 +1,13 @@
+<tr id="task-{{ task.id }}" class="priority-{{ task.priority }}">
+  <td>{{ task.due_date|date:"j M"|default:"–" }}</td>
+  <td>{{ task.camp.code }}</td>
+  <td>{{ task.department }}</td>
+  <td>{{ task.title }}{% if task.contains_health_ref %} <span class="badge warn" title="Details are only shown to authorised roles">dietary requirement to check</span>{% endif %}
+      {% if error %}<span class="error" role="alert">{{ error }}</span>{% endif %}</td>
+  <td>{{ task.priority }}</td>
+  <td>{{ task.status }}</td>
+  <td>{% if can_update and next_status %}
+    <button type="button" hx-post="{% url 'advance-task' task.id %}" hx-target="#task-{{ task.id }}" hx-swap="outerHTML">
+      {% if next_status == "in_progress" %}Start{% else %}Mark done{% endif %}
+    </button>{% endif %}</td>
+</tr>
