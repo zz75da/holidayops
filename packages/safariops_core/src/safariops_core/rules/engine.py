@@ -1,0 +1,233 @@
+"""Deterministic business rules applied after extraction.
+
+The engine never approves anything: every request goes to human review. It explains *why*
+(findings, each with a stable code), sets a priority and proposes service tasks that are only
+created once a human validates the request.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from enum import StrEnum
+
+from safariops_core.domain.enums import (
+    Department,
+    HealthKind,
+    RequestCategory,
+    Severity,
+    TaskPriority,
+)
+from safariops_core.extraction.lexicon import health_mentions
+from safariops_core.extraction.schema import ExtractionResult, Grounding
+
+LOW_CONFIDENCE = 0.8
+SHORT_LEAD_DAYS = 3
+MAX_STAY_NIGHTS = 30
+_BOOKING_FIELDS = ("camp_code", "check_in", "check_out", "adults")
+_REFERENCE_CATEGORIES = (RequestCategory.MODIFICATION, RequestCategory.CANCELLATION)
+
+
+class FindingLevel(StrEnum):
+    INFO = "info"
+    WARNING = "warning"
+    BLOCKER = "blocker"  # the reviewer must explicitly acknowledge it before validating
+
+
+@dataclass(frozen=True)
+class Finding:
+    code: str
+    level: FindingLevel
+    message: str
+    field: str | None = None
+
+
+@dataclass(frozen=True)
+class ProposedTask:
+    department: Department
+    camp_code: str
+    title: str
+    priority: TaskPriority
+    contains_health_ref: bool = False
+
+
+@dataclass(frozen=True)
+class CampInfo:
+    code: str
+    name: str
+    # Closed periods (inclusive) relevant to the requested dates.
+    closures: tuple[tuple[date, date], ...] = ()
+
+    def closed_nights(self, check_in: date, check_out: date) -> list[date]:
+        nights = (check_in + timedelta(days=i) for i in range((check_out - check_in).days))
+        return [n for n in nights if any(a <= n <= b for a, b in self.closures)]
+
+
+@dataclass
+class RulesOutcome:
+    findings: list[Finding] = field(default_factory=list)
+    tasks: list[ProposedTask] = field(default_factory=list)
+    priority: TaskPriority = TaskPriority.NORMAL
+    requires_review: bool = True  # always: no sensitive action without human validation
+
+    @property
+    def blockers(self) -> list[Finding]:
+        return [f for f in self.findings if f.level is FindingLevel.BLOCKER]
+
+    def codes(self) -> list[str]:
+        return [f.code for f in self.findings]
+
+    def raise_priority(self, priority: TaskPriority) -> None:
+        order = list(TaskPriority)
+        if order.index(priority) > order.index(self.priority):
+            self.priority = priority
+
+
+def _as_date(value: object) -> date | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def evaluate(
+    result: ExtractionResult,
+    source: str,
+    camps: Mapping[str, CampInfo],
+    today: date,
+) -> RulesOutcome:
+    out = RulesOutcome()
+    _grounding_rules(result, out)
+    _health_safety_net(result, source, out)
+
+    category = result.value("category")
+    camp_code = result.value("camp_code")
+    check_in = _as_date(result.value("check_in"))
+    check_out = _as_date(result.value("check_out"))
+
+    if category == RequestCategory.NEW_BOOKING:
+        for name in _BOOKING_FIELDS:
+            if not result.field(name).present:
+                out.findings.append(
+                    Finding("R003", FindingLevel.WARNING, f"{name} missing for a booking", name)
+                )
+    if category in _REFERENCE_CATEGORIES and not result.field("dossier_reference").present:
+        out.findings.append(
+            Finding(
+                "R007",
+                FindingLevel.WARNING,
+                "no dossier reference: match the existing booking by hand",
+                "dossier_reference",
+            )
+        )
+
+    if check_in and check_out:
+        _date_rules(check_in, check_out, today, out)
+        camp = camps.get(camp_code) if isinstance(camp_code, str) else None
+        if camp and check_out > check_in:
+            closed = camp.closed_nights(check_in, check_out)
+            if closed:
+                out.findings.append(
+                    Finding(
+                        "R006",
+                        FindingLevel.BLOCKER,
+                        f"{camp.name} is closed on {len(closed)} requested night(s), "
+                        f"from {closed[0].isoformat()}",
+                        "camp_code",
+                    )
+                )
+
+    if isinstance(camp_code, str) and camp_code in camps:
+        _task_rules(result, camp_code, out)
+    if category == RequestCategory.CANCELLATION:
+        out.raise_priority(TaskPriority.HIGH)
+    return out
+
+
+def _grounding_rules(result: ExtractionResult, out: RulesOutcome) -> None:
+    if not result.ok:
+        out.findings.append(
+            Finding("R000", FindingLevel.BLOCKER, f"extraction failed: {result.error}")
+        )
+        return
+    grounded: list[tuple[str, Grounding]] = [
+        (name, f) for name, f in result.fields.items() if f.present
+    ]
+    grounded += [(f"health[{i}]", h) for i, h in enumerate(result.health)]
+    for name, item in grounded:
+        if "quote_not_found" in item.issues or "missing_quote" in item.issues:
+            out.findings.append(
+                Finding("R001", FindingLevel.BLOCKER, "value not supported by the email", name)
+            )
+        elif item.issues:
+            out.findings.append(Finding("R002", FindingLevel.WARNING, ", ".join(item.issues), name))
+        elif item.confidence is not None and item.confidence < LOW_CONFIDENCE:
+            out.findings.append(
+                Finding("R002", FindingLevel.WARNING, f"low confidence {item.confidence}", name)
+            )
+
+
+def _health_safety_net(result: ExtractionResult, source: str, out: RulesOutcome) -> None:
+    mentions = health_mentions(source)
+    if mentions and not result.health:
+        out.findings.append(
+            Finding(
+                "R009",
+                FindingLevel.BLOCKER,
+                "the email may contain health or dietary information that was not extracted "
+                f"({len(mentions)} keyword(s))",
+                "health",
+            )
+        )
+
+
+def _date_rules(check_in: date, check_out: date, today: date, out: RulesOutcome) -> None:
+    if check_out <= check_in:
+        out.findings.append(
+            Finding("R004", FindingLevel.BLOCKER, "check-out is not after check-in", "check_out")
+        )
+        return
+    if check_in < today:
+        out.findings.append(Finding("R005", FindingLevel.BLOCKER, "stay in the past", "check_in"))
+    elif (check_in - today).days < SHORT_LEAD_DAYS:
+        out.findings.append(
+            Finding("R012", FindingLevel.WARNING, "arrival in less than 3 days", "check_in")
+        )
+        out.raise_priority(TaskPriority.HIGH)
+    if (check_out - check_in).days > MAX_STAY_NIGHTS:
+        out.findings.append(
+            Finding("R011", FindingLevel.WARNING, "unusually long stay", "check_out")
+        )
+
+
+def _task_rules(result: ExtractionResult, camp: str, out: RulesOutcome) -> None:
+    dietary = [h for h in result.health if h.kind is not HealthKind.MOBILITY]
+    if dietary:
+        severe = any(h.severity in (Severity.SEVERE, Severity.ANAPHYLACTIC) for h in dietary)
+        priority = TaskPriority.CRITICAL if severe else TaskPriority.HIGH
+        out.raise_priority(priority)
+        # Titles never carry health details: they are read by every role of the camp.
+        out.tasks.append(
+            ProposedTask(Department.FNB, camp, "Dietary protocol before arrival", priority, True)
+        )
+    if any(h.kind is HealthKind.MOBILITY for h in result.health):
+        out.tasks.append(
+            ProposedTask(
+                Department.HOUSEKEEPING,
+                camp,
+                "Accessibility check of the tent",
+                TaskPriority.HIGH,
+                True,
+            )
+        )
+    children = result.value("children")
+    if isinstance(children, int) and children > 0:
+        out.tasks.append(
+            ProposedTask(
+                Department.ACTIVITIES,
+                camp,
+                "Children in the party: check activity age limits",
+                TaskPriority.NORMAL,
+            )
+        )
