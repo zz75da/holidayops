@@ -11,7 +11,8 @@
 .EXAMPLE
     .\tasks.ps1 init-env
     .\tasks.ps1 up core
-    .\tasks.ps1 up core ai -Gpu
+    .\tasks.ps1 up core
+    .\tasks.ps1 bench-llm bench --models qwen3:4b-instruct-2507-q4_K_M --splits dev --limit 10
 #>
 [CmdletBinding()]
 param(
@@ -36,7 +37,8 @@ $GeneratedSecrets = @(
     'DEMO_USER_PASSWORD'
 )
 # Rough RAM needs (GB) per profile, used for a warning before `up`.
-$ProfileRamGb = @{ core = 1.0; ai = 3.0; data = 2.5; mocks = 0.5 }
+$ProfileRamGb = @{ core = 1.0; ai = 0.5; 'ollama-docker' = 3.0; data = 2.5; mocks = 0.5 }
+$AllProfiles = @('core', 'ai', 'ollama-docker', 'data', 'mocks')
 $ZohoScopes = 'ZohoCRM.users.READ,ZohoCRM.settings.fields.READ,ZohoCRM.modules.contacts.ALL,ZohoCRM.modules.deals.ALL'
 
 # ------------------------------------------------------------------ helpers
@@ -113,7 +115,7 @@ function Get-Profiles([string[]]$Requested) {
     $profiles = @($Requested | Where-Object { $_ } | ForEach-Object { $_.Split(',') } | Where-Object { $_ })
     if ($profiles.Count -eq 0) { $profiles = @('core') }
     foreach ($p in $profiles) {
-        if (-not $ProfileRamGb.ContainsKey($p)) { throw "Unknown profile '$p' (core, ai, data, mocks)." }
+        if (-not $ProfileRamGb.ContainsKey($p)) { throw "Unknown profile '$p' ($($AllProfiles -join ', '))." }
     }
     return $profiles
 }
@@ -134,6 +136,71 @@ function Test-FreeMemory([string[]]$Profiles) {
     }
 }
 
+# Safety limits for heavy steps (model download, benchmark, image build, integration tests).
+$MemMinFreeGb = 2.0
+$MemMaxCommitShare = 0.80
+$script:ExitCode = 0
+
+function Invoke-Mem {
+    # Read-only snapshot of host memory. Exit code 2 when a safety limit is crossed, so the
+    # person running a heavy step (or a script) stops before Windows runs out of commit.
+    $os = Get-CimInstance Win32_OperatingSystem
+    $totalGb = $os.TotalVisibleMemorySize / 1MB
+    $freeGb = $os.FreePhysicalMemory / 1MB
+    $limitGb = $os.TotalVirtualMemorySize / 1MB
+    $commitGb = $limitGb - ($os.FreeVirtualMemory / 1MB)
+    $share = if ($limitGb) { $commitGb / $limitGb } else { 0 }
+    $disk = Get-PSDrive -Name C
+    Write-Host ('RAM      {0,6:N1} GB free of {1:N1} GB' -f $freeGb, $totalGb)
+    Write-Host ('Commit   {0,6:N1} GB used of {1:N1} GB limit ({2:P0})' -f $commitGb, $limitGb, $share)
+    Write-Host ('Disk C:  {0,6:N1} GB free of {1:N1} GB' -f ($disk.Free / 1GB), (($disk.Used + $disk.Free) / 1GB))
+    Write-Host ''
+    Write-Host 'Top 15 processes by commit (private bytes, grouped by name):'
+    Get-Process |
+        Group-Object -Property Name |
+        ForEach-Object {
+            [pscustomobject]@{
+                Name      = $_.Name
+                Count     = $_.Count
+                CommitGB  = [math]::Round((($_.Group | Measure-Object PrivateMemorySize64 -Sum).Sum) / 1GB, 2)
+                WorkingGB = [math]::Round((($_.Group | Measure-Object WorkingSet64 -Sum).Sum) / 1GB, 2)
+            }
+        } |
+        Sort-Object CommitGB -Descending |
+        Select-Object -First 15 |
+        Format-Table -AutoSize | Out-String -Width 100 | Write-Host
+    $alerts = @()
+    if ($freeGb -lt $MemMinFreeGb) { $alerts += ('free RAM below {0} GB' -f $MemMinFreeGb) }
+    if ($share -gt $MemMaxCommitShare) { $alerts += ('commit above {0:P0} of the limit' -f $MemMaxCommitShare) }
+    if ($alerts) {
+        Write-Warning ('STOP: ' + ($alerts -join '; ') + '. Free memory before any heavy step.')
+        $script:ExitCode = 2
+    } else {
+        Write-Host ('OK: free RAM >= {0} GB and commit <= {1:P0} of the limit.' -f $MemMinFreeGb, $MemMaxCommitShare) -ForegroundColor Green
+    }
+}
+
+function Invoke-BenchLlm([string[]]$Arguments) {
+    # Heavy step: refuse to start below the memory limits, read memory again at the end.
+    if (-not $Arguments) { $Arguments = @('bench') }
+    Write-Step 'Memory before'
+    Invoke-Mem
+    if ($script:ExitCode) { throw 'Memory limits crossed: free memory before running the benchmark.' }
+    $offline = $Arguments -contains '--offline'
+    if (-not $offline) {
+        try { Invoke-RestMethod -Uri 'http://localhost:11434/api/version' -TimeoutSec 5 | Out-Null }
+        catch { throw 'Native Ollama is not answering on http://localhost:11434 (start the Ollama app).' }
+    }
+    try {
+        & uv run python -m safariops_core.evaluation @Arguments
+        $code = $LASTEXITCODE
+    } finally {
+        Write-Step 'Memory after'
+        Invoke-Mem
+    }
+    if ($code) { throw "Benchmark stopped with exit code $code." }
+}
+
 # ------------------------------------------------------------------ tasks
 function Show-Help {
     @'
@@ -144,8 +211,8 @@ SafariOps tasks (.\tasks.ps1 <task>):
     keys                  generate the RS256 JWT key pair in ./secrets (git-ignored)
     install               uv sync (Python 3.12 + all workspace packages) and pre-commit hooks
 
-  Stack (Docker Compose profiles: core, ai, data, mocks)
-    up [profiles] [-Gpu]  start profiles, default "core"; e.g. up core ai -Gpu
+  Stack (Docker Compose profiles: core, ai, data, mocks; ollama-docker = fallback only)
+    up [profiles] [-Gpu]  start profiles, default "core"; the LLM is the native Windows Ollama
     down                  stop every SafariOps container (volumes kept)
     ps | logs [service]   status / follow logs
     seed                  reference + demo data (API) and one demo user per role (Django)
@@ -160,6 +227,9 @@ SafariOps tasks (.\tasks.ps1 <task>):
 
   Emails & AI
     gen-emails            generate the synthetic multilingual email dataset (JSONL, gitignored)
+    bench-llm [args]      HEAVY: model benchmark on native Ollama, with memory readings before/after
+                          e.g. bench-llm bench --models <tag> --splits dev --limit 10
+                               bench-llm validate --model <tag>     (add --offline to replay)
     review-sheet          write evaluation/review_sheet.csv (40 emails to grade by hand)
 
   Zoho CRM (optional; the local mock is used when ZOHO_* is empty)
@@ -169,8 +239,9 @@ SafariOps tasks (.\tasks.ps1 <task>):
   Maintenance
     clean                 remove SafariOps containers, volumes, images and caches (this repo only)
     disk                  show Docker disk usage
+    mem                   RAM, commit, free disk C: and top 15 processes (before/after heavy steps)
 
-  Later: bench-llm (phase 2, needs pulled models), demo (phase 4)
+  Later: demo (phase 4)
 '@ | Write-Host
 }
 
@@ -244,7 +315,7 @@ function Invoke-Test([string[]]$Extra) {
 function Invoke-Clean {
     Write-Step 'Removing SafariOps containers, volumes and locally built images'
     if (Test-Path $EnvFile) {
-        Invoke-Compose @('core', 'ai', 'data', 'mocks') @('down', '--volumes', '--rmi', 'local', '--remove-orphans')
+        Invoke-Compose $AllProfiles @('down', '--volumes', '--rmi', 'local', '--remove-orphans')
     }
     Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes', '--remove-orphans')
     $caches = '.pytest_cache', '.mypy_cache', '.ruff_cache', 'htmlcov', '.coverage', 'services/backoffice/staticfiles'
@@ -366,9 +437,9 @@ function Invoke-Task {
             'keys' { Invoke-Keys }
             'install' { Invoke-Install }
             'up' { Invoke-Up $Rest }
-            'down' { Invoke-Compose @('core', 'ai', 'data', 'mocks') @('down') }
-            'ps' { Invoke-Compose @('core', 'ai', 'data', 'mocks') @('ps') }
-            'logs' { Invoke-Compose @('core', 'ai', 'data', 'mocks') (@('logs', '-f', '--tail', '200') + $Rest) }
+            'down' { Invoke-Compose $AllProfiles @('down') }
+            'ps' { Invoke-Compose $AllProfiles @('ps') }
+            'logs' { Invoke-Compose $AllProfiles (@('logs', '-f', '--tail', '200') + $Rest) }
             'seed' { Invoke-Seed }
             'service-account' { Invoke-ServiceAccount $Rest }
             'test-db' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'up', '-d', '--wait') }
@@ -384,9 +455,10 @@ function Invoke-Task {
             'zoho-check' { Invoke-ZohoCheck }
             'clean' { Invoke-Clean }
             'disk' { Invoke-Native docker @('system', 'df') }
+            'mem' { Invoke-Mem }
             'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'safariops_core.synthetic', 'emails') }
             'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'safariops_core.synthetic', 'review-sheet') }
-            'bench-llm' { Write-Warning 'bench-llm arrives in phase 2 (Emails & AI).' }
+            'bench-llm' { Invoke-BenchLlm $Rest }
             'demo' { Write-Warning 'demo arrives in phase 4 (Data).' }
             default { Show-Help; throw "Unknown task '$Task'." }
         }
@@ -396,4 +468,7 @@ function Invoke-Task {
 }
 
 # Dot-sourcing (". .\tasks.ps1") loads the functions without running a task (used for checks).
-if ($MyInvocation.InvocationName -ne '.') { Invoke-Task }
+if ($MyInvocation.InvocationName -ne '.') {
+    Invoke-Task
+    if ($script:ExitCode) { exit $script:ExitCode }
+}

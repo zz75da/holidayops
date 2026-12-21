@@ -1,0 +1,336 @@
+"""Model benchmark (dev + OOD) and validation run of the chosen model.
+
+Every model answer goes through a :class:`RecordedLLMClient`: the first run records a JSONL
+cassette per model under ``evaluation/cassettes/``; later runs replay it, so the report can be
+rebuilt without a GPU and CI can re-check it.
+"""
+
+import json
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from safariops_core.domain.catalog import CAMPS
+from safariops_core.evaluation import memguard
+from safariops_core.evaluation.memguard import MemorySnapshot
+from safariops_core.evaluation.metrics import (
+    EmailScore,
+    Summary,
+    calibration,
+    pick_winner,
+    score_email,
+    summarise,
+)
+from safariops_core.extraction.extractor import (
+    PROMPT_VERSION,
+    CampRef,
+    EmailText,
+    ExtractionOutcome,
+    Extractor,
+)
+from safariops_core.extraction.llm import LLMClient, LLMError, OllamaClient, RecordedLLMClient
+from safariops_core.synthetic.emails import GoldEmail
+
+CAMP_REFS = tuple(CampRef(c.code, c.name) for c in CAMPS)
+Progress = Callable[[str], None]
+
+
+def slug(model: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", model.lower()).strip("-")
+
+
+def email_text(gold: GoldEmail) -> EmailText:
+    return EmailText(gold.subject, gold.body, date.fromisoformat(gold.received_on), gold.language)
+
+
+@dataclass
+class ModelRun:
+    model: str
+    summaries: dict[str, Summary]
+    scores: dict[str, list[EmailScore]]
+    outcomes: dict[str, list[ExtractionOutcome]]
+    vram: dict[str, Any] | None
+    memory: dict[str, float] | None = None
+
+
+def recorded_client(model: str, cassettes: Path, base_url: str | None) -> RecordedLLMClient:
+    inner: LLMClient | None = OllamaClient(model, base_url=base_url) if base_url else None
+    return RecordedLLMClient(cassettes / f"{slug(model)}.jsonl", model=model, record_with=inner)
+
+
+def _vram(model: str, base_url: str | None) -> dict[str, Any] | None:
+    if not base_url:
+        return None
+    try:
+        loaded = OllamaClient(model, base_url=base_url).loaded_models()
+    except LLMError:
+        return None
+    for entry in loaded:
+        if entry.get("name") == model or entry.get("model") == model:
+            size, vram = int(entry.get("size", 0)), int(entry.get("size_vram", 0))
+            return {
+                "size_gb": round(size / 1e9, 2),
+                "vram_gb": round(vram / 1e9, 2),
+                "gpu_share": round(vram / size, 3) if size else None,
+            }
+    return None
+
+
+def _needs_model(client: RecordedLLMClient, splits: Mapping[str, Sequence[GoldEmail]]) -> bool:
+    """True when at least one answer is missing from the cassette (Ollama must be called)."""
+    extractor = Extractor(client, CAMP_REFS)
+    return any(
+        not client.has(extractor.request_for(email_text(g)))
+        for emails in splits.values()
+        for g in emails
+    )
+
+
+def run_model(
+    model: str,
+    splits: Mapping[str, Sequence[GoldEmail]],
+    *,
+    cassettes: Path,
+    base_url: str | None,
+    progress: Progress = lambda _m: None,
+    memory: Callable[[], MemorySnapshot | None] = memguard.snapshot,
+) -> ModelRun:
+    """Run one model, one email at a time; load it first, always unload it at the end."""
+    client = recorded_client(model, cassettes, base_url)
+    extractor = Extractor(client, CAMP_REFS)
+    live = base_url is not None and _needs_model(client, splits)
+    ollama = OllamaClient(model, base_url=base_url) if live and base_url else None
+    readings: list[MemorySnapshot] = []
+
+    def guard(stage: str) -> None:
+        if ollama is None:
+            return  # replaying a cassette loads no model: nothing heavy to guard
+        reading = memory()
+        if reading is not None:
+            readings.append(reading)
+            progress(f"  memory {stage}: {reading.text()}")
+        memguard.check(reading)
+
+    vram: dict[str, Any] | None = None
+    outcomes: dict[str, list[ExtractionOutcome]] = {}
+    scores: dict[str, list[EmailScore]] = {}
+    guard("before")
+    try:
+        if ollama is not None:
+            ollama.load()
+            vram = _vram(model, base_url)
+        guard("model loaded")
+        for split, emails in splits.items():
+            outcomes[split], scores[split] = [], []
+            for i, gold in enumerate(emails, start=1):
+                outcome = extractor.run(email_text(gold))
+                outcomes[split].append(outcome)
+                scores[split].append(score_email(gold, outcome))
+                ms = outcome.result.latency_ms
+                progress(f"{model} {split} {i}/{len(emails)} {ms} ms ok={outcome.result.ok}")
+                guard(f"{split} {i}")
+    finally:
+        if ollama is not None:
+            ollama.unload()
+            progress(f"  {model} unloaded")
+    return ModelRun(
+        model=model,
+        summaries={split: summarise(s) for split, s in scores.items()},
+        scores=scores,
+        outcomes=outcomes,
+        vram=vram,
+        memory=_memory_summary(readings),
+    )
+
+
+def _memory_summary(readings: Sequence[MemorySnapshot]) -> dict[str, float] | None:
+    if not readings:
+        return None
+    return {
+        "min_free_ram_gb": round(min(r.free_ram_gb for r in readings), 2),
+        "max_commit_share": round(max(r.commit_share for r in readings), 3),
+        "readings": len(readings),
+    }
+
+
+# ----------------------------------------------------------------------------- reports
+def _pct(value: float | None) -> str:
+    return "n/a" if value is None else f"{value * 100:.1f} %"
+
+
+def _vram_text(vram: dict[str, Any] | None) -> str:
+    if not vram:
+        return "n/a"
+    share = vram.get("gpu_share")
+    return f"{vram['vram_gb']} / {vram['size_gb']} GB ({_pct(share)} on GPU)"
+
+
+def _memory_text(memory: dict[str, float] | None) -> str:
+    if not memory:
+        return "n/a (replayed)"
+    return f"{memory['min_free_ram_gb']} GB / {memory['max_commit_share'] * 100:.0f} %"
+
+
+def _summary_table(runs: Sequence[ModelRun], split: str) -> list[str]:
+    lines = [
+        "| Model | Field accuracy | Health recall | Allergy recall | Health FP items "
+        "| FP emails | Invalid JSON (1st try) | Failures | Latency p50 / p95 | VRAM "
+        "| Host: min free RAM / max commit |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for run in runs:
+        s = run.summaries[split]
+        lines.append(
+            f"| `{run.model}` | {_pct(s.field_accuracy)} | {_pct(s.health_recall)} "
+            f"| {_pct(s.allergy_recall)} | {s.health_false_positives} "
+            f"| {_pct(s.health_fp_emails)} | {_pct(s.invalid_json_rate)} "
+            f"| {_pct(s.failure_rate)} | {s.latency_p50_ms / 1000:.1f} s / "
+            f"{s.latency_p95_ms / 1000:.1f} s | {_vram_text(run.vram)} "
+            f"| {_memory_text(run.memory)} |"
+        )
+    return lines
+
+
+def _per_field_table(runs: Sequence[ModelRun], split: str) -> list[str]:
+    fields = list(runs[0].summaries[split].per_field)
+    lines = [
+        "| Field | " + " | ".join(f"`{r.model}`" for r in runs) + " |",
+        "|---|" + "---|" * len(runs),
+    ]
+    for name in fields:
+        cells = " | ".join(_pct(r.summaries[split].per_field[name]) for r in runs)
+        lines.append(f"| {name} | {cells} |")
+    langs = list(runs[0].summaries[split].per_language)
+    for lang in langs:
+        cells = " | ".join(_pct(r.summaries[split].per_language.get(lang)) for r in runs)
+        lines.append(f"| *all fields, {lang}* | {cells} |")
+    return lines
+
+
+def _ood_misses(run: ModelRun) -> list[str]:
+    lines = []
+    for score in run.scores.get("ood", []):
+        wrong = [n for n, ok in score.fields.items() if not ok]
+        missed = score.health_gold - score.health_found
+        if wrong or missed or score.health_false_positives:
+            extra = f"; health missed {missed}" if missed else ""
+            extra += (
+                f"; health FP {score.health_false_positives}"
+                if score.health_false_positives
+                else ""
+            )
+            lines.append(
+                f"- `{score.email_id}` ({', '.join(score.tags)}): "
+                f"{', '.join(wrong) or 'fields ok'}{extra}"
+            )
+    return lines
+
+
+def bench_report(runs: Sequence[ModelRun], winner: str | None, hardware: str) -> str:
+    lines = [
+        "# LLM benchmark: email extraction",
+        "",
+        f"Prompt version `{PROMPT_VERSION}`. Hardware: {hardware}. Ollama, Q4_K_M weights, "
+        "temperature 0, thinking disabled, `num_ctx` 4096, one email at a time, one model in "
+        "memory at a time (unloaded before the next). Latency is end to end per email, "
+        "re-ask included; the model is loaded before timing starts.",
+        "",
+        "## Selection rule (fixed before running)",
+        "",
+        "1. Disqualify models whose extraction fails on more than 5 % of emails.",
+        "2. Keep models within 5 points of the best **health recall** (a missed allergy is the "
+        "costliest error).",
+        "3. Highest **field accuracy** wins; within 1 point, the lower p50 latency wins.",
+        "",
+        f"**Winner: `{winner}`**" if winner else "**No model qualified.**",
+        "",
+    ]
+    if all("dev" in r.summaries for r in runs):
+        n = runs[0].summaries["dev"].emails
+        lines += [
+            f"## Dev split ({n} generated emails)",
+            "",
+            *_summary_table(runs, "dev"),
+            "",
+            "### Accuracy per field (dev)",
+            "",
+            *_per_field_table(runs, "dev"),
+        ]
+    if all("ood" in r.summaries for r in runs):
+        lines += [
+            "",
+            f"## Out-of-distribution set ({runs[0].summaries['ood'].emails} hand-written "
+            "emails), reported separately",
+            "",
+            "Drafted by the AI assistant and **pending human review**: scores are provisional.",
+            "",
+            *_summary_table(runs, "ood"),
+            "",
+            "### Accuracy per field (OOD)",
+            "",
+            *_per_field_table(runs, "ood"),
+        ]
+        for run in runs:
+            misses = _ood_misses(run)
+            if misses:
+                lines += ["", f"### OOD errors, `{run.model}`", "", *misses]
+    lines += [
+        "",
+        "## How to read",
+        "",
+        "- Field accuracy counts a correct null (the email does not state the field) as correct.",
+        "- Health recall: a gold item counts as found when an extracted item is grounded on an "
+        "overlapping span of the email (kind and label are checked by the human reviewer).",
+        "- Health FP items: extracted health items overlapping no gold item. FP emails: share of "
+        "emails without any health information where something was extracted.",
+        "- Invalid JSON: the first answer failed schema validation and was re-asked once.",
+        "- Numbers are specific to this synthetic data set and this GPU.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def validation_report(run: ModelRun) -> str:
+    rows = calibration(run.scores["validation"])
+    lines = [
+        f"# Validation run: `{run.model}`",
+        "",
+        "60 generated emails (15 per language) used **only** to calibrate the confidence "
+        "threshold; the test split stays untouched until the final evaluation.",
+        "",
+        *_summary_table([run], "validation"),
+        "",
+        "## Confidence calibration (present predicted fields)",
+        "",
+        "| Confidence bucket | Fields | Accuracy |",
+        "|---|---|---|",
+        *[f"| {r['bucket']} | {r['fields']} | {_pct(r['accuracy'])} |" for r in rows],
+        "",
+        "## Accuracy per field (validation)",
+        "",
+        *_per_field_table([run], "validation"),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def save_json(runs: Sequence[ModelRun], winner: str | None, path: Path) -> None:
+    payload = {
+        "prompt_version": PROMPT_VERSION,
+        "winner": winner,
+        "models": {
+            r.model: {
+                "vram": r.vram,
+                "memory": r.memory,
+                "summaries": {k: asdict(v) for k, v in r.summaries.items()},
+            }
+            for r in runs
+        },
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def choose(runs: Sequence[ModelRun]) -> str | None:
+    return pick_winner({r.model: r.summaries["dev"] for r in runs})

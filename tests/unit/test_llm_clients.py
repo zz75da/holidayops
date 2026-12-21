@@ -124,3 +124,29 @@ def test_ollama_loaded_models() -> None:
     assert _ollama(handler).loaded_models() == [{"name": "m", "size_vram": 3}]
     with pytest.raises(LLMError):
         _ollama(lambda _r: httpx.Response(503)).loaded_models()
+
+
+def test_ollama_load_and_unload_use_keep_alive() -> None:
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/generate"
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"done": True})
+
+    client = _ollama(handler)
+    client.load()
+    client.unload()
+    assert [p["keep_alive"] for p in seen] == ["2m", 0]
+    assert all("prompt" not in p for p in seen)  # load/unload never generates
+
+
+def test_ollama_unload_errors() -> None:
+    with pytest.raises(LLMError, match="HTTP 404"):
+        _ollama(lambda _r: httpx.Response(404, text="model not found")).unload()
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    with pytest.raises(LLMError, match="cannot reach"):
+        _ollama(refuse).load()

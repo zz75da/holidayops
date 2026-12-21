@@ -1,0 +1,213 @@
+"""Scoring an extraction against gold labels.
+
+- **Field accuracy**: per field, the predicted value equals the gold value, *absence included*
+  (null where the email states nothing is a correct answer). Names compare accent- and
+  case-insensitively on tokens; everything else compares exactly after normalisation.
+- **Health recall**: a gold health item is found when a predicted item's aligned span overlaps
+  the gold quote's span (kind-agnostic: missing an allergy matters, its label is checked by
+  the human). Reported for all health items and for allergies only.
+- **Health false positives**: predicted items overlapping no gold item, and emails without any
+  gold health item where something was extracted.
+- **Grounding**: match kind of every present predicted field and health item.
+- **Invalid JSON**: the first answer did not validate (re-asked); **failure**: still invalid
+  after the re-ask or the model was unreachable.
+"""
+
+import statistics
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from safariops_core.extraction.extractor import ExtractionOutcome
+from safariops_core.extraction.lexicon import fold, strip_accents
+from safariops_core.extraction.schema import FIELD_NAMES
+from safariops_core.synthetic.emails import GoldEmail
+
+
+def _name_tokens(value: str) -> set[str]:
+    cleaned = strip_accents(fold(value)).replace(".", " ").replace(",", " ")
+    stop = {"mr", "mrs", "ms", "m", "mme", "and", "et", "und", "e", "dr", "herr", "frau"}
+    return {t for t in cleaned.split() if t not in stop}
+
+
+def values_match(name: str, predicted: Any, gold: Any) -> bool:
+    if predicted is None or gold is None:
+        return predicted is None and gold is None
+    if name == "client_name":
+        p, g = _name_tokens(str(predicted)), _name_tokens(str(gold))
+        return bool(p & g) and (p <= g or g <= p)
+    if isinstance(gold, str):
+        return str(predicted).strip().upper() == gold.strip().upper()
+    return bool(predicted == gold)
+
+
+def _overlaps(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    return a[0] < b[1] and b[0] < a[1]
+
+
+@dataclass
+class EmailScore:
+    email_id: str
+    language: str
+    tags: list[str]
+    fields: dict[str, bool]
+    confidences: dict[str, float | None]
+    health_gold: int
+    health_found: int
+    allergy_gold: int
+    allergy_found: int
+    health_false_positives: int
+    health_predicted: int
+    grounding: Counter[str]
+    invalid_first: bool
+    failed: bool
+    latency_ms: int
+
+
+def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
+    result = outcome.result
+    source = outcome.source
+    fields = {n: values_match(n, result.value(n), gold.fields[n]["value"]) for n in FIELD_NAMES}
+
+    gold_spans: list[tuple[tuple[int, int], str]] = []
+    for item in gold.health:
+        start = source.find(item["quote"])
+        gold_spans.append(((start, start + len(item["quote"])), item["kind"]))
+    predicted = [
+        (h.start, h.end) for h in result.health if h.start is not None and h.end is not None
+    ]
+    found = [any(_overlaps(span, p) for p in predicted) for span, _ in gold_spans]
+    false_pos = sum(
+        1 for p in predicted if not any(_overlaps(p, span) for span, _ in gold_spans)
+    ) + sum(1 for h in result.health if h.start is None)
+
+    grounding: Counter[str] = Counter()
+    for f in result.fields.values():
+        if f.present:
+            grounding[f.match.value] += 1
+    for h in result.health:
+        grounding[h.match.value] += 1
+
+    return EmailScore(
+        email_id=gold.id,
+        language=gold.language,
+        tags=list(gold.tags),
+        fields=fields,
+        confidences={n: result.field(n).confidence for n in FIELD_NAMES},
+        health_gold=len(gold_spans),
+        health_found=sum(found),
+        allergy_gold=sum(1 for _, kind in gold_spans if kind == "allergy"),
+        allergy_found=sum(
+            1 for ok, (_, k) in zip(found, gold_spans, strict=True) if ok and k == "allergy"
+        ),
+        health_false_positives=false_pos,
+        health_predicted=len(result.health),
+        grounding=grounding,
+        invalid_first=result.attempts > 1 or not result.ok,
+        failed=not result.ok,
+        latency_ms=result.latency_ms,
+    )
+
+
+def _ratio(num: float, den: float) -> float | None:
+    return round(num / den, 4) if den else None
+
+
+def _percentile(values: Sequence[int], q: float) -> int:
+    if not values:
+        return 0
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, round(q * (len(ordered) - 1))))
+    return ordered[index]
+
+
+@dataclass
+class Summary:
+    emails: int
+    field_accuracy: float | None
+    per_field: dict[str, float | None]
+    health_recall: float | None
+    allergy_recall: float | None
+    health_false_positives: int
+    health_fp_emails: float | None  # share of emails without gold health that got some
+    grounding: dict[str, int]
+    invalid_json_rate: float | None
+    failure_rate: float | None
+    latency_p50_ms: int
+    latency_p95_ms: int
+    per_language: dict[str, float | None] = field(default_factory=dict)
+
+
+def summarise(scores: Sequence[EmailScore]) -> Summary:
+    n = len(scores)
+    per_field = {name: _ratio(sum(s.fields[name] for s in scores), n) for name in FIELD_NAMES}
+    total_fields = sum(len(s.fields) for s in scores)
+    no_health = [s for s in scores if s.health_gold == 0]
+    grounding: Counter[str] = Counter()
+    for s in scores:
+        grounding.update(s.grounding)
+    languages = sorted({s.language for s in scores})
+    per_language = {
+        lang: _ratio(
+            sum(sum(s.fields.values()) for s in scores if s.language == lang),
+            sum(len(s.fields) for s in scores if s.language == lang),
+        )
+        for lang in languages
+    }
+    latencies = [s.latency_ms for s in scores if not s.failed]
+    return Summary(
+        emails=n,
+        field_accuracy=_ratio(sum(sum(s.fields.values()) for s in scores), total_fields),
+        per_field=per_field,
+        health_recall=_ratio(
+            sum(s.health_found for s in scores), sum(s.health_gold for s in scores)
+        ),
+        allergy_recall=_ratio(
+            sum(s.allergy_found for s in scores), sum(s.allergy_gold for s in scores)
+        ),
+        health_false_positives=sum(s.health_false_positives for s in scores),
+        health_fp_emails=_ratio(sum(1 for s in no_health if s.health_predicted), len(no_health)),
+        grounding=dict(grounding),
+        invalid_json_rate=_ratio(sum(s.invalid_first for s in scores), n),
+        failure_rate=_ratio(sum(s.failed for s in scores), n),
+        latency_p50_ms=int(statistics.median(latencies)) if latencies else 0,
+        latency_p95_ms=_percentile(latencies, 0.95),
+        per_language=per_language,
+    )
+
+
+def pick_winner(summaries: dict[str, Summary]) -> str | None:
+    """Selection rule fixed before the benchmark ran (see ADR 007)."""
+    eligible = {m: s for m, s in summaries.items() if (s.failure_rate or 0) <= 0.05 and s.emails}
+    if not eligible:
+        return None
+    best_recall = max((s.health_recall or 0) for s in eligible.values())
+    safe = {m: s for m, s in eligible.items() if (s.health_recall or 0) >= best_recall - 0.05}
+    best_acc = max((s.field_accuracy or 0) for s in safe.values())
+    close = {m: s for m, s in safe.items() if (s.field_accuracy or 0) >= best_acc - 0.01}
+    return min(close, key=lambda m: (close[m].latency_p50_ms, m))
+
+
+CONFIDENCE_BUCKETS: tuple[tuple[str, float, float], ...] = (
+    ("1.0 (exact/normalized, consistent)", 1.0, 1.01),
+    ("0.85-0.99 (fuzzy)", 0.85, 1.0),
+    ("0.5-0.84 (value not in quote)", 0.5, 0.85),
+    ("0-0.49 (not grounded / invalid)", 0.0, 0.5),
+)
+
+
+def calibration(scores: Sequence[EmailScore]) -> list[dict[str, Any]]:
+    """Accuracy of present predicted fields per confidence bucket (validation split only)."""
+    rows = []
+    for label, low, high in CONFIDENCE_BUCKETS:
+        hits = [
+            s.fields[name]
+            for s in scores
+            for name, conf in s.confidences.items()
+            if conf is not None and low <= conf < high
+        ]
+        rows.append(
+            {"bucket": label, "fields": len(hits), "accuracy": _ratio(sum(hits), len(hits))}
+        )
+    return rows

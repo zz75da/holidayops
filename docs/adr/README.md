@@ -19,3 +19,4 @@
 | 015 | [`tasks.ps1` and `Makefile` with the same task names](015-task-runner.md) | Accepted (phase 1) |
 | 016 | [Health data access: time-bound, flag-only, isolated storage](016-health-data-access.md) | Accepted (phase 1) |
 | 017 | [Secret scanning with gitleaks](017-secret-scanning.md) | Accepted (phase 1) |
+| 018 | [Native Windows Ollama instead of the Docker container](018-native-windows-ollama.md) | Accepted (phase 2) |

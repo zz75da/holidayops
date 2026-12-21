@@ -49,30 +49,62 @@ PostgreSQL roles enforce this split. Details: [docs/architecture.md](docs/archit
 1. **Windows 11 + WSL2 + Docker Desktop** (WSL2 backend). Python is *not* required on the host
    for running the stack; for development install **uv** (`winget install --id=astral-sh.uv -e`),
    which installs Python 3.12 for the project.
-2. **Give WSL2 enough memory, but not all of it.** Create or edit `%USERPROFILE%\.wslconfig`
-   (16 GB machine example), then run `wsl --shutdown` and restart Docker Desktop:
+2. **Cap the Docker VM so Windows keeps enough memory.** On a 16 GB machine running an IDE
+   and a browser, 6 GB is enough for the `core` profile and the tests. Create or edit
+   `%USERPROFILE%\.wslconfig`, then run `wsl --shutdown` and restart Docker Desktop:
 
    ```ini
    [wsl2]
-   memory=10GB      # core needs ~1 GB, ai ~3 GB, data ~2.5 GB
+   memory=6GB       # core ~1 GB, data ~2.5 GB: do not run both with the test database
    processors=4
    swap=4GB
    ```
 
-3. **Check available memory before `tasks demo` or before starting several profiles:**
+3. **Check memory before any heavy step** (model download, benchmark, image build, full
+   integration suite), ideally with the browser closed:
 
    ```powershell
-   docker info --format "Docker VM memory: {{.MemTotal}} bytes"
-   Get-CimInstance Win32_OperatingSystem | Select-Object @{n='FreeGB';e={[math]::Round($_.FreePhysicalMemory/1MB,1)}}
-   docker stats --no-stream
+   .\tasks.ps1 mem   # RAM, commit, free disk C: and the top 15 processes
    ```
 
-   `tasks up` warns when the Docker VM has less memory than the requested profiles need.
-   Never start every profile at once on a 16 GB machine; stop `ai` before `data`.
-4. **Disk**: plan ~10-12 GB for all images and the LLM model. `.\tasks.ps1 disk` shows usage,
-   `.\tasks.ps1 clean` removes everything this project created.
-5. **GPU (optional)**: NVIDIA driver with WSL2 support; then `.\tasks.ps1 up ai -Gpu`.
-   Without it Ollama runs on CPU (slower, same results).
+   It exits with code 2 (and `bench-llm` refuses to start) when free RAM is below 2 GB or
+   commit use is above 80 % of the limit. Never start every profile at once.
+4. **LLM: native Windows Ollama** ([ADR 018](docs/adr/018-native-windows-ollama.md)). Install
+   it from ollama.com, then set its limits once (user environment) and restart the Ollama app:
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable('OLLAMA_MAX_LOADED_MODELS', '1', 'User')
+   [Environment]::SetEnvironmentVariable('OLLAMA_NUM_PARALLEL', '1', 'User')
+   [Environment]::SetEnvironmentVariable('OLLAMA_KEEP_ALIVE', '2m', 'User')
+   ```
+
+   Models live in `%USERPROFILE%\.ollama\models` (or `OLLAMA_MODELS`). With an NVIDIA GPU it
+   is used directly; without one Ollama runs on CPU (slower, same results). A Docker fallback
+   exists (`.\tasks.ps1 up ollama-docker -Gpu`) for machines without native Ollama.
+5. **Removing a model and reclaiming disk.**
+   - Native Ollama: `ollama list`, then `ollama rm <tag>`; the space is freed at once.
+   - Docker fallback: `docker exec safariops-ollama-1 ollama rm <tag>` (and
+     `docker image rm ollama/ollama:0.40.25` if you no longer need it). The Docker Desktop
+     virtual disk does **not** shrink by itself; compact it afterwards:
+
+     ```powershell
+     docker system prune          # optional: unused images and build cache
+     # Quit Docker Desktop (tray icon > Quit), then:
+     wsl --shutdown
+     # In an *administrator* PowerShell (diskpart works on Windows 11 Home):
+     diskpart
+     #   select vdisk file="%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx"
+     #   attach vdisk readonly
+     #   compact vdisk
+     #   detach vdisk
+     #   exit
+     ```
+
+     Replace `%LOCALAPPDATA%` with the full path (diskpart does not expand variables). On
+     Windows Pro, `Optimize-VHD -Path <vhdx> -Mode Full` does the same.
+6. **Disk**: about 3 GB of images for the stack, plus about 9.6 GB for the three benchmark
+   models (2.5 GB once only the chosen model is kept). `.\tasks.ps1 disk` shows Docker usage,
+   `.\tasks.ps1 clean` removes everything this project created in Docker.
 
 ## Quick start
 
@@ -132,7 +164,9 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `disk` | `docker system df` |
 | `gen-emails` | Generate the 240 synthetic multilingual emails with gold labels and quotes (JSONL) |
 | `review-sheet` | Write `evaluation/review_sheet.csv`: 40 emails to grade by hand |
-| `bench-llm`, `demo` | Phase 2 (after the models are pulled) and phase 4 |
+| `mem` | RAM, commit, free disk and top processes; run before and after heavy steps |
+| `bench-llm [args]` | Heavy: model benchmark on native Ollama (`bench`, `validate`, `--offline` to replay cassettes), memory readings before/after |
+| `demo` | Phase 4 |
 
 ## Permissions in one paragraph
 

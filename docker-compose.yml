@@ -1,6 +1,7 @@
 # SafariOps local stack. Never start everything at once on an 8-16 GB machine:
 #   core   postgres, api, backoffice, mailpit          (~1 GB RAM)
-#   ai     ollama (+ extraction worker in phase 2)      (~3 GB RAM)
+#   ai     extraction worker (phase 2); the LLM is the NATIVE Windows Ollama (ADR 018)
+#   ollama-docker  optional fallback Ollama container (not started by `up ai`, ~3 GB RAM)
 #   data   airflow, dbt, metabase (phase 4)              (~2.5 GB RAM)
 #   mocks  fake external systems (phase 3-4)
 # The pytest database is separate: docker-compose.test.yml (no .env needed).
@@ -118,13 +119,15 @@ services:
           memory: 128m
 
   # ------------------------------------------------------------------ ai
-  # CPU by default. For the GTX 1650 Ti add the GPU override:
-  #   .\tasks.ps1 up ai -Gpu   (uses docker-compose.gpu.yml)
+  # The default LLM runs in the native Windows Ollama (ADR 018): containers reach it at
+  # http://host.docker.internal:11434. This container is only a fallback for machines
+  # without native Ollama, in its own profile so `up ai` never starts it:
+  #   .\tasks.ps1 up ollama-docker -Gpu   (uses docker-compose.gpu.yml)
   ollama:
     image: ollama/ollama:0.40.25
-    profiles: [ai]
+    profiles: [ollama-docker]
     environment:
-      OLLAMA_KEEP_ALIVE: 5m
+      OLLAMA_KEEP_ALIVE: 2m
       OLLAMA_MAX_LOADED_MODELS: "1"
       OLLAMA_NUM_PARALLEL: "1"
     volumes:

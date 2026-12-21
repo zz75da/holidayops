@@ -32,7 +32,21 @@ benchmark.
 | `qwen3:4b-instruct-2507-q4_K_M` | 2.50 GB | 2.50 GB | text only, non-thinking variant |
 | `phi4-mini:3.8b-q4_K_M` (= `latest`) | 2.49 GB | 2.49 GB | text only |
 | `gemma4:e4b` (= `e4b-it-q4_K_M`) | 6.58 GB | 5.49 GB + 0.99 GB vision projector | weights exceed 4 GB VRAM: partial CPU offload |
-| `gemma4:e2b` (alternative) | 4.59 GB | 3.50 GB + 0.99 GB projector | closer to the VRAM budget |
+| `gemma4:e2b` (chosen instead of e4b) | 4.59 GB | 3.50 GB + 0.99 GB projector | closer to the VRAM budget |
+
+### Phase 2 review decisions
+
+- `gemma4:e4b` is **dropped**: its 5.49 GB of weights do not fit in 4 GB of VRAM, so it would
+  run partly on CPU and skew the latency comparison. `gemma4:e2b` replaces it, keeping three
+  model families (Qwen, Phi, Gemma). Benchmark tags: `qwen3:4b-instruct-2507-q4_K_M`,
+  `phi4-mini:3.8b-q4_K_M`, `gemma4:e2b-it-q4_K_M` (about 9.6 GB in total).
+- Splits: **dev** (benchmark, prompt work), **validation** (confidence calibration only),
+  **test** (final score only), plus a hand-written **out-of-distribution** set scored apart.
+- **Selection rule, fixed before any run**: disqualify models failing on more than 5 % of
+  emails; keep those within 5 points of the best health recall; highest field accuracy wins,
+  within 1 point the lower p50 latency wins (`evaluation.metrics.pick_winner`).
+- Runs use the native Windows Ollama (ADR 018), one model loaded at a time, and stop when host
+  memory crosses the safety limits.
 
 ## Consequences
 

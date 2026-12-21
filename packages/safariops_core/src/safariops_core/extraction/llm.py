@@ -103,6 +103,9 @@ class RecordedLLMClient:
     def model(self) -> str:
         return self._model
 
+    def has(self, request: LLMRequest) -> bool:
+        return request_key(self._model, request) in self._answers
+
     def complete_json(self, request: LLMRequest) -> LLMResponse:
         key = request_key(self._model, request)
         entry = self._answers.get(key)
@@ -137,7 +140,7 @@ class OllamaOptions:
     temperature: float = 0.0
     seed: int = 42
     num_ctx: int = 4096
-    keep_alive: str = "10m"
+    keep_alive: str = "2m"  # matches OLLAMA_KEEP_ALIVE on the host
     timeout_s: float = 180.0
 
 
@@ -210,6 +213,24 @@ class OllamaClient:
             return self._http.post("/api/chat", json=payload)
         except httpx.HTTPError as exc:
             raise LLMError(f"cannot reach Ollama: {exc.__class__.__name__}") from exc
+
+    def _keep_alive(self, keep_alive: str | int) -> None:
+        try:
+            response = self._http.post(
+                "/api/generate", json={"model": self._model, "keep_alive": keep_alive}
+            )
+        except httpx.HTTPError as exc:
+            raise LLMError(f"cannot reach Ollama: {exc.__class__.__name__}") from exc
+        if response.status_code != 200:
+            raise LLMError(f"Ollama returned HTTP {response.status_code}: {response.text[:200]}")
+
+    def load(self) -> None:
+        """Load the model without generating (keeps the load time out of latency figures)."""
+        self._keep_alive(self._options.keep_alive)
+
+    def unload(self) -> None:
+        """Free the model's RAM/VRAM now (``keep_alive: 0``)."""
+        self._keep_alive(0)
 
     def loaded_models(self) -> list[dict[str, Any]]:
         """Models currently in memory with their VRAM footprint (GET /api/ps)."""

@@ -145,14 +145,18 @@ class Extractor:
             result.health = [self._ground_health(item, source) for item in parsed.health]
         return ExtractionOutcome(source, result)
 
+    def request_for(self, email: EmailText) -> LLMRequest:
+        """The first request sent for this email (also the cassette key)."""
+        return LLMRequest(
+            system=build_system_prompt(self._camps, email.received_on),
+            prompt=compose_source(email.subject, email.body),
+            schema=LLMExtraction.model_json_schema(),
+        )
+
     def _ask(
         self, email: EmailText, source: str
     ) -> tuple[LLMExtraction | None, int, int, str | None]:
-        request = LLMRequest(
-            system=build_system_prompt(self._camps, email.received_on),
-            prompt=source,
-            schema=LLMExtraction.model_json_schema(),
-        )
+        request = self.request_for(email)
         error: str | None = None
         latency = 0
         for attempt in range(1, self._max_attempts + 1):

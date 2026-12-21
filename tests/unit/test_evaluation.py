@@ -1,0 +1,272 @@
+"""Benchmark scoring, winner rule, memory guard and CLI (offline: cassettes, no Ollama)."""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from safariops_core.evaluation import bench, memguard
+from safariops_core.evaluation.__main__ import main
+from safariops_core.evaluation.memguard import MemoryLimitError, MemorySnapshot
+from safariops_core.evaluation.metrics import (
+    Summary,
+    calibration,
+    pick_winner,
+    score_email,
+    summarise,
+    values_match,
+)
+from safariops_core.extraction.extractor import Extractor
+from safariops_core.extraction.llm import FakeLLMClient, LLMRequest, RecordedLLMClient
+from safariops_core.synthetic import emails as email_data
+from safariops_core.synthetic import ood
+
+DEV = [e for e in email_data.generate() if e.split == "dev"][:8]
+VALIDATION = [e for e in email_data.generate() if e.split == "validation"][:4]
+OK = MemorySnapshot(free_ram_gb=8, total_ram_gb=16, commit_used_gb=10, commit_limit_gb=46)
+
+
+def _oracle(gold: email_data.GoldEmail, *, drop_health: bool = False) -> str:
+    answer: dict[str, Any] = dict(gold.fields)
+    answer["health"] = [] if drop_health else gold.health
+    return json.dumps(answer, ensure_ascii=False)
+
+
+def _record(
+    cassettes: Path, model: str, emails: list[email_data.GoldEmail], answer: Callable[..., str]
+) -> None:
+    """Record one cassette answer per email, as a real run would."""
+    by_prompt = {email_data.compose_source(g.subject, g.body): g for g in emails}
+
+    def respond(request: LLMRequest) -> str:
+        return answer(by_prompt[request.prompt])
+
+    client = RecordedLLMClient(
+        cassettes / f"{bench.slug(model)}.jsonl",
+        model=model,
+        record_with=FakeLLMClient(respond, model=model),
+    )
+    extractor = Extractor(client, bench.CAMP_REFS)
+    for gold in emails:
+        extractor.run(bench.email_text(gold))
+
+
+# ------------------------------------------------------------------ metrics
+@pytest.mark.parametrize(
+    ("name", "predicted", "gold", "ok"),
+    [
+        ("client_name", "emily carter", "Emily Carter", True),
+        ("client_name", "Elodie Lefevre", "Élodie Lefèvre", True),
+        ("client_name", "Dubois", "Mr and Mrs Dubois", True),
+        ("client_name", "Emily", "Emily Carter", True),
+        ("client_name", "Emily Stone", "Emily Carter", False),
+        ("camp_code", "kop", "KOP", True),
+        ("adults", 2, 2, True),
+        ("adults", 3, 2, False),
+        ("children", None, None, True),
+        ("children", 0, None, False),
+    ],
+)
+def test_values_match(name: str, predicted: Any, gold: Any, ok: bool) -> None:
+    assert values_match(name, predicted, gold) is ok
+
+
+def test_perfect_answers_score_100_percent() -> None:
+    scores = []
+    for gold in DEV:
+        outcome = Extractor(FakeLLMClient([_oracle(gold)]), bench.CAMP_REFS).run(
+            bench.email_text(gold)
+        )
+        scores.append(score_email(gold, outcome))
+    summary = summarise(scores)
+    assert summary.field_accuracy == 1.0
+    assert summary.failure_rate == 0.0
+    assert summary.invalid_json_rate == 0.0
+    assert summary.health_false_positives == 0
+    if any(s.health_gold for s in scores):
+        assert summary.health_recall == 1.0
+    assert summary.grounding.get("none", 0) == 0
+
+
+def test_missed_health_and_failures_are_counted() -> None:
+    gold = next(e for e in email_data.generate() if e.health)
+    missed = Extractor(FakeLLMClient([_oracle(gold, drop_health=True)]), bench.CAMP_REFS).run(
+        bench.email_text(gold)
+    )
+    failed = Extractor(FakeLLMClient(["nope", "nope"]), bench.CAMP_REFS).run(bench.email_text(gold))
+    summary = summarise([score_email(gold, missed), score_email(gold, failed)])
+    assert summary.health_recall == 0.0
+    assert summary.failure_rate == 0.5
+    assert summary.invalid_json_rate == 0.5
+
+
+def test_health_false_positive_is_counted() -> None:
+    gold = next(e for e in email_data.generate() if not e.health)
+    answer = json.loads(_oracle(gold))
+    answer["health"] = [
+        {"kind": "allergy", "label": "x", "severity": "mild", "quote": "Subject"},
+        {"kind": "allergy", "label": "y", "severity": "mild", "quote": "not in the email at all"},
+    ]
+    outcome = Extractor(FakeLLMClient([json.dumps(answer)]), bench.CAMP_REFS).run(
+        bench.email_text(gold)
+    )
+    summary = summarise([score_email(gold, outcome)])
+    assert summary.health_false_positives == 2
+    assert summary.health_fp_emails == 1.0
+
+
+def test_calibration_buckets() -> None:
+    gold = DEV[0]
+    answer = json.loads(_oracle(gold))
+    answer["client_name"] = {"value": "Someone Else", "quote": "invented"}
+    outcome = Extractor(FakeLLMClient([json.dumps(answer)]), bench.CAMP_REFS).run(
+        bench.email_text(gold)
+    )
+    rows = {r["bucket"]: r for r in calibration([score_email(gold, outcome)])}
+    assert rows["0-0.49 (not grounded / invalid)"]["fields"] == 1
+    assert rows["0-0.49 (not grounded / invalid)"]["accuracy"] == 0.0
+    assert rows["1.0 (exact/normalized, consistent)"]["accuracy"] == 1.0
+
+
+def _summary(**kw: Any) -> Summary:
+    base: dict[str, Any] = {
+        "emails": 10, "field_accuracy": 0.9, "per_field": {}, "health_recall": 0.9,
+        "allergy_recall": 0.9, "health_false_positives": 0, "health_fp_emails": 0.0,
+        "grounding": {}, "invalid_json_rate": 0.0, "failure_rate": 0.0,
+        "latency_p50_ms": 1000, "latency_p95_ms": 2000,
+    }  # fmt: skip
+    base.update(kw)
+    return Summary(**base)
+
+
+def test_winner_rule() -> None:
+    # Best accuracy but recall 10 points below the best: excluded by the health rule.
+    assert pick_winner({
+        "a": _summary(field_accuracy=0.95, health_recall=0.80),
+        "b": _summary(field_accuracy=0.90, health_recall=0.90),
+    }) == "b"  # fmt: skip
+    # Within 1 point of accuracy: the faster model wins.
+    assert pick_winner({
+        "slow": _summary(field_accuracy=0.905, latency_p50_ms=5000),
+        "fast": _summary(field_accuracy=0.900, latency_p50_ms=2000),
+    }) == "fast"  # fmt: skip
+    # Too many failures: disqualified.
+    assert pick_winner({"x": _summary(failure_rate=0.2)}) is None
+
+
+# ------------------------------------------------------------------ memory guard
+def test_memory_snapshot_limits() -> None:
+    assert OK.problems() == []
+    low = MemorySnapshot(free_ram_gb=1.5, total_ram_gb=16, commit_used_gb=40, commit_limit_gb=46)
+    assert len(low.problems()) == 2
+    assert "commit" in low.text()
+    with pytest.raises(MemoryLimitError):
+        memguard.check(low)
+    memguard.check(None)
+    memguard.check(OK)
+
+
+def test_live_snapshot_shape() -> None:
+    reading = memguard.snapshot()
+    if reading is not None:  # Windows only
+        assert reading.total_ram_gb > 0
+        assert 0 <= reading.commit_share <= 1
+
+
+# ------------------------------------------------------------------ runs and CLI
+def test_run_model_replays_a_cassette_offline(tmp_path: Path) -> None:
+    _record(tmp_path, "m1", DEV, _oracle)
+    run = bench.run_model("m1", {"dev": DEV}, cassettes=tmp_path, base_url=None)
+    assert run.summaries["dev"].field_accuracy == 1.0
+    assert run.memory is None  # replay: no live memory readings
+    assert run.vram is None
+
+
+def test_live_run_stops_on_memory_limit_and_unloads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    class FakeOllama:
+        def __init__(self, model: str, base_url: str | None = None) -> None:
+            self.model = model
+
+        def load(self) -> None:
+            calls.append("load")
+
+        def unload(self) -> None:
+            calls.append("unload")
+
+        def loaded_models(self) -> list[dict[str, Any]]:
+            return [{"name": self.model, "size": 4e9, "size_vram": 3e9}]
+
+    monkeypatch.setattr(bench, "OllamaClient", FakeOllama)
+    # Nothing recorded: the run is live; memory drops right after the model is loaded.
+    readings = iter([OK, MemorySnapshot(0.5, 16, 10, 46)])
+    progress: list[str] = []
+    with pytest.raises(MemoryLimitError):
+        bench.run_model(
+            "m1",
+            {"dev": DEV[:1]},
+            cassettes=tmp_path,
+            base_url="http://ollama.test",
+            memory=lambda: next(readings),
+            progress=progress.append,
+        )
+    assert calls == ["load", "unload"]  # unloaded even when the run stops
+    assert any("memory before" in line for line in progress)
+
+
+def test_vram_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Loaded:
+        def __init__(self, model: str, base_url: str | None = None) -> None:
+            pass
+
+        def loaded_models(self) -> list[dict[str, Any]]:
+            return [{"name": "m1", "size": 4_000_000_000, "size_vram": 3_000_000_000}]
+
+    monkeypatch.setattr(bench, "OllamaClient", Loaded)
+    assert bench._vram("m1", "http://x") == {"size_gb": 4.0, "vram_gb": 3.0, "gpu_share": 0.75}
+    assert bench._vram("other", "http://x") is None
+    assert bench._vram("m1", None) is None
+
+
+def test_cli_bench_and_validate_offline(tmp_path: Path) -> None:
+    dev = [e for e in email_data.generate() if e.split == "dev"][:3]
+    ood_emails = ood.load()[:2]
+    for model in ("m-a", "m-b"):
+        _record(tmp_path / "c", model, dev + ood_emails, _oracle)
+    _record(tmp_path / "c", "m-a", VALIDATION[:3], _oracle)
+    common = ["--offline", "--cassettes", str(tmp_path / "c"), "--reports", str(tmp_path / "r")]
+
+    code = main([*common, "bench", "--models", "m-a,m-b", "--splits", "dev", "--limit", "3"])
+    assert code == 0
+    report = (tmp_path / "r" / "bench-llm-smoke3.md").read_text(encoding="utf-8")
+    assert "Winner: `m-a`" in report  # tie on everything: alphabetical
+    data = json.loads((tmp_path / "r" / "bench-llm-smoke3.json").read_text(encoding="utf-8"))
+    assert data["winner"] == "m-a"
+
+    assert main([*common, "bench", "--models", "m-a", "--splits", "ood", "--limit", "2"]) == 0
+    ood_report = (tmp_path / "r" / "bench-llm-smoke2.md").read_text(encoding="utf-8")
+    assert "Out-of-distribution" in ood_report
+
+
+def test_cli_validate_writes_model_sheet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "evaluation").mkdir()
+    _record(tmp_path / "c", "m-a", VALIDATION[:3], _oracle)
+    common = ["--offline", "--cassettes", str(tmp_path / "c"), "--reports", str(tmp_path / "r")]
+    common += ["--ood", str(Path(__file__).parents[2] / ood.DEFAULT_PATH)]
+    assert main([*common, "validate", "--model", "m-a", "--limit", "3"]) == 0
+    assert "Confidence calibration" in (tmp_path / "r" / "validation.md").read_text("utf-8")
+    sheet = (tmp_path / "evaluation" / "review_sheet_model.csv").read_text("utf-8-sig")
+    assert "min confidence 1.00" in sheet
+
+
+def test_cli_reports_missing_answers_as_model_error(tmp_path: Path) -> None:
+    common = ["--offline", "--cassettes", str(tmp_path), "--reports", str(tmp_path / "r")]
+    assert main([*common, "bench", "--models", "absent", "--splits", "dev", "--limit", "1"]) == 0
+    report = (tmp_path / "r" / "bench-llm-smoke1.md").read_text(encoding="utf-8")
+    assert "No model qualified" in report  # every extraction failed: disqualified

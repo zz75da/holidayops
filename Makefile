@@ -14,7 +14,7 @@ help:
 	@echo "init-env keys install | up [PROFILES='core ai'] down ps logs seed"
 	@echo "test-db test-db-down test test-unit lint format typecheck check secrets-scan"
 	@echo "gen-emails review-sheet | zoho-auth zoho-check (need pwsh) | clean disk"
-	@echo "later: bench-llm (phase 2, needs pulled models) demo (phase 4)"
+	@echo "bench-llm [ARGS='bench --limit 10'] | later: demo (phase 4)"
 
 init-env:  ## Same behaviour as tasks.ps1 (PowerShell 7 is cross-platform)
 	pwsh -NoProfile -File tasks.ps1 init-env
@@ -90,8 +90,9 @@ gen-emails:
 review-sheet:
 	uv run python -m safariops_core.synthetic review-sheet
 
+# Heavy step; on Windows prefer `.\tasks.ps1 bench-llm` (memory readings before/after).
 bench-llm:
-	@echo "bench-llm arrives in phase 2"
+	uv run python -m safariops_core.evaluation $(or $(ARGS),bench)
 
 demo:
 	@echo "demo arrives in phase 4"

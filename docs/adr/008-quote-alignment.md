@@ -18,15 +18,25 @@ code points** (Python `str` indices), not bytes, so highlighting works for accen
 review), but it brings its own prompting and provider layer; we only need its alignment idea
 inside our existing Pydantic schemas and Ollama client.
 
-## Implementation note (phase 2): Instructor pattern without the Instructor package
+## Amendment (phase 2, approved at review): Instructor's pattern, not the Instructor package
 
-The two mechanisms we wanted from Instructor are implemented directly in
-`safariops_core.extraction.extractor` (about 40 lines): a Pydantic schema sent as Ollama's
-structured-output `format`, and one **re-ask with the validation error** when the answer does
-not validate. The `instructor` package itself is not a dependency because it routes through
-Ollama's OpenAI-compatible endpoint (pulling the `openai` SDK), while disabling thinking
-(`think: false`) is reliable only on the native API. **To be confirmed at the phase 2 review**;
-swapping Instructor in later only touches `OllamaClient`.
+**Decision.** Structured output uses **Ollama's native structured outputs** (the Pydantic JSON
+schema sent as `format` to `/api/chat`), validated by Pydantic, with **exactly one re-ask**
+carrying the validation error when the answer does not validate. The `instructor` package is
+not a dependency.
+
+**Why.**
+1. **Thinking must be reliably off.** Reasoning models otherwise spend seconds (and tokens) on
+   hidden "thinking" before answering, which skews latency and can leak reasoning text into the
+   JSON. Ollama's native API takes `think: false`; Instructor talks to Ollama through its
+   OpenAI-compatible endpoint, where that switch is not reliably honoured.
+2. **Schema-constrained decoding already gives valid JSON** on the native API: Instructor's
+   main benefit (retrying until the output validates) shrinks to one re-ask, about 40 lines.
+3. **Fewer dependencies**: Instructor would add the `openai` SDK and its transitive packages
+   for a single local provider.
+
+**Cost.** We lose Instructor's streaming of partial objects and its multi-provider adapters;
+neither is needed. Swapping Instructor in later only touches `OllamaClient`.
 
 Alignment (`safariops_core.extraction.alignment`): exact, then *normalized* (case, whitespace,
 typographic quotes and dashes folded, with an index map back to the original code points), then
