@@ -1,6 +1,7 @@
 """Synthetic email dataset, review sheet and the shared camp catalogue."""
 
 import csv
+import json
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
@@ -11,7 +12,7 @@ from safariops_api.seed import CAMPS as SEED_CAMPS
 from safariops_core.domain.catalog import CAMPS, CAMPS_BY_CODE
 from safariops_core.extraction.lexicon import health_mentions, numbers_in
 from safariops_core.synthetic import emails as data
-from safariops_core.synthetic import review_sheet
+from safariops_core.synthetic import ood, review_sheet
 from safariops_core.synthetic.__main__ import main
 
 DATASET = data.generate()
@@ -22,7 +23,10 @@ def test_dataset_is_deterministic_and_balanced() -> None:
     assert [e.to_json() for e in again] == [e.to_json() for e in DATASET]
     assert len(DATASET) == 240
     assert Counter(e.language for e in DATASET) == {"en": 60, "fr": 60, "de": 60, "it": 60}
-    assert Counter(e.split for e in DATASET) == {"dev": 60, "test": 180}
+    assert Counter(e.split for e in DATASET) == {"dev": 60, "validation": 60, "test": 120}
+    for lang in ("en", "fr", "de", "it"):
+        splits = Counter(e.split for e in DATASET if e.language == lang)
+        assert splits == {"dev": 15, "validation": 15, "test": 30}
     assert len({e.id for e in DATASET}) == 240
     assert data.generate(seed=1)[0].to_json() != DATASET[0].to_json()
 
@@ -78,6 +82,11 @@ def test_verify_rejects_a_bad_quote() -> None:
         data.verify(bad)
 
 
+def test_split_of_rejects_out_of_range() -> None:
+    with pytest.raises(ValueError, match="beyond"):
+        data.split_of(61)
+
+
 def test_jsonl_round_trip(tmp_path: Path) -> None:
     paths = data.write_jsonl(DATASET, tmp_path)
     dev = list(data.read_jsonl(paths["dev"]))
@@ -102,6 +111,29 @@ def test_review_sheet_sample_is_stratified(tmp_path: Path) -> None:
     assert "category:" in rows[0]["extracted_labels"]
 
 
+def test_ood_set_is_verified_and_marked_for_review(tmp_path: Path) -> None:
+    emails = ood.load()
+    assert len(emails) == 30
+    assert {e.split for e in emails} == {"ood"}
+    assert {e.language for e in emails} == {"en", "fr", "de", "it"}
+    assert any("prompt_injection" in e.tags for e in emails)
+    assert any("allergy_without_keyword" in e.tags for e in emails)
+    path = review_sheet.write(emails[:2], tmp_path / "ood.csv", labels=["a", "b"])
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows[0]["source"] == review_sheet.OOD_SOURCE
+    assert [r["extracted_labels"] for r in rows] == ["a", "b"]
+
+
+def test_ood_loader_rejects_wrong_split(tmp_path: Path) -> None:
+    raw = json.loads(ood.DEFAULT_PATH.read_text(encoding="utf-8"))[:1]
+    raw[0]["split"] = "test"
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="split 'ood'"):
+        ood.load(bad)
+
+
 def test_format_labels_lists_absent_fields_and_health() -> None:
     text = review_sheet.format_labels(
         {"adults": {"value": 2, "quote": "two adults"}, "camp_code": {"value": None}},
@@ -116,7 +148,8 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["emails", "--out", str(tmp_path / "gen")]) == 0
     assert (tmp_path / "gen" / "dev.jsonl").exists()
     assert main(["review-sheet", "--out", str(tmp_path / "s.csv"), "-n", "8"]) == 0
-    assert "8 emails" in capsys.readouterr().out
+    assert "8 generated + 30 OOD emails" in capsys.readouterr().out
+    assert main(["review-sheet", "--out", str(tmp_path / "t.csv"), "--ood", "missing.json"]) == 0
 
 
 def test_catalogue_matches_the_api_seed() -> None:

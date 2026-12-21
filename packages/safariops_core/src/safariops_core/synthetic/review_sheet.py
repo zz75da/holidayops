@@ -14,8 +14,11 @@ from safariops_core.domain.enums import RequestCategory
 from safariops_core.extraction.lexicon import LANGUAGES
 from safariops_core.synthetic.emails import GoldEmail
 
+GENERATOR = "generator"
+OOD_SOURCE = "ood hand-written: NEEDS REVIEW"
 COLUMNS = (
     "email_id",
+    "source",
     "split",
     "language",
     "category",
@@ -63,21 +66,23 @@ def sample(emails: Sequence[GoldEmail], n: int = 40, seed: int = 7) -> list[Gold
     return picked
 
 
-def write(emails: Sequence[GoldEmail], path: Path) -> Path:
+def write(emails: Sequence[GoldEmail], path: Path, *, labels: Sequence[str] | None = None) -> Path:
+    """One row per email; ``labels`` overrides the label text (e.g. a model's answers)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.writer(fh, quoting=csv.QUOTE_MINIMAL, lineterminator="\n")
         writer.writerow(COLUMNS)
-        for e in emails:
+        for i, e in enumerate(emails):
             writer.writerow(
                 (
                     e.id,
+                    OOD_SOURCE if e.split == "ood" else GENERATOR,
                     e.split,
                     e.language,
                     e.fields["category"]["value"],
                     " ".join(e.tags),
                     e.source,
-                    format_labels(e.fields, e.health),
+                    labels[i] if labels is not None else format_labels(e.fields, e.health),
                     "",
                     "",
                 )

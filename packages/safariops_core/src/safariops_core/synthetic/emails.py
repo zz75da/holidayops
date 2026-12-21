@@ -25,7 +25,9 @@ from safariops_core.extraction.lexicon import LANGUAGES, MONTHS
 
 EPOCH = date(2027, 1, 4)  # first "received" day; fixed so the dataset never drifts
 PER_LANGUAGE = 60
-DEV_PER_LANGUAGE = 15
+# Per language: dev 15 (prompt work, model benchmark), validation 15 (confidence-threshold
+# calibration only), test 30 (final score only: never used to tune or calibrate).
+SPLITS: tuple[tuple[str, int], ...] = (("dev", 15), ("validation", 15), ("test", 30))
 CATEGORY_PLAN: tuple[tuple[RequestCategory, int], ...] = (
     (RequestCategory.NEW_BOOKING, 30),
     (RequestCategory.MODIFICATION, 12),
@@ -722,7 +724,7 @@ def verify(email: GoldEmail) -> None:
 
 
 def generate(seed: int = 42) -> list[GoldEmail]:
-    """The full dataset: 60 emails per language, first 15 of each language in the dev split."""
+    """The full dataset: 60 emails per language, split dev / validation / test (15/15/30)."""
     builder = _Builder(Random(seed))
     emails: list[GoldEmail] = []
     for lang in LANGUAGES:
@@ -730,15 +732,25 @@ def generate(seed: int = 42) -> list[GoldEmail]:
         builder.rng.shuffle(plan)
         for i, category in enumerate(plan[:PER_LANGUAGE], start=1):
             email = builder.email(i, lang, category)
-            email.split = "dev" if i <= DEV_PER_LANGUAGE else "test"
+            email.split = split_of(i)
             emails.append(email)
     return emails
+
+
+def split_of(index: int) -> str:
+    """Split of the ``index``-th email of a language (1-based, plan already shuffled)."""
+    bound = 0
+    for name, size in SPLITS:
+        bound += size
+        if index <= bound:
+            return name
+    raise ValueError(f"index {index} beyond the {bound} emails per language")
 
 
 def write_jsonl(emails: list[GoldEmail], out_dir: Path) -> dict[str, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     paths: dict[str, Path] = {}
-    for split in ("dev", "test"):
+    for split, _ in SPLITS:
         path = out_dir / f"{split}.jsonl"
         lines = [e.to_json() for e in emails if e.split == split]
         path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")

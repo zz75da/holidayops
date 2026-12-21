@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from safariops_core.synthetic import emails as email_data
-from safariops_core.synthetic import review_sheet
+from safariops_core.synthetic import ood, review_sheet
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -19,6 +19,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sheet.add_argument("--out", type=Path, default=Path("evaluation/review_sheet.csv"))
     sheet.add_argument("--seed", type=int, default=42)
     sheet.add_argument("-n", type=int, default=40)
+    sheet.add_argument("--ood", type=Path, default=ood.DEFAULT_PATH, help="hand-written OOD set")
     args = parser.parse_args(argv)
 
     emails = email_data.generate(args.seed)
@@ -28,8 +29,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{len(emails)} emails ({dict(splits)}) -> {', '.join(map(str, paths.values()))}")
     else:
         picked = review_sheet.sample(emails, n=args.n)
-        path = review_sheet.write(picked, args.out)
-        print(f"{len(picked)} emails -> {path}")
+        extra = ood.load(args.ood) if args.ood.exists() else []
+        path = review_sheet.write([*picked, *extra], args.out)
+        print(f"{len(picked)} generated + {len(extra)} OOD emails -> {path}")
     return 0
 
 

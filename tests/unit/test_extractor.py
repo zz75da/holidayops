@@ -16,6 +16,7 @@ from safariops_core.extraction.extractor import (
     compose_source,
 )
 from safariops_core.extraction.llm import FakeLLMClient, LLMError, LLMRequest
+from safariops_core.synthetic import ood
 from safariops_core.synthetic.emails import GoldEmail, generate
 
 CAMP_REFS = [CampRef(c.code, c.name) for c in CAMPS]
@@ -189,3 +190,15 @@ def test_gold_labels_are_grounded_exactly(gold: GoldEmail) -> None:
             assert EXPECTED_PENALTIES.get(name) in gold.tags, (name, gold.tags)
     assert len(result.health) == len(gold.health)
     assert all(h.match is MatchKind.EXACT for h in result.health)
+
+
+@pytest.mark.parametrize("gold", ood.load(), ids=lambda g: g.id)
+def test_ood_gold_labels_are_grounded_exactly(gold: GoldEmail) -> None:
+    email = EmailText(gold.subject, gold.body, date.fromisoformat(gold.received_on))
+    outcome = Extractor(FakeLLMClient([_oracle(gold)]), CAMP_REFS).run(email)
+    assert outcome.result.ok
+    for name, field in outcome.result.fields.items():
+        assert field.value == gold.fields[name]["value"], name
+        if field.present:
+            assert field.match is MatchKind.EXACT, name
+            assert "quote_not_found" not in field.issues
