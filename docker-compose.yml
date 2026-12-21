@@ -1,0 +1,143 @@
+# SafariOps local stack. Never start everything at once on an 8-16 GB machine:
+#   core   postgres, api, backoffice, mailpit          (~1 GB RAM)
+#   ai     ollama (+ extraction worker in phase 2)      (~3 GB RAM)
+#   data   airflow, dbt, metabase (phase 4)              (~2.5 GB RAM)
+#   mocks  fake external systems (phase 3-4)
+# The pytest database is separate: docker-compose.test.yml (no .env needed).
+# Use the task runner: .\tasks.ps1 up core   (see README "Commands").
+name: safariops
+
+x-db-passwords: &db-passwords
+  API_DB_PASSWORD: ${API_DB_PASSWORD:?Run .\tasks.ps1 init-env first}
+  BACKOFFICE_DB_PASSWORD: ${BACKOFFICE_DB_PASSWORD:?Run .\tasks.ps1 init-env first}
+  INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD:?Run .\tasks.ps1 init-env first}
+  DBT_DB_PASSWORD: ${DBT_DB_PASSWORD:?Run .\tasks.ps1 init-env first}
+  METABASE_DB_PASSWORD: ${METABASE_DB_PASSWORD:?Run .\tasks.ps1 init-env first}
+  AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Run .\tasks.ps1 init-env first}
+
+services:
+  # ------------------------------------------------------------------ core
+  postgres:
+    image: postgres:16.16-alpine
+    profiles: [core]
+    environment:
+      <<: *db-passwords
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run .\tasks.ps1 init-env first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/bootstrap:/bootstrap:ro
+      - ./infra/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d safariops"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    image: safariops/api:dev
+    profiles: [core]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://api_owner:${API_DB_PASSWORD}@postgres:5432/safariops
+      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public
+      JWT_ISSUER: ${JWT_ISSUER:-safariops-backoffice}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-safariops-api}
+    secrets: [jwt_public]
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+
+  backoffice:
+    build:
+      context: .
+      dockerfile: services/backoffice/Dockerfile
+    image: safariops/backoffice:dev
+    profiles: [core]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://backoffice_app:${BACKOFFICE_DB_PASSWORD}@postgres:5432/safariops
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run .\tasks.ps1 init-env first}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:${BACKOFFICE_PORT:-8080},http://127.0.0.1:${BACKOFFICE_PORT:-8080}
+      API_BASE_URL: http://api:8000
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private
+      JWT_ISSUER: ${JWT_ISSUER:-safariops-backoffice}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-safariops-api}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-600}
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: "1025"
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
+    secrets: [jwt_private]
+    ports:
+      - "127.0.0.1:${BACKOFFICE_PORT:-8080}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    profiles: [core]
+    environment:
+      MP_MAX_MESSAGES: "5000"
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+  # ------------------------------------------------------------------ ai
+  # CPU by default. For the GTX 1650 Ti add the GPU override:
+  #   .\tasks.ps1 up ai -Gpu   (uses docker-compose.gpu.yml)
+  ollama:
+    image: ollama/ollama:0.40.25
+    profiles: [ai]
+    environment:
+      OLLAMA_KEEP_ALIVE: 5m
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+
+secrets:
+  jwt_public:
+    file: ./secrets/jwt_public.pem
+  jwt_private:
+    file: ./secrets/jwt_private.pem
+
+volumes:
+  pgdata:
+  ollama:
