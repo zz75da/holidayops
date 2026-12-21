@@ -18,7 +18,7 @@ from safariops_core.evaluation.metrics import (
     summarise,
     values_match,
 )
-from safariops_core.extraction.extractor import Extractor
+from safariops_core.extraction.extractor import Extractor, wrap_email
 from safariops_core.extraction.llm import FakeLLMClient, LLMRequest, RecordedLLMClient
 from safariops_core.synthetic import emails as email_data
 from safariops_core.synthetic import ood
@@ -38,7 +38,7 @@ def _record(
     cassettes: Path, model: str, emails: list[email_data.GoldEmail], answer: Callable[..., str]
 ) -> None:
     """Record one cassette answer per email, as a real run would."""
-    by_prompt = {email_data.compose_source(g.subject, g.body): g for g in emails}
+    by_prompt = {wrap_email(email_data.compose_source(g.subject, g.body)): g for g in emails}
 
     def respond(request: LLMRequest) -> str:
         return answer(by_prompt[request.prompt])

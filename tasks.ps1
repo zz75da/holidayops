@@ -139,6 +139,7 @@ function Test-FreeMemory([string[]]$Profiles) {
 # Safety limits for heavy steps (model download, benchmark, image build, integration tests).
 $MemMinFreeGb = 2.0
 $MemMaxCommitShare = 0.80
+$MemMaxRundll32 = 20
 $script:ExitCode = 0
 
 function Invoke-Mem {
@@ -169,7 +170,15 @@ function Invoke-Mem {
         Sort-Object CommitGB -Descending |
         Select-Object -First 15 |
         Format-Table -AutoSize | Out-String -Width 100 | Write-Host
+    # Incident 2026-12-21: a crash-looping NVIDIA service left hundreds of hung rundll32
+    # processes (docs/incidents/2026-12-21-host-memory-exhaustion.md). Watch the count.
+    $rundll = @(Get-Process -Name rundll32 -ErrorAction SilentlyContinue).Count
+    Write-Host ('rundll32 processes: {0}' -f $rundll)
     $alerts = @()
+    if ($rundll -gt $MemMaxRundll32) {
+        Write-Warning ("$rundll rundll32 processes (> $MemMaxRundll32): something is spawning hung processes. " +
+            'Task Manager > Details (as admin) > add the Command line column to find the parent.')
+    }
     if ($freeGb -lt $MemMinFreeGb) { $alerts += ('free RAM below {0} GB' -f $MemMinFreeGb) }
     if ($share -gt $MemMaxCommitShare) { $alerts += ('commit above {0:P0} of the limit' -f $MemMaxCommitShare) }
     if ($alerts) {
