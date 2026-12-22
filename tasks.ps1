@@ -138,6 +138,15 @@ function Test-FreeMemory([string[]]$Profiles) {
 
 # Safety limits for heavy steps (model download, benchmark, image build, integration tests).
 $MemMinFreeGb = 2.0
+# Tests (and a cautious user) may make the free-RAM limit stricter, never looser.
+if ($env:SAFARIOPS_MEM_MIN_FREE_GB) {
+    $MemMinFreeGb = [math]::Max($MemMinFreeGb, [double]::Parse($env:SAFARIOPS_MEM_MIN_FREE_GB, [cultureinfo]::InvariantCulture))
+}
+# Heavy steps: the memory check runs inside the task itself, before anything starts, and a
+# STOP reading aborts with exit code 2 (validation log #42: a database was once started after
+# a STOP reading because the check was a separate command).
+$HeavyTasks = @('up', 'test-db', 'test', 'check', 'bench-llm')
+$script:MemoryStop = $false
 $MemMaxCommitShare = 0.80
 $MemMaxRundll32 = 20
 $MemMaxServiceShellMb = 500
@@ -199,12 +208,19 @@ function Invoke-Mem {
     }
 }
 
-function Invoke-BenchLlm([string[]]$Arguments) {
-    # Heavy step: refuse to start below the memory limits, read memory again at the end.
-    if (-not $Arguments) { $Arguments = @('bench') }
-    Write-Step 'Memory before'
+function Assert-MemoryForHeavyStep([string]$Step) {
+    Write-Step "Memory before $Step"
+    $script:ExitCode = 0
     Invoke-Mem
-    if ($script:ExitCode) { throw 'Memory limits crossed: free memory before running the benchmark.' }
+    if ($script:ExitCode -eq 2) {
+        $script:MemoryStop = $true
+        throw "STOP reading: '$Step' was not started. Free memory, then run it again."
+    }
+}
+
+function Invoke-BenchLlm([string[]]$Arguments) {
+    # Heavy step: the dispatcher checked memory before; read it again at the end.
+    if (-not $Arguments) { $Arguments = @('bench') }
     $offline = $Arguments -contains '--offline'
     if (-not $offline) {
         try { Invoke-RestMethod -Uri 'http://localhost:11434/api/version' -TimeoutSec 5 | Out-Null }
@@ -451,6 +467,7 @@ function Invoke-ZohoCheck {
 function Invoke-Task {
     Push-Location $Root
     try {
+        if ($HeavyTasks -contains $Task) { Assert-MemoryForHeavyStep $Task }
         switch ($Task) {
             'help' { Show-Help }
             'init-env' { Invoke-InitEnv }
@@ -469,7 +486,12 @@ function Invoke-Task {
             'lint' { Invoke-Native uv @('run', 'ruff', 'check', '.'); Invoke-Native uv @('run', 'ruff', 'format', '--check', '.') }
             'format' { Invoke-Native uv @('run', 'ruff', 'format', '.'); Invoke-Native uv @('run', 'ruff', 'check', '--fix', '.') }
             'typecheck' { Invoke-Native uv @('run', 'mypy', 'packages/safariops_core/src', 'services/api/src', 'services/backoffice/src') }
-            'check' { & $PSCommandPath lint; & $PSCommandPath typecheck; & $PSCommandPath test }
+            'check' {
+                foreach ($step in 'lint', 'typecheck', 'test') {
+                    & $PSCommandPath $step
+                    if ($LASTEXITCODE) { $script:ExitCode = $LASTEXITCODE; throw "check stopped at '$step'." }
+                }
+            }
             'secrets-scan' { Invoke-Native uv @('run', 'pre-commit', 'run', 'gitleaks', '--all-files') }
             'zoho-auth' { Invoke-ZohoAuth }
             'zoho-check' { Invoke-ZohoCheck }
@@ -489,6 +511,11 @@ function Invoke-Task {
 
 # Dot-sourcing (". .\tasks.ps1") loads the functions without running a task (used for checks).
 if ($MyInvocation.InvocationName -ne '.') {
-    Invoke-Task
+    try {
+        Invoke-Task
+    } catch {
+        if ($script:MemoryStop) { Write-Warning $_.Exception.Message; exit 2 }
+        throw
+    }
     if ($script:ExitCode) { exit $script:ExitCode }
 }

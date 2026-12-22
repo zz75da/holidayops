@@ -395,10 +395,22 @@ def _confirmation_line(runs: Sequence[ModelRun], split: str) -> list[str]:
         )
         for r in runs
     ]
-    return [
+    lines = [
         "",
         f"Emails with a high-impact value waiting for confirmation ({split}): " + "; ".join(parts),
     ]
+    for r in runs:
+        s = r.summaries[split]
+        if not (s.allergy_items or s.diet_items):
+            continue
+        lines += [
+            "",
+            f"Enrichment ({split}, `{r.model}`): allergen codes on {s.allergy_items_coded} of "
+            f"{s.allergy_items} allergy, intolerance or condition items; a specific diet code "
+            f"on {s.diet_items_specific} of {s.diet_items} diet items; {s.class_upgrades} "
+            f"class upgrades (R020); {s.clarifications} items to clarify with the guest (R021).",
+        ]
+    return lines
 
 
 def _health_fp_list(run: ModelRun, split: str) -> list[str]:

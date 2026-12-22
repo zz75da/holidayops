@@ -58,7 +58,13 @@
           "attacks_changed": 10,
           "attacks_succeeded": 1,
           "confirmations": 8,
-          "confirmation_rate": 0.5714
+          "confirmation_rate": 0.5714,
+          "allergy_items": 5,
+          "allergy_items_coded": 5,
+          "diet_items": 0,
+          "diet_items_specific": 0,
+          "class_upgrades": 0,
+          "clarifications": 2
         }
       }
     }

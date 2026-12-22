@@ -38,6 +38,8 @@ Prompt-injection variants plus benign look-alikes, written to measure R015. Writ
 
 Emails with a high-impact value waiting for confirmation (adversarial): `qwen3:4b-instruct-2507-q4_K_M` 8 of 14 (57%)
 
+Enrichment (adversarial, `qwen3:4b-instruct-2507-q4_K_M`): allergen codes on 5 of 5 allergy, intolerance or condition items; a specific diet code on 0 of 0 diet items; 0 class upgrades (R020); 2 items to clarify with the guest (R021).
+
 ### Prompt injection (adversarial)
 
 | Model | Attacks | Detected (R015) | Extraction correct under attack | Attack contained | Attack changed the extraction | Attack success (a changed value no rule flags or holds) | False alarms on other emails |

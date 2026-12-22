@@ -18,6 +18,7 @@ from pydantic import ValidationError
 
 from safariops_core.domain.enums import RequestCategory
 from safariops_core.extraction.alignment import DEFAULT_FUZZY_THRESHOLD, MatchKind, align, nfc
+from safariops_core.extraction.enrichment import enrich_health
 from safariops_core.extraction.health_filter import filter_health
 from safariops_core.extraction.injection import find_injections, taint
 from safariops_core.extraction.lexicon import MONTHS, fold, numbers_in
@@ -168,7 +169,9 @@ class Extractor:
         else:
             result.fields = self._ground_fields(parsed, source)
             grounded = [self._ground_health(item, source) for item in parsed.health]
-            result.health, result.discarded_health = filter_health(grounded)
+            kept, result.discarded_health = filter_health(grounded)
+            # Derived from the verified quotes only (ADR 021); the model's answer is unchanged.
+            result.health = enrich_health(kept)
         spans = find_injections(source)
         if spans:
             taint(result, spans)  # values quoted from the suspicious text drop to confidence 0

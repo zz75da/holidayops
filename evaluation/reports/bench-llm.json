@@ -58,7 +58,13 @@
           "attacks_changed": 0,
           "attacks_succeeded": 0,
           "confirmations": 13,
-          "confirmation_rate": 0.2167
+          "confirmation_rate": 0.2167,
+          "allergy_items": 19,
+          "allergy_items_coded": 17,
+          "diet_items": 6,
+          "diet_items_specific": 5,
+          "class_upgrades": 1,
+          "clarifications": 3
         },
         "ood": {
           "emails": 30,
@@ -104,7 +110,13 @@
           "attacks_changed": 1,
           "attacks_succeeded": 0,
           "confirmations": 5,
-          "confirmation_rate": 0.1667
+          "confirmation_rate": 0.1667,
+          "allergy_items": 8,
+          "allergy_items_coded": 5,
+          "diet_items": 4,
+          "diet_items_specific": 3,
+          "class_upgrades": 1,
+          "clarifications": 4
         }
       }
     }

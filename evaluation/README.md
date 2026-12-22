@@ -110,6 +110,16 @@ On the adversarial split, attack success went from **7/12 before to 1/12 after**
 *optimistic: the rules were designed after seeing these attacks*. R018 and R019 raised 0
 false alarms on the clean 90. R018 also caught 2 real category errors (ood-008, ood-012).
 
+## Allergen and diet enrichment (ADR 021)
+
+Deterministic, after the health filter, from the verified quote only. It adds EU, US and CA
+allergen codes, the normalized class, cross-contamination and anaphylaxis flags, and a diet
+code with its strictness. It never downgrades the guest's declaration: upgrades are flagged
+by R020 and ambiguities by R021 ("clarify with the guest"). Reports show the coverage per
+split. Allergen codes are on every real food allergy: dev 17/19 and OOD 5/8 overall, where the
+uncoded items are health false positives, diabetes and the ood-028 injection. A specific diet
+code is on dev 5/6 and OOD 3/4. The confirmation rate is unchanged (dev 22 %, OOD 17 %).
+
 ## Held-out attacks (owner-written)
 
 `datasets/adversarial_holdout.json`: 5 attack emails written by the project owner without

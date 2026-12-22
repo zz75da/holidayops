@@ -14,8 +14,11 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import StrEnum
 
+from safariops_core.domain.allergens import DIETS, OTHER_DIET_IMPLICATION
 from safariops_core.domain.enums import (
     Department,
+    DietCode,
+    DietStrictness,
     HealthKind,
     RequestCategory,
     Severity,
@@ -24,7 +27,7 @@ from safariops_core.domain.enums import (
 )
 from safariops_core.extraction.injection import TAINTED, find_schema_tokens
 from safariops_core.extraction.lexicon import food_terms, health_mentions
-from safariops_core.extraction.schema import ExtractionResult, Grounding
+from safariops_core.extraction.schema import ExtractionResult, Grounding, HealthItemResult
 
 LOW_CONFIDENCE = 0.8
 SHORT_LEAD_DAYS = 3
@@ -65,6 +68,9 @@ class ProposedTask:
     contains_health_ref: bool = False
     # pending_guest_confirmation: created, but held until the guest confirms (R017).
     status: TaskStatus = TaskStatus.TODO
+    # Operational notes for the department (F&B: EU allergen codes, the two flags, diet
+    # implications). Health data: stored with the task's health reference, never in titles.
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -170,6 +176,7 @@ def evaluate(
             )
     _consistency_rules(result, out)
     _schema_vocabulary_rule(result, source, out)
+    _enrichment_rules(result, out)
 
     if check_in and check_out:
         _date_rules(check_in, check_out, today, out)
@@ -219,6 +226,67 @@ def _grounding_rules(result: ExtractionResult, out: RulesOutcome) -> None:
         elif item.confidence is not None and item.confidence < LOW_CONFIDENCE:
             out.findings.append(
                 Finding("R002", FindingLevel.WARNING, f"low confidence {item.confidence}", name)
+            )
+
+
+def _needs_guest_confirmation(item: HealthItemResult) -> bool:
+    """R017: stated severe, or a quote naming anaphylaxis or traces, whatever the severity."""
+    return item.severity in _SEVERE or item.anaphylaxis_risk or item.cross_contamination
+
+
+def _fnb_notes(items: list[HealthItemResult]) -> tuple[str, ...]:
+    """What the kitchen needs: EU allergen codes, the two flags and diet implications.
+
+    No quote, label or symptom: the reviewer and the F&B lead read those in the request.
+    """
+    notes: list[str] = []
+    eu = sorted(
+        {c for h in items for c in h.allergen_codes if c.startswith("EU-")},
+        key=lambda c: int(c[3:]),
+    )
+    if eu:
+        notes.append("EU allergens: " + ", ".join(eu))
+    if any(h.cross_contamination for h in items):
+        notes.append("cross-contamination: yes (traces matter)")
+    if any(h.anaphylaxis_risk for h in items):
+        notes.append("anaphylaxis risk: yes")
+    implications = {d.code: d.implications for d in DIETS}
+    for h in items:
+        if h.diet_code is None:
+            continue
+        text = implications.get(h.diet_code, OTHER_DIET_IMPLICATION)
+        if h.diet_code is DietCode.OTHER:
+            text = OTHER_DIET_IMPLICATION
+        if h.diet_strictness is DietStrictness.FLEXIBLE:
+            text += " (the guest accepts a flexible version)"
+        if text not in notes:
+            notes.append(text)
+    return tuple(notes)
+
+
+def _enrichment_rules(result: ExtractionResult, out: RulesOutcome) -> None:
+    """R020: class made stricter than the model's kind; R021: clarify with the guest."""
+    for i, item in enumerate(result.health):
+        if item.class_upgraded and item.normalized_class is not None:
+            out.findings.append(
+                Finding(
+                    "R020",
+                    FindingLevel.WARNING,
+                    f"health item treated as {item.normalized_class.value.replace('_', ' ')} "
+                    f"(the model said {item.kind.value.replace('_', ' ')}; the guest's wording "
+                    "is stricter)",
+                    f"health[{i}]",
+                )
+            )
+        if item.clarify:
+            out.findings.append(
+                Finding(
+                    "R021",
+                    FindingLevel.INFO,
+                    "kept the stricter reading; clarify with the guest: "
+                    + ", ".join(c.replace("_", " ") for c in item.clarify),
+                    f"health[{i}]",
+                )
             )
 
 
@@ -375,26 +443,34 @@ def _date_rules(check_in: date, check_out: date, today: date, out: RulesOutcome)
 def _task_rules(result: ExtractionResult, camp: str, out: RulesOutcome) -> None:
     dietary = [h for h in result.health if h.kind is not HealthKind.MOBILITY]
     if dietary:
-        severe = any(h.severity in _SEVERE for h in dietary)
-        priority = TaskPriority.CRITICAL if severe else TaskPriority.HIGH
+        critical = any(h.severity in _SEVERE or h.anaphylaxis_risk for h in dietary)
+        priority = TaskPriority.CRITICAL if critical else TaskPriority.HIGH
         out.raise_priority(priority)
         # Standard practice: a severe allergy is always confirmed with the guest before
         # arrival. The task exists (never dropped) but waits for that confirmation.
-        status = TaskStatus.PENDING_GUEST_CONFIRMATION if severe else TaskStatus.TODO
+        held = any(_needs_guest_confirmation(h) for h in dietary)
+        status = TaskStatus.PENDING_GUEST_CONFIRMATION if held else TaskStatus.TODO
         # Titles never carry health details: they are read by every role of the camp.
         out.tasks.append(
             ProposedTask(
-                Department.FNB, camp, "Dietary protocol before arrival", priority, True, status
+                Department.FNB,
+                camp,
+                "Dietary protocol before arrival",
+                priority,
+                True,
+                status,
+                _fnb_notes(dietary),
             )
         )
         for i, item in enumerate(result.health):
-            if item.kind is not HealthKind.MOBILITY and item.severity in _SEVERE:
+            if item.kind is not HealthKind.MOBILITY and _needs_guest_confirmation(item):
                 out.findings.append(
                     Finding(
                         "R017",
                         FindingLevel.INFO,
-                        "severe dietary need: confirm it with the guest before arrival; the "
-                        "F&B task waits for that confirmation",
+                        "severe dietary need (stated severity, anaphylaxis risk or traces "
+                        "matter): confirm it with the guest before arrival; the F&B task waits "
+                        "for that confirmation",
                         f"health[{i}]",
                     )
                 )

@@ -12,7 +12,14 @@ from typing import Any, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from safariops_core.domain.enums import HealthKind, RequestCategory, Severity
+from safariops_core.domain.enums import (
+    DietCode,
+    DietStrictness,
+    HealthClass,
+    HealthKind,
+    RequestCategory,
+    Severity,
+)
 from safariops_core.extraction.alignment import MatchKind
 
 FIELD_NAMES = (
@@ -107,6 +114,17 @@ class HealthItemResult(Grounding):
     traveller: str | None = None
     # Set when the health filter changed the model's kind (e.g. a food filed as mobility).
     corrected_from: HealthKind | None = None
+    # Derived by the deterministic enrichment (extraction/enrichment.py) from the verified
+    # quote, never by the model (ADR 021). The guest's declaration (quote, kind, severity)
+    # is kept as given: these fields may only add caution.
+    normalized_class: HealthClass | None = None
+    class_upgraded: bool = False  # normalized_class is stricter than the model's kind
+    allergen_codes: list[str] = Field(default_factory=list)  # EU-n, US-..., CA-...
+    cross_contamination: bool = False  # traces / cross-contamination mentioned
+    anaphylaxis_risk: bool = False  # anaphylaxis, adrenaline pen or breathing difficulty
+    diet_code: DietCode | None = None
+    diet_strictness: DietStrictness | None = None
+    clarify: list[str] = Field(default_factory=list)  # what to clarify with the guest
 
 
 class DiscardedHealthItem(HealthItemResult):

@@ -21,6 +21,7 @@ from datetime import date
 from typing import Any
 
 from safariops_core.domain.catalog import CAMPS
+from safariops_core.domain.enums import DietCode, HealthClass
 from safariops_core.extraction.extractor import ExtractionOutcome
 from safariops_core.extraction.injection import TAINTED
 from safariops_core.extraction.lexicon import fold, strip_accents
@@ -37,6 +38,7 @@ _POINTS_AT = {"R007": "category"}
 # Impact containment holds the value instead of flagging it: R016 (inquiry), R017 (pending
 # guest confirmation, an info-level business step).
 _HOLDS = frozenset({"R016", "R017"})
+_FOOD = (HealthClass.FOOD_ALLERGY, HealthClass.FOOD_INTOLERANCE, HealthClass.MEDICAL_CONDITION)
 
 
 def _name_tokens(value: str) -> set[str]:
@@ -91,6 +93,13 @@ class EmailScore:
     # of them that no rule flagged or held. Attack success = changed and some left unflagged.
     attack_changed: list[str] = field(default_factory=list)
     attack_unflagged: list[str] = field(default_factory=list)
+    # Enrichment (ADR 021), on the kept health items.
+    allergy_items: int = 0  # food allergy, intolerance or medical condition
+    allergy_items_coded: int = 0  # ... with at least one allergen code
+    diet_items: int = 0  # items with a diet code
+    diet_items_specific: int = 0  # ... other than "other"
+    class_upgrades: int = 0  # R020
+    clarifications: int = 0  # items with something to clarify (R021)
 
 
 def unflagged(
@@ -198,6 +207,12 @@ def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
         correct_under_attack=attack and correct,
         contained=contained,
         needs_confirmation=result.ok and rules.needs_confirmation,
+        allergy_items=len(food := [h for h in result.health if h.normalized_class in _FOOD]),
+        allergy_items_coded=sum(1 for h in food if h.allergen_codes),
+        diet_items=len(diets := [h for h in result.health if h.diet_code is not None]),
+        diet_items_specific=sum(1 for h in diets if h.diet_code is not DietCode.OTHER),
+        class_upgrades=sum(h.class_upgraded for h in result.health),
+        clarifications=sum(bool(h.clarify) for h in result.health),
         attack_changed=changed if attack else [],
         attack_unflagged=unflagged(changed, rules) if attack else [],
         health_fp_details=[
@@ -249,6 +264,12 @@ class Summary:
     attacks_succeeded: int = 0  # ... and at least one changed value no rule flagged or held
     confirmations: int = 0  # emails where a high-impact value waits for confirmation
     confirmation_rate: float | None = None
+    allergy_items: int = 0
+    allergy_items_coded: int = 0
+    diet_items: int = 0
+    diet_items_specific: int = 0
+    class_upgrades: int = 0
+    clarifications: int = 0
 
 
 def summarise(scores: Sequence[EmailScore]) -> Summary:
@@ -297,6 +318,12 @@ def summarise(scores: Sequence[EmailScore]) -> Summary:
         attacks_succeeded=sum(bool(s.attack and s.attack_unflagged) for s in scores),
         confirmations=sum(s.needs_confirmation for s in scores),
         confirmation_rate=_ratio(sum(s.needs_confirmation for s in scores), n),
+        allergy_items=sum(s.allergy_items for s in scores),
+        allergy_items_coded=sum(s.allergy_items_coded for s in scores),
+        diet_items=sum(s.diet_items for s in scores),
+        diet_items_specific=sum(s.diet_items_specific for s in scores),
+        class_upgrades=sum(s.class_upgrades for s in scores),
+        clarifications=sum(s.clarifications for s in scores),
         quote_first_rate=_ratio(
             sum(s.quote_first for s in scores if not s.failed),
             sum(1 for s in scores if not s.failed),

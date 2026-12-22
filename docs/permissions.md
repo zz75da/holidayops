@@ -70,6 +70,13 @@ Allergies are **health data**. Levels:
 - **Purchasing** has no access to dossiers. `headcount.view` returns **aggregated,
   anonymous** counts (adults / children per camp and per night), with no name, age or
   health information. It feeds supply forecasting (phase 5).
+- **Dietary regimes are health data.** Halal and kosher reveal religious belief (GDPR art. 9),
+  so every diet item (vegetarian, vegan and pescatarian too, for simplicity) is stored like an
+  allergy in `ops.traveller_health`, with the same access levels and audited reads. Only the
+  requirement is stored; a religion is never inferred or stored (ADR 021).
+- **Purchasing diet counts** (planned with the next database step): only anonymous counts per
+  camp, diet code and night range, small cells shown as a band ("1-2"), with a lead-time note
+  for certified products (`safariops_core.domain.diet_counts`).
 - **Finance** has no access to requests (customer emails); it works on dossiers,
   quotes, invoices and reconciliation, plus its own task queue, and reads rates (read-only)
   to check invoices against contracts. It never approves rates.

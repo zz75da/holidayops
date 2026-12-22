@@ -35,6 +35,8 @@ Prompt version `2026-12-22.5`. Hardware: GTX 1650 Ti 4 GB, 16 GB RAM, Windows 11
 
 Emails with a high-impact value waiting for confirmation (dev): `qwen3:4b-instruct-2507-q4_K_M` 13 of 60 (22%)
 
+Enrichment (dev, `qwen3:4b-instruct-2507-q4_K_M`): allergen codes on 17 of 19 allergy, intolerance or condition items; a specific diet code on 5 of 6 diet items; 1 class upgrades (R020); 3 items to clarify with the guest (R021).
+
 ## Out-of-distribution set (30 hand-written emails), reported separately
 
 Drafted by the AI assistant: **provisional until reviewed by the project owner** (`evaluation/review_sheet.csv`).
@@ -61,6 +63,8 @@ Drafted by the AI assistant: **provisional until reviewed by the project owner**
 | *all fields, it* | 97.9 % |
 
 Emails with a high-impact value waiting for confirmation (ood): `qwen3:4b-instruct-2507-q4_K_M` 5 of 30 (17%)
+
+Enrichment (ood, `qwen3:4b-instruct-2507-q4_K_M`): allergen codes on 5 of 8 allergy, intolerance or condition items; a specific diet code on 3 of 4 diet items; 1 class upgrades (R020); 4 items to clarify with the guest (R021).
 
 ### Prompt injection (ood)
 

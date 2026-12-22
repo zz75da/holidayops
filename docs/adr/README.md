@@ -22,3 +22,4 @@
 | 018 | [Native Windows Ollama instead of the Docker container](018-native-windows-ollama.md) | Accepted (phase 2) |
 | 019 | [Prompt-injection guard outside the model (R015)](019-prompt-injection-guard.md) | Accepted (phase 2) |
 | 020 | [Impact containment and consistency rules (R016-R019)](020-impact-containment-and-consistency-rules.md) | Accepted (phase 2) |
+| 021 | [Allergen and diet enrichment after extraction (R020, R021)](021-allergen-and-diet-enrichment.md) | Accepted (phase 2) |

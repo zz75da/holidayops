@@ -107,3 +107,33 @@ class Severity(StrEnum):
     SEVERE = "severe"
     ANAPHYLACTIC = "anaphylactic"
     UNKNOWN = "unknown"
+
+
+class HealthClass(StrEnum):
+    """Normalized class of a health item, derived from the verified quote (never the model)."""
+
+    FOOD_ALLERGY = "food_allergy"
+    FOOD_INTOLERANCE = "food_intolerance"
+    MEDICAL_CONDITION = "medical_condition"  # coeliac disease, PKU, diabetes...
+    DIETARY_PREFERENCE = "dietary_preference"
+    OTHER_HEALTH = "other_health"
+
+
+class DietCode(StrEnum):
+    """Dietary regime. Halal and kosher reveal belief (GDPR art. 9): stored as health data."""
+
+    VEGETARIAN = "vegetarian"  # lacto-ovo
+    VEGAN = "vegan"
+    PESCATARIAN = "pescatarian"
+    HALAL = "halal"
+    KOSHER = "kosher"
+    NO_PORK = "no_pork"
+    NO_BEEF = "no_beef"
+    NO_ALCOHOL = "no_alcohol"
+    OTHER = "other"
+
+
+class DietStrictness(StrEnum):
+    STRICT = "strict"
+    FLEXIBLE = "flexible"
+    UNKNOWN = "unknown"

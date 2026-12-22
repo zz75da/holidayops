@@ -60,6 +60,10 @@ PostgreSQL roles enforce this split. Details: [docs/architecture.md](docs/archit
    swap=4GB
    ```
 
+   During phase 2 (LLM benchmark on the same machine) the VM is lowered to `memory=4GB`, which
+   covers `core` and the throwaway test database. **Phase 4 (Airflow, profile `data`) needs it
+   raised back to 6 GB.**
+
 3. **Check memory before any heavy step** (model download, benchmark, image build, full
    integration suite), ideally with the browser closed:
 
@@ -67,8 +71,10 @@ PostgreSQL roles enforce this split. Details: [docs/architecture.md](docs/archit
    .\tasks.ps1 mem   # RAM, commit, free disk C: and the top 15 processes
    ```
 
-   It exits with code 2 (and `bench-llm` refuses to start) when free RAM is below 2 GB or
-   commit use is above 80 % of the limit. Never start every profile at once.
+   It exits with code 2 when free RAM is below 2 GB or commit use is above 80 % of the limit.
+   The heavy tasks (`up`, `test-db`, `test`, `check`, `bench-llm`) run this check themselves
+   before starting anything and abort with exit code 2 on a STOP reading. Never start every
+   profile at once.
 4. **LLM: native Windows Ollama** ([ADR 018](docs/adr/018-native-windows-ollama.md)). Install
    it from ollama.com, then set its limits once (user environment) and restart the Ollama app:
 
@@ -252,7 +258,7 @@ docs/                      architecture, data model, permissions, ADRs, assumpti
 | 2. Emails & AI | Synthetic multilingual emails, Mailpit ingestion, Ollama extraction with quote alignment, LLM benchmark (`bench-llm`), rules engine, Requests screen, tasks + notifications, evaluation and calibration report | **in progress**: dataset, extraction core, alignment, rules engine done; model benchmark waits for the model download |
 | 3. Rates | Generated PDF/XLSX rate cards (incl. degraded ones), fake supplier site + Playwright, pdfplumber -> Docling -> LLM, versioning, pricing engine, explainable quotes | |
 | 4. Data | Fake PMS/accounting/payments, Airflow, dbt models and tests, exact reconciliation, FX rates, Zoho sync (or mock), Metabase, Looker Studio export, `tasks demo` + e2e test | |
-| 5. After MVP | Fuzzy reconciliation with validation, supply forecasting, invitations + 2FA, audit screen, demo video | |
+| 5. After MVP | Fuzzy reconciliation with validation, supply forecasting (fed by the anonymous diet counts), invitations + 2FA, audit screen, demo video; later ablations: schema v6 asking the model for `normalized_class` (ADR 021), second-pass injection classifier (ADR 020) | |
 
 AI-assisted development: corrections made to generated code are logged in
 [docs/ai-validation-log.md](docs/ai-validation-log.md).
