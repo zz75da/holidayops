@@ -154,3 +154,13 @@ absent. The tasksource sample is gitignored while the repository is public and t
 has not reviewed it; it is rebuilt byte for byte by `external_data.py fetch`.
 
 The live run waits for the owner's go.
+
+## Prompt version guard
+
+`PROMPT_VERSION` is `2026-12-22.6`: the `.5` instructions and schema, retargeted to the
+holiday-resort operator in Australia. Labels `.3`, `.4` and `.5` are retired: their cassettes
+stay as recorded and are never replayed for `.6`, because the cassette key holds the prompt
+text. `PROMPT_FINGERPRINT`, a SHA-256 of the canonical prompt (camp list, a fixed received
+date and the output schema), is registered next to the label. A unit test fails, and a live
+benchmark stops before touching any cassette, if the prompt, the camp names or the schema
+change without a new label and fingerprint, or if a retired label is reused.

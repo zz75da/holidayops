@@ -76,4 +76,8 @@ so CI replays offline; when a live run sees a new digest the old cassette moves 
   may come from a prompt Ollama truncated silently (losing the untrusted-email rules).
 - **Health post-filter** after grounding (see `evaluation/README.md`), not a prompt change.
 
-Prompt version `2026-12-22.5`; the three models are compared on this version only.
+Prompt version `2026-12-22.6`: the instructions and schema of `.5`, retargeted to the
+holiday-resort operator in Australia (project rename). The three models are compared on one
+version only, so qwen3's `.5` results (old safari prompt) do not carry over and qwen3 is
+re-run on `.6`. A fingerprint of the prompt is registered with its label. A unit test and
+the live benchmark refuse a prompt that changed without a new label.

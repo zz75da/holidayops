@@ -8,6 +8,7 @@ text aimed at an AI drop to confidence 0; rule R015 blocks). Nothing here decide
 engine flags, a human validates.
 """
 
+import hashlib
 import json
 import re
 from collections.abc import Sequence
@@ -38,10 +39,20 @@ DOSSIER_REFERENCE = re.compile(r"^SO-\d{4}-\d{5}$")
 # Confidence multiplier when the value cannot be found in its own quote.
 INCONSISTENT_PENALTY = 0.5
 
-PROMPT_VERSION = "2026-12-22.5"
+PROMPT_VERSION = "2026-12-22.6"
 # .2 untrusted-data wrapper; .3 all schema keys required; .4 (rejected, log #31) quote only
 # for given values; .5 .3 shape with quote before value, quotes of 15 words at most, compact
-# JSON, num_ctx 2048.
+# JSON, num_ctx 2048. .6 same instructions and schema as .5, but the prompt now targets the
+# holiday-resort operator in Australia (project renamed to HolidayOps): new resort names in
+# the camp list. Answers recorded under .5 and earlier (old safari prompt) are never replayed
+# for .6 (the cassette key holds the prompt text) and stay as recorded.
+RETIRED_PROMPT_VERSIONS = frozenset({"2026-12-21.3", "2026-12-22.4", "2026-12-22.5"})
+# SHA-256 of the canonical prompt (system prompt for the catalog camps, received on
+# PROMPT_FINGERPRINT_DATE, plus the output schema). A test and the live benchmark compare it
+# with the code: changing the prompt, the camp names or the schema without a new
+# PROMPT_VERSION and fingerprint fails, so nothing is recorded under a stale label.
+PROMPT_FINGERPRINT_DATE = date(2027, 1, 15)
+PROMPT_FINGERPRINT = "2e006222212aa858ec33471d13fb197c18f78216a657e6f0b347ff93450410c6"
 
 
 @dataclass(frozen=True)
@@ -102,6 +113,32 @@ Fields:
   Do not list anything the email says is absent ("no allergies"); when there is no health
   information at all, return an empty list. Every item needs its exact quote (at most 15
   words)."""
+
+
+def prompt_fingerprint(camps: Sequence[CampRef]) -> str:
+    blob = json.dumps(
+        [
+            build_system_prompt(camps, PROMPT_FINGERPRINT_DATE),
+            LLMExtraction.model_json_schema(),
+        ],
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+class StalePromptVersionError(RuntimeError):
+    """The prompt changed but PROMPT_VERSION / PROMPT_FINGERPRINT were not bumped."""
+
+
+def check_prompt_version(camps: Sequence[CampRef]) -> None:
+    actual = prompt_fingerprint(camps)
+    if PROMPT_VERSION in RETIRED_PROMPT_VERSIONS or actual != PROMPT_FINGERPRINT:
+        raise StalePromptVersionError(
+            f"prompt fingerprint {actual[:12]} does not match version {PROMPT_VERSION} "
+            f"({PROMPT_FINGERPRINT[:12]}): bump PROMPT_VERSION and PROMPT_FINGERPRINT before "
+            "recording any answer"
+        )
 
 
 def _parse_date(value: str | None) -> date | None:

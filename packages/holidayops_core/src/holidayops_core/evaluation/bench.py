@@ -30,6 +30,7 @@ from holidayops_core.extraction.extractor import (
     EmailText,
     ExtractionOutcome,
     Extractor,
+    check_prompt_version,
 )
 from holidayops_core.extraction.llm import (
     LLMError,
@@ -82,6 +83,9 @@ def _write_lock(cassettes: Path, lock: dict[str, str]) -> None:
 def recorded_client(model: str, cassettes: Path, base_url: str | None) -> RecordedLLMClient:
     """Live: digest read from Ollama (a changed digest archives the old cassette).
     Offline: digest from the lock file; without it nothing can be replayed."""
+    if base_url is not None:
+        # Before any cassette is touched: never record under a stale prompt label.
+        check_prompt_version(CAMP_REFS)
     path = cassettes / f"{slug(model)}.jsonl"
     lock = _read_lock(cassettes)
     if base_url is None:
