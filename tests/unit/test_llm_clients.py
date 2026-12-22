@@ -77,6 +77,7 @@ def test_ollama_sends_schema_and_disables_thinking() -> None:
     assert payload["format"] == {"type": "object"}
     assert payload["stream"] is False
     assert payload["options"]["temperature"] == 0
+    assert payload["options"]["num_ctx"] == 2048
     assert [m["role"] for m in payload["messages"]] == ["system", "user"]
 
 
@@ -204,3 +205,13 @@ def test_ollama_digest() -> None:
         absent.digest()
     with pytest.raises(LLMError, match="api/tags"):
         _ollama(lambda _r: httpx.Response(500)).digest()
+
+
+def test_full_context_window_is_an_error_not_an_answer() -> None:
+    # Ollama drops the start of an over-long prompt silently: the system rules may be gone.
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = {"message": {"content": "{}"}, "prompt_eval_count": 1900, "eval_count": 148}
+        return httpx.Response(200, json=body)
+
+    with pytest.raises(LLMError, match="context window full"):
+        _ollama(handler).complete_json(REQUEST)

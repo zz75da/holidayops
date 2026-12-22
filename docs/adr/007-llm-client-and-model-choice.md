@@ -20,7 +20,7 @@ Until then `.env.example` carries a provisional value.
 
 `safariops_core.extraction.llm`: `OllamaClient` calls the native `/api/chat` with
 `format` = the Pydantic JSON schema, `think: false` (retried without the flag for models that
-reject it), `temperature 0`, fixed seed, `num_ctx 4096`. `RecordedLLMClient` stores answers in
+reject it), `temperature 0`, fixed seed, `num_ctx 2048` (measured need about 1,400 tokens at most; 4096 wasted VRAM on KV cache, see the amendment below). `RecordedLLMClient` stores answers in
 a JSONL cassette keyed by `sha256(model, system, prompt, schema)`, so CI replays real model
 output without a GPU. `OllamaClient.loaded_models()` reads `/api/ps` (VRAM footprint) for the
 benchmark.
@@ -61,3 +61,18 @@ so CI replays offline; when a live run sees a new digest the old cassette moves 
 
 + Swappable provider; CI never needs a GPU.
 - Benchmark numbers are specific to this synthetic dataset and this GPU.
+
+## Amendment 2026-12-22: schema v4 and context size
+
+- **Quote only for given values.** Each field is `{"value": null}` or `{"value": ..., "quote":
+  "<non-empty>"}` (an `anyOf` in the schema). The grammar makes a value without a quote
+  impossible instead of merely flagged, and absent fields cost no quote tokens.
+- **Shorter output.** Quotes of 15 words at most and compact single-line JSON (baseline-v3
+  answers carried about 180 characters of indentation each).
+- **`num_ctx` 2048.** baseline-v3 used 515-624 prompt and 214-337 answer tokens; the longest
+  email adds about 60 tokens. The KV cache of 4096 pushed a third of qwen3 onto the CPU. If
+  prompt + answer reach `num_ctx`, `OllamaClient` raises instead of returning an answer that
+  may come from a prompt Ollama truncated silently (losing the untrusted-email rules).
+- **Health post-filter** after grounding (see `evaluation/README.md`), not a prompt change.
+
+Prompt version `2026-12-22.4`; the three models are compared on this version only.

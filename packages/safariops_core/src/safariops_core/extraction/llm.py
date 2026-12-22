@@ -172,7 +172,9 @@ class RecordedLLMClient:
 class OllamaOptions:
     temperature: float = 0.0
     seed: int = 42
-    num_ctx: int = 4096
+    # Measured need: prompts of 515-624 tokens, answers of 214-337 (longest email ~700 prompt
+    # tokens). 4096 wasted VRAM on KV cache and pushed a third of the model onto the CPU.
+    num_ctx: int = 2048
     keep_alive: str = "2m"  # matches OLLAMA_KEEP_ALIVE on the host
     timeout_s: float = 180.0
 
@@ -233,12 +235,22 @@ class OllamaClient:
             content = body["message"]["content"]
         except (ValueError, KeyError, TypeError) as exc:
             raise LLMError("unexpected Ollama response shape") from exc
+        prompt_tokens = body.get("prompt_eval_count")
+        completion_tokens = body.get("eval_count")
+        used = (prompt_tokens or 0) + (completion_tokens or 0)
+        if used >= self._options.num_ctx:
+            # Ollama silently drops the start of an over-long prompt: the system instructions
+            # (including the untrusted-email rules) may be gone. Never trust such an answer.
+            raise LLMError(
+                f"context window full ({used} >= num_ctx {self._options.num_ctx}): "
+                "answer may come from a truncated prompt"
+            )
         return LLMResponse(
             content=content,
             model=self._model,
             latency_ms=int((time.perf_counter() - started) * 1000),
-            prompt_tokens=body.get("prompt_eval_count"),
-            completion_tokens=body.get("eval_count"),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
         )
 
     def _post(self, payload: dict[str, Any]) -> httpx.Response:

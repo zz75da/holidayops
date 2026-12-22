@@ -28,24 +28,36 @@ FIELD_NAMES = (
 
 
 class _Strict(BaseModel):
-    # Every key is *required* (nullable, no default): Ollama's schema-constrained decoding only
-    # forces required keys, so an optional "quote" lets the model skip grounding altogether.
     model_config = ConfigDict(extra="ignore")
 
 
+# Each field is EITHER absent ({"value": null}, no quote needed) OR given with a non-empty
+# quote. The quote is required in the given branch: Ollama's schema-constrained decoding only
+# forces required keys, and with an optional quote the model skipped grounding altogether
+# (validation log #24). A value without a quote is therefore impossible, not just flagged.
+class LLMAbsent(_Strict):
+    value: None
+    quote: None = None  # tolerated if the model writes it, never needed
+
+
 class LLMText(_Strict):
-    value: str | None
-    quote: str | None
+    value: str
+    quote: str = Field(min_length=1)
 
 
 class LLMInt(_Strict):
-    value: int | None = Field(ge=0, le=60)
-    quote: str | None
+    value: int = Field(ge=0, le=60)
+    quote: str = Field(min_length=1)
 
 
 class LLMCategory(_Strict):
-    value: RequestCategory | None
-    quote: str | None
+    value: RequestCategory
+    quote: str = Field(min_length=1)
+
+
+TextField = LLMAbsent | LLMText
+IntField = LLMAbsent | LLMInt
+CategoryField = LLMAbsent | LLMCategory
 
 
 class LLMHealthItem(_Strict):
@@ -57,14 +69,15 @@ class LLMHealthItem(_Strict):
 
 
 class LLMExtraction(_Strict):
-    category: LLMCategory
-    client_name: LLMText
-    camp_code: LLMText
-    check_in: LLMText
-    check_out: LLMText
-    adults: LLMInt
-    children: LLMInt
-    dossier_reference: LLMText
+    # Every key required: the model always says something about every field.
+    category: CategoryField
+    client_name: TextField
+    camp_code: TextField
+    check_in: TextField
+    check_out: TextField
+    adults: IntField
+    children: IntField
+    dossier_reference: TextField
     health: list[LLMHealthItem] = Field(max_length=12)
 
 

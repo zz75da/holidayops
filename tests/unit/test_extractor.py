@@ -132,10 +132,22 @@ def test_invalid_values_get_zero_confidence(field: str, value: Any, issue: str) 
     assert issue in result.field(field).issues
 
 
-def test_value_without_quote_is_flagged() -> None:
-    result = _run(_answer(client_name={"value": "Emily Carter", "quote": None})).result
-    assert result.field("client_name").confidence == 0.0
-    assert "missing_quote" in result.field("client_name").issues
+def test_value_without_quote_is_never_stored() -> None:
+    # Since prompt .4 the schema rejects it: re-asked once, then the extraction fails (R000)
+    # rather than storing a value nobody can check.
+    unquoted = _answer(client_name={"value": "Emily Carter", "quote": None})
+    result = _run(unquoted, unquoted).result
+    assert not result.ok
+    assert result.attempts == 2
+    assert "client_name" in (result.error or "")
+
+
+def test_blank_health_quote_is_flagged() -> None:
+    blank = {"kind": "allergy", "label": "x", "severity": "mild", "traveller": None, "quote": " "}
+    result = _run(_answer(health=[blank])).result
+    assert result.health == []
+    assert result.discarded_health[0].reason == "quote_not_found"
+    assert "missing_quote" in result.discarded_health[0].issues
 
 
 def test_wrong_date_in_a_real_quote_is_penalised() -> None:
@@ -221,14 +233,40 @@ def test_ood_gold_labels_are_grounded_exactly(gold: GoldEmail) -> None:
             assert "quote_not_found" not in field.issues
 
 
-def test_schema_requires_every_key_so_the_model_must_quote() -> None:
+def test_schema_forces_a_quote_for_every_given_value() -> None:
     from safariops_core.extraction.schema import LLMExtraction
 
     schema = LLMExtraction.model_json_schema()
+    defs = schema["$defs"]
     assert set(schema["required"]) == set(json.loads(_answer()))
     for name in ("LLMText", "LLMInt", "LLMCategory"):
-        assert schema["$defs"][name]["required"] == ["value", "quote"]
-    assert "quote" in schema["$defs"]["LLMHealthItem"]["required"]
+        assert defs[name]["required"] == ["value", "quote"]
+        assert defs[name]["properties"]["quote"] == {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string",
+        }
+        assert defs[name]["properties"]["value"].get("type") != "null"
+    # The only way to skip a quote is to say the field is absent.
+    assert defs["LLMAbsent"]["required"] == ["value"]
+    assert defs["LLMAbsent"]["properties"]["value"]["type"] == "null"
+    for field in ("category", "client_name", "adults", "dossier_reference"):
+        assert len(schema["properties"][field]["anyOf"]) == 2
+    assert "quote" in defs["LLMHealthItem"]["required"]
+
+
+def test_absent_field_needs_no_quote() -> None:
+    result = _run(_answer(dossier_reference={"value": None})).result
+    assert result.ok and result.attempts == 1
+    assert result.field("dossier_reference").confidence is None
+
+
+def test_given_value_with_null_quote_is_re_asked() -> None:
+    client = FakeLLMClient([_answer(adults={"value": 2, "quote": None}), _answer()])
+    result = Extractor(client, CAMP_REFS).run(EMAIL).result
+    assert result.ok
+    assert result.attempts == 2
+    assert result.value("adults") == 2
 
 
 def test_answer_without_quotes_is_re_asked() -> None:
