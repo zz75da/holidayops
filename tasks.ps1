@@ -140,6 +140,7 @@ function Test-FreeMemory([string[]]$Profiles) {
 $MemMinFreeGb = 2.0
 $MemMaxCommitShare = 0.80
 $MemMaxRundll32 = 20
+$MemMaxServiceShellMb = 500
 $script:ExitCode = 0
 
 function Invoke-Mem {
@@ -178,6 +179,14 @@ function Invoke-Mem {
     if ($rundll -gt $MemMaxRundll32) {
         Write-Warning ("$rundll rundll32 processes (> $MemMaxRundll32): something is spawning hung processes. " +
             'Task Manager > Details (as admin) > add the Command line column to find the parent.')
+    }
+    # Dell ServiceShell has been seen leaking up to 2.6 GB of RAM; restarting the service frees it.
+    $shell = @(Get-Process -Name ServiceShell -ErrorAction SilentlyContinue)
+    $shellMb = (($shell | Measure-Object WorkingSet64 -Sum).Sum) / 1MB
+    Write-Host ('ServiceShell: {0:N0} MB in RAM' -f $shellMb)
+    if ($shellMb -gt $MemMaxServiceShellMb) {
+        Write-Warning ("ServiceShell uses {0:N0} MB (> $MemMaxServiceShellMb MB): likely leaking. " -f $shellMb +
+            'Restart the Dell service (services.msc) to free it.')
     }
     if ($freeGb -lt $MemMinFreeGb) { $alerts += ('free RAM below {0} GB' -f $MemMinFreeGb) }
     if ($share -gt $MemMaxCommitShare) { $alerts += ('commit above {0:P0} of the limit' -f $MemMaxCommitShare) }
