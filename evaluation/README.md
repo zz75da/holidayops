@@ -137,4 +137,19 @@ is a visible extraction error, not a silent cut. Measured in
 - tasksource: 0 of 60 over budget;
 - Enron: 2 of 50 over budget, one of them over the window.
 
+Scoring (`safariops_core.evaluation.negatives`), by construction of the gold:
+- false booking rate (booking category);
+- emails with booking fields;
+- false health items before and after the filter;
+- tasks proposed and blockers.
+
+Failures (e.g. a prompt over the window) are counted and listed, never dropped. Live run
+(heavy step, warn first):
+`.\tasks.ps1 bench-llm external --model qwen3:4b-instruct-2507-q4_K_M`. Report:
+`reports/external-negatives.{md,json}`, with ids and counts only.
+
+Cassettes go to `data/external/cassettes/` and are **not committed**: the answers quote the
+emails. The repository is public, and the tasksource emails wait for the owner's review
+before any push.
+
 The live run waits for the owner's go.

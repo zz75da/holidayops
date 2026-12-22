@@ -2,6 +2,9 @@
 
 ``bench``    models on the dev split (+ the hand-written OOD set) -> evaluation/reports/bench-llm.*
 ``validate`` one model on the validation split -> calibration report + model review sheet
+``external`` one model on the external negative sets (tasksource, local Enron) ->
+             evaluation/reports/external-negatives.* (ids and counts only); cassettes in
+             data/external/cassettes/ (gitignored: answers quote the emails)
 
 Answers are recorded in evaluation/cassettes/<model>.jsonl and replayed on later runs, so a
 report can be rebuilt without Ollama (``--offline``). One email at a time, one model in memory
@@ -9,11 +12,12 @@ at a time; the run stops if host memory crosses the safety limits (see ``memguar
 """
 
 import argparse
+import json
 import os
 from collections.abc import Sequence
 from pathlib import Path
 
-from safariops_core.evaluation import bench
+from safariops_core.evaluation import bench, negatives
 from safariops_core.evaluation.memguard import MemoryLimitError
 from safariops_core.extraction.llm import LLMError
 from safariops_core.extraction.schema import FIELD_NAMES
@@ -24,6 +28,11 @@ from safariops_core.synthetic.emails import GoldEmail
 DEFAULT_MODELS = ("qwen3:4b-instruct-2507-q4_K_M", "phi4-mini:3.8b-q4_K_M", "gemma4:e2b-it-q4_K_M")
 REPORTS = Path("evaluation/reports")
 CASSETTES = Path("evaluation/cassettes")
+EXTERNAL_CASSETTES = Path("data/external/cassettes")
+EXTERNAL_SETS = {
+    "tasksource": Path("evaluation/datasets/external/tasksource_negatives.json"),
+    "enron": Path("data/external/enron/enron_sample.json"),  # local only
+}
 
 
 def _splits(names: Sequence[str], limit: int | None, ood_path: Path) -> dict[str, list[GoldEmail]]:
@@ -65,7 +74,7 @@ def _model_labels(run: bench.ModelRun, split: str) -> list[str]:
     return labels
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m safariops_core.evaluation")
     parser.add_argument(
         "--base-url", default=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
@@ -86,11 +95,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     v.add_argument("--model", required=True)
     v.add_argument("--limit", type=int, default=None)
     v.add_argument("--reload-every", type=int, default=20, help=reload_help)
-    args = parser.parse_args(argv)
+    e = sub.add_parser("external", help="one model on the external negative sets")
+    e.add_argument("--model", default=DEFAULT_MODELS[0])
+    e.add_argument("--sets", default="tasksource,enron")
+    e.add_argument("--limit", type=int, default=None)
+    e.add_argument("--reload-every", type=int, default=20, help=reload_help)
+    e.add_argument("--external-cassettes", type=Path, default=EXTERNAL_CASSETTES)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
 
     base_url = None if args.offline else args.base_url
     progress = print
     try:
+        if args.command == "external":
+            return _external(args, base_url)
         if args.command == "bench":
             models = [m.strip() for m in args.models.split(",") if m.strip()]
             splits = _splits(args.splits.split(","), args.limit, args.ood)
@@ -143,6 +164,58 @@ def main(argv: Sequence[str] | None = None) -> int:
     except LLMError as exc:
         print(f"STOPPED (model): {exc}")
         return 4
+    return 0
+
+
+def _external_sets(names: Sequence[str], limit: int | None) -> dict[str, list[GoldEmail]]:
+    out: dict[str, list[GoldEmail]] = {}
+    for name in names:
+        path = EXTERNAL_SETS.get(name)
+        if path is None:
+            raise SystemExit(f"unknown set {name!r}; use {sorted(EXTERNAL_SETS)}")
+        if not path.exists():
+            raise SystemExit(f"{path} missing: run evaluation/tools/external_data.py fetch")
+        emails = json.loads(path.read_text(encoding="utf-8"))["emails"]
+        golds = [negatives.as_gold(e, split=name) for e in emails]
+        out[name] = golds[:limit] if limit else golds
+    return out
+
+
+def _external(args: argparse.Namespace, base_url: str | None) -> int:
+    sets = _external_sets([n.strip() for n in args.sets.split(",") if n.strip()], args.limit)
+    run = bench.run_model(
+        args.model,
+        sets,
+        cassettes=args.external_cassettes,
+        base_url=base_url,
+        progress=print,
+        reload_every=args.reload_every,
+    )
+    results = {}
+    for name, golds in sets.items():
+        scores = [
+            negatives.score_negative(g, o) for g, o in zip(golds, run.outcomes[name], strict=True)
+        ]
+        results[name] = (negatives.summarise_negatives(scores), scores)
+    suffix = f"-smoke{args.limit}" if args.limit else ""
+    report = args.reports / f"external-negatives{suffix}.md"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(
+        negatives.negatives_report(args.model, results), encoding="utf-8", newline="\n"
+    )
+    data = {
+        "model": args.model,
+        "memory": run.memory,
+        "vram": run.vram,
+        "sets": {
+            name: {"summary": summary, "emails": negatives.scores_json(scores)}
+            for name, (summary, scores) in results.items()
+        },
+    }
+    report.with_suffix(".json").write_text(
+        json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n"
+    )
+    print(f"-> {report}")
     return 0
 
 
