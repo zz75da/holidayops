@@ -211,6 +211,9 @@ def test_live_run_stops_on_memory_limit_and_unloads(
         def unload(self) -> None:
             calls.append("unload")
 
+        def digest(self) -> str:
+            return "sha256:aaa"
+
         def loaded_models(self) -> list[dict[str, Any]]:
             return [{"name": self.model, "size": 4e9, "size_vram": 3e9}]
 
@@ -282,3 +285,74 @@ def test_cli_reports_missing_answers_as_model_error(tmp_path: Path) -> None:
     assert main([*common, "bench", "--models", "absent", "--splits", "dev", "--limit", "1"]) == 0
     report = (tmp_path / "r" / "bench-llm-smoke1.md").read_text(encoding="utf-8")
     assert "No model qualified" in report  # every extraction failed: disqualified
+
+
+# ------------------------------------------------------------------ cassette integrity
+class _DigestOllama:
+    """Stands in for OllamaClient: a pulled model with a given digest, answering the oracle."""
+
+    digest_value = "sha256:first"
+    answers: dict[str, str] = {}
+    calls = 0
+
+    def __init__(self, model: str, base_url: str | None = None) -> None:
+        self._model = model
+
+    @property
+    def model(self) -> str:
+        return self._model
+
+    def digest(self) -> str:
+        return type(self).digest_value
+
+    def complete_json(self, request: LLMRequest) -> Any:
+        from safariops_core.extraction.llm import LLMResponse
+
+        type(self).calls += 1
+        return LLMResponse(
+            content=type(self).answers[request.prompt], model=self._model, latency_ms=1
+        )
+
+    def load(self) -> None: ...
+
+    def unload(self) -> None: ...
+
+    def loaded_models(self) -> list[dict[str, Any]]:
+        return []
+
+
+def test_new_model_digest_archives_the_cassette_and_runs_live(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    emails = DEV[:2]
+    _DigestOllama.answers = {
+        wrap_email(email_data.compose_source(g.subject, g.body)): _oracle(g) for g in emails
+    }
+    _DigestOllama.calls = 0
+    monkeypatch.setattr(bench, "OllamaClient", _DigestOllama)
+    live = {"cassettes": tmp_path, "base_url": "http://ollama.test", "memory": lambda: OK}
+
+    bench.run_model("m1", {"dev": emails}, **live)  # type: ignore[arg-type]
+    assert _DigestOllama.calls == 2  # recorded
+    bench.run_model("m1", {"dev": emails}, **live)  # type: ignore[arg-type]
+    assert _DigestOllama.calls == 2  # replayed: same digest
+    lock = json.loads((tmp_path / bench.LOCK_FILE).read_text(encoding="utf-8"))
+    assert lock == {"m1": "sha256:first"}
+
+    _DigestOllama.digest_value = "sha256:second"  # model re-pulled with other weights
+    try:
+        bench.run_model("m1", {"dev": emails}, **live)  # type: ignore[arg-type]
+    finally:
+        _DigestOllama.digest_value = "sha256:first"
+    assert _DigestOllama.calls == 4  # old answers never replayed: live again
+    assert [p.name for p in (tmp_path / "archive").iterdir()] == ["m1-first.jsonl"]
+    lock = json.loads((tmp_path / bench.LOCK_FILE).read_text(encoding="utf-8"))
+    assert lock == {"m1": "sha256:second"}
+
+
+def test_offline_replay_needs_the_recorded_digest(tmp_path: Path) -> None:
+    emails = DEV[:2]
+    _record(tmp_path, "m1", emails, _oracle)  # recorded without digest (no lock entry)
+    (tmp_path / bench.LOCK_FILE).write_text(json.dumps({"m1": "sha256:other"}), "utf-8")
+    run = bench.run_model("m1", {"dev": emails}, cassettes=tmp_path, base_url=None)
+    assert run.summaries["dev"].failure_rate == 1.0  # nothing replayed under another digest

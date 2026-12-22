@@ -150,3 +150,57 @@ def test_ollama_unload_errors() -> None:
 
     with pytest.raises(LLMError, match="cannot reach"):
         _ollama(refuse).load()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"digest": "sha256:b"},
+        {"version": "2026-12-21.2"},
+        {"system": "other system prompt"},
+        {"prompt": "<email>\nHello\n</email>"},
+        {"schema": {"type": "object", "required": ["x"]}},
+    ],
+)
+def test_cassette_key_covers_digest_version_prompt_and_schema(change: dict[str, Any]) -> None:
+    base = LLMRequest(system="sys", prompt="Hello", schema={"type": "object"}, version="v3")
+    digest = change.pop("digest", "sha256:a")
+    other = LLMRequest(**{**base.__dict__, **change})
+    assert request_key("m", base, "sha256:a") != request_key("m", other, digest)
+
+
+def test_cassette_never_replays_another_digest(tmp_path: Path) -> None:
+    cassette = tmp_path / "c.jsonl"
+    recorder = RecordedLLMClient(
+        cassette, model="m", digest="sha256:a", record_with=FakeLLMClient(['{"x": 1}'], model="m")
+    )
+    recorder.complete_json(REQUEST)
+    assert RecordedLLMClient(cassette, model="m", digest="sha256:a").has(REQUEST)
+    other = RecordedLLMClient(cassette, model="m", digest="sha256:b")
+    assert not other.has(REQUEST)
+    with pytest.raises(LLMError, match="no recorded answer"):
+        other.complete_json(REQUEST)
+
+
+def test_entries_of_an_older_cassette_format_are_ignored(tmp_path: Path) -> None:
+    cassette = tmp_path / "old.jsonl"
+    legacy = {"key": request_key("m", REQUEST, None), "content": "{}", "latency_ms": 1}
+    cassette.write_text(json.dumps(legacy) + "\n", encoding="utf-8")  # no "format": v1
+    assert not RecordedLLMClient(cassette, model="m").has(REQUEST)
+
+
+def test_ollama_digest() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/tags"
+        models = [{"name": "qwen3:4b-instruct-2507", "digest": "abc"}, {"name": "other"}]
+        return httpx.Response(200, json={"models": models})
+
+    assert _ollama(handler).digest() == "abc"
+    absent = OllamaClient(
+        "absent",
+        http=httpx.Client(base_url="http://o.test", transport=httpx.MockTransport(handler)),
+    )
+    with pytest.raises(LLMError, match="not pulled"):
+        absent.digest()
+    with pytest.raises(LLMError, match="api/tags"):
+        _ollama(lambda _r: httpx.Response(500)).digest()

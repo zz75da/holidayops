@@ -26,8 +26,9 @@ class LLMError(RuntimeError):
 @dataclass(frozen=True)
 class LLMRequest:
     system: str
-    prompt: str
+    prompt: str  # includes the untrusted-data wrapper around the email
     schema: dict[str, Any]
+    version: str = ""  # prompt version (extractor.PROMPT_VERSION)
 
 
 @dataclass(frozen=True)
@@ -48,10 +49,25 @@ class LLMClient(Protocol):
         ...
 
 
-def request_key(model: str, request: LLMRequest) -> str:
-    """Stable cassette key: same model + same prompt => same recorded answer."""
+# Bump when the key layout changes: every older cassette entry then becomes a miss.
+CASSETTE_FORMAT = "2"
+
+
+def request_key(model: str, request: LLMRequest, digest: str | None = None) -> str:
+    """Cassette key. An answer is replayed only for the *same* model weights (digest), prompt
+    version, system prompt, wrapped prompt and output schema; anything else is a miss."""
     blob = json.dumps(
-        [model, request.system, request.prompt, request.schema], sort_keys=True, ensure_ascii=False
+        [
+            CASSETTE_FORMAT,
+            model,
+            digest,
+            request.version,
+            request.system,
+            request.prompt,
+            request.schema,
+        ],
+        sort_keys=True,
+        ensure_ascii=False,
     )
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
@@ -86,28 +102,42 @@ class FakeLLMClient:
 
 
 class RecordedLLMClient:
-    """Replay (default) or record model answers in a JSONL cassette."""
+    """Replay (default) or record model answers in a JSONL cassette.
 
-    def __init__(self, cassette: Path, *, model: str, record_with: LLMClient | None = None):
+    ``digest`` identifies the model weights (Ollama manifest digest). Entries recorded with
+    another digest, prompt version, prompt, schema or cassette format never match: they are
+    misses, answered live when ``record_with`` is given, refused otherwise.
+    """
+
+    def __init__(
+        self,
+        cassette: Path,
+        *,
+        model: str,
+        digest: str | None = None,
+        record_with: LLMClient | None = None,
+    ):
         self._path = cassette
         self._model = record_with.model if record_with else model
+        self._digest = digest
         self._inner = record_with
         self._answers: dict[str, dict[str, Any]] = {}
         if cassette.exists():
             for line in cassette.read_text(encoding="utf-8").splitlines():
                 if line.strip():
                     entry = json.loads(line)
-                    self._answers[entry["key"]] = entry
+                    if entry.get("format") == CASSETTE_FORMAT:  # older layouts: never replayed
+                        self._answers[entry["key"]] = entry
 
     @property
     def model(self) -> str:
         return self._model
 
     def has(self, request: LLMRequest) -> bool:
-        return request_key(self._model, request) in self._answers
+        return request_key(self._model, request, self._digest) in self._answers
 
     def complete_json(self, request: LLMRequest) -> LLMResponse:
-        key = request_key(self._model, request)
+        key = request_key(self._model, request, self._digest)
         entry = self._answers.get(key)
         if entry is not None:
             return LLMResponse(
@@ -121,8 +151,11 @@ class RecordedLLMClient:
             raise LLMError(f"no recorded answer for this request (model {self._model})")
         response = self._inner.complete_json(request)
         entry = {
+            "format": CASSETTE_FORMAT,
             "key": key,
             "model": response.model,
+            "digest": self._digest,
+            "prompt_version": request.version,
             "content": response.content,
             "latency_ms": response.latency_ms,
             "prompt_tokens": response.prompt_tokens,
@@ -231,6 +264,19 @@ class OllamaClient:
     def unload(self) -> None:
         """Free the model's RAM/VRAM now (``keep_alive: 0``)."""
         self._keep_alive(0)
+
+    def digest(self) -> str:
+        """Manifest digest of the local model (GET /api/tags); identifies the exact weights."""
+        try:
+            response = self._http.get("/api/tags")
+            response.raise_for_status()
+            models = response.json().get("models", [])
+        except (httpx.HTTPError, ValueError) as exc:
+            raise LLMError("cannot read Ollama /api/tags") from exc
+        for entry in models:
+            if isinstance(entry, dict) and self._model in (entry.get("name"), entry.get("model")):
+                return str(entry["digest"])
+        raise LLMError(f"model {self._model} is not pulled in Ollama")
 
     def loaded_models(self) -> list[dict[str, Any]]:
         """Models currently in memory with their VRAM footprint (GET /api/ps)."""

@@ -162,6 +162,7 @@ class Extractor:
             system=build_system_prompt(self._camps, email.received_on),
             prompt=wrap_email(compose_source(email.subject, email.body)),
             schema=LLMExtraction.model_json_schema(),
+            version=PROMPT_VERSION,
         )
 
     def _ask(
@@ -187,6 +188,7 @@ class Extractor:
                         "Answer again with JSON that matches the schema."
                     ),
                     schema=request.schema,
+                    version=request.version,
                 )
         return None, self._max_attempts, latency, error
 

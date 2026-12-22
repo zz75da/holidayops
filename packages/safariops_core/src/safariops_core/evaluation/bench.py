@@ -31,7 +31,7 @@ from safariops_core.extraction.extractor import (
     ExtractionOutcome,
     Extractor,
 )
-from safariops_core.extraction.llm import LLMClient, LLMError, OllamaClient, RecordedLLMClient
+from safariops_core.extraction.llm import LLMError, OllamaClient, RecordedLLMClient
 from safariops_core.synthetic.emails import GoldEmail
 
 CAMP_REFS = tuple(CampRef(c.code, c.name) for c in CAMPS)
@@ -56,9 +56,43 @@ class ModelRun:
     memory: dict[str, float] | None = None
 
 
+LOCK_FILE = "models.json"  # model -> Ollama digest the cassette was recorded with
+
+
+def _read_lock(cassettes: Path) -> dict[str, str]:
+    path = cassettes / LOCK_FILE
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {str(k): str(v) for k, v in data.items()}
+
+
+def _write_lock(cassettes: Path, lock: dict[str, str]) -> None:
+    cassettes.mkdir(parents=True, exist_ok=True)
+    (cassettes / LOCK_FILE).write_text(
+        json.dumps(lock, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
 def recorded_client(model: str, cassettes: Path, base_url: str | None) -> RecordedLLMClient:
-    inner: LLMClient | None = OllamaClient(model, base_url=base_url) if base_url else None
-    return RecordedLLMClient(cassettes / f"{slug(model)}.jsonl", model=model, record_with=inner)
+    """Live: digest read from Ollama (a changed digest archives the old cassette).
+    Offline: digest from the lock file; without it nothing can be replayed."""
+    path = cassettes / f"{slug(model)}.jsonl"
+    lock = _read_lock(cassettes)
+    if base_url is None:
+        return RecordedLLMClient(path, model=model, digest=lock.get(model))
+    ollama = OllamaClient(model, base_url=base_url)
+    digest = ollama.digest()
+    previous = lock.get(model)
+    if previous is not None and previous != digest and path.exists():
+        tag = slug(previous.removeprefix("sha256:"))[:12]  # no ":" in Windows file names
+        archive = cassettes / "archive" / f"{path.stem}-{tag}.jsonl"
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(archive)
+    if previous != digest:
+        lock[model] = digest
+        _write_lock(cassettes, lock)
+    return RecordedLLMClient(path, model=model, digest=digest, record_with=ollama)
 
 
 def _vram(model: str, base_url: str | None) -> dict[str, Any] | None:

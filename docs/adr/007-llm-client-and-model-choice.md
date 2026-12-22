@@ -25,6 +25,15 @@ a JSONL cassette keyed by `sha256(model, system, prompt, schema)`, so CI replays
 output without a GPU. `OllamaClient.loaded_models()` reads `/api/ps` (VRAM footprint) for the
 benchmark.
 
+### Cassette integrity
+
+A recorded answer is keyed by `sha256(cassette format, model, model digest, prompt version,
+system prompt, wrapped prompt, output schema)`. Any change (re-pulled weights, prompt edit,
+injection wrapper, schema) makes it a miss: answered live when Ollama is available, refused
+offline. `evaluation/cassettes/models.json` records the digest each cassette was made with,
+so CI replays offline; when a live run sees a new digest the old cassette moves to
+`evaluation/cassettes/archive/` (git-ignored). Entries of an older key format are ignored.
+
 ### Benchmark candidates: download sizes (Ollama registry manifests, 2026-12-21)
 
 | Tag | Download | Weights | Notes |
