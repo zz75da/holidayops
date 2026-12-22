@@ -31,6 +31,7 @@ from holidayops_api.schemas import (
 )
 from holidayops_api.security.deps import SessionDep, deny, require
 from holidayops_core.auth.principal import Principal
+from holidayops_core.domain.config import current
 from holidayops_core.domain.enums import DossierStatus, HealthKind, SegmentKind
 from holidayops_core.permissions.actions import Action, HealthView
 from holidayops_core.permissions.policy import health_view, is_allowed, visible_camps
@@ -199,7 +200,7 @@ def create_dossier(
     seq = session.execute(dossier_ref_seq.next_value()).scalar_one()
     adults = sum(1 for t in body.travellers if t.age_years is None or t.age_years >= 18)
     dossier = Dossier(
-        reference=f"SO-{travel_start.year}-{seq:05d}",
+        reference=f"{current().reference_prefix}-{travel_start.year}-{seq:05d}",
         client=client,
         request_id=body.request_id,
         channel=channel,

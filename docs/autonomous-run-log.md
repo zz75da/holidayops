@@ -38,3 +38,6 @@ at least every hour.
   hashing means opening it, which is forbidden.
 - 22:35 — **Generator references.** Each email owns a block of 40 reference numbers derived from
   its rank, so references stay unique without a shared counter.
+- 23:35 — Package 1 (domain configuration) done (~45 min). Full `tasks check` on PostgreSQL: 1085 passed, coverage 98 %.
+- 23:15 — **Docker start failure.** Docker Desktop started but its VM stayed stopped (API 500) for 5 min. Decision: quit the Docker processes I had started, `wsl --shutdown`, start again (worked at once). Alternative: skip integration tests; rejected because the seed and dossier router changed.
+- 23:20 — **Where the configuration lives.** Inside the core package (`holidayops_core/domain/domain.json`) rather than a repo-level `config/` folder, so the API and back-office images that install the core package carry it. Resort activities stay in the API seed, keyed by resort code: they are synthetic operations data, not brand text.

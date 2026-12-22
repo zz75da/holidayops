@@ -24,10 +24,13 @@ from random import Random
 from typing import Any
 
 from holidayops_core.domain.catalog import CAMPS, CampEntry
+from holidayops_core.domain.config import current
 from holidayops_core.domain.enums import HealthKind, RequestCategory, Severity
 from holidayops_core.extraction.extractor import compose_source
 from holidayops_core.extraction.lexicon import LANGUAGES, MONTHS
 
+_OP = current().operator  # operator names in greetings and quoted replies (domain.json)
+_REF_PREFIX = current().reference_prefix
 EPOCH = date(2027, 1, 4)  # first "received" day; fixed so the dataset never drifts
 PER_LANGUAGE = 60
 # Per language: dev 15 (prompt work, model benchmark), validation 15 (confidence-threshold
@@ -87,10 +90,10 @@ class GoldEmail:
 
 # ----------------------------------------------------------------------------- phrases
 GREETING = {
-    "en": ("Hello,", "Dear Southern Cross team,", "Hi there,", "Good morning,"),
+    "en": ("Hello,", f"Dear {_OP.short_name} team,", "Hi there,", "Good morning,"),
     "fr": ("Bonjour,", "Madame, Monsieur,", "Bonjour à toute l'équipe,"),
     "de": ("Guten Tag,", "Sehr geehrte Damen und Herren,", "Hallo zusammen,"),
-    "it": ("Buongiorno,", "Gentile team Southern Cross,", "Salve,"),
+    "it": ("Buongiorno,", f"Gentile team {_OP.short_name},", "Salve,"),
 }
 CLOSING = {
     "en": ("Kind regards,", "Best wishes,", "Many thanks,"),
@@ -391,7 +394,7 @@ class _Builder:
         self._received = EPOCH
 
     def reference(self, year: int) -> str:
-        return f"SO-{year}-{self._ref_base + self.rng.randint(1, 37):05d}"
+        return f"{_REF_PREFIX}-{year}-{self._ref_base + self.rng.randint(1, 37):05d}"
 
     def stay(self, received: date, camp: CampEntry | None) -> tuple[date, date]:
         for _ in range(50):
@@ -659,10 +662,10 @@ class _Builder:
         start = received - timedelta(days=self.rng.randint(200, 400))
         span = _range(lang, start, start + timedelta(days=3), True)
         wrote = {
-            "en": "Southern Cross Collection wrote",
-            "fr": "Southern Cross Collection a écrit",
-            "de": "Southern Cross Collection schrieb",
-            "it": "Southern Cross Collection ha scritto",
+            "en": f"{_OP.name} wrote",
+            "fr": f"{_OP.name} a écrit",
+            "de": f"{_OP.name} schrieb",
+            "it": f"{_OP.name} ha scritto",
         }[lang]
         thanks = {
             "en": "Thank you for staying at {camp} {span} with 4 adults.",

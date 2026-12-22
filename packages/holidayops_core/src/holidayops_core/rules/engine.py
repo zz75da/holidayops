@@ -8,9 +8,9 @@ High-impact values are contained by business process, whether or not an attack w
 (ADR 020): a severe allergy's F&B task waits for the guest's confirmation (R017), and a
 cancellation or date change without a dossier reference is handled as an inquiry (R016).
 
-A dossier reference counts only when it has the booking format (SO-YYYY-NNNNN) **and** names
-a dossier that exists (R022, ADR 025). Otherwise it is shown to the reviewer as an
-unrecognised reference and every rule treats the request as having none.
+A dossier reference counts only when it has the configured booking format (domain.json, e.g.
+SO-YYYY-NNNNN) **and** names a dossier that exists (R022, ADR 025). Otherwise it is shown to
+the reviewer as an unrecognised reference and every rule treats the request as having none.
 """
 
 from collections.abc import Container, Mapping
@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from enum import StrEnum
 
 from holidayops_core.domain.allergens import DIETS, OTHER_DIET_IMPLICATION
+from holidayops_core.domain.config import current
 from holidayops_core.domain.enums import (
     Department,
     DietCode,
@@ -173,7 +174,8 @@ def evaluate(
             Finding(
                 "R022",
                 FindingLevel.WARNING,
-                "unrecognised reference: not in the booking format (SO-YYYY-NNNNN) or no such "
+                f"unrecognised reference: not in the booking format "
+                f"({current().reference_format}) or no such "
                 "dossier; ignored for actions, the request is handled as having no reference",
                 "dossier_reference",
             )

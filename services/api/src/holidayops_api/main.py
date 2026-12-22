@@ -6,6 +6,7 @@ from sqlalchemy import Engine
 from holidayops_api.config import Settings, get_settings
 from holidayops_api.db import make_engine, make_session_factory
 from holidayops_api.routers import dossiers, purchasing, requests, stats, system, tasks
+from holidayops_core.domain.config import current
 
 # Every business route is versioned (ADR 024); only the health probes and the OpenAPI pages
 # (/docs, /redoc, /openapi.json) stay at the root.
@@ -14,12 +15,13 @@ API_V1 = "/v1"
 
 def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:
     settings = settings or get_settings()
+    op = current().operator
     app = FastAPI(
         title="HolidayOps API",
         version="0.1.0",
         description=(
-            "Business API of the fictional Southern Cross Collection of Australian holiday "
-            "resorts (portfolio project)."
+            f"Business API of the fictional {op.name}, a {op.business} in {op.country} "
+            "(portfolio project)."
         ),
     )
     app.state.settings = settings

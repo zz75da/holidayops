@@ -1,0 +1,65 @@
+{
+  "version": "2026-12-22.1",
+  "operator": {
+    "name": "Southern Cross Collection",
+    "short_name": "Southern Cross",
+    "business": "holiday resort operator",
+    "country": "Australia",
+    "product": "HolidayOps",
+    "email_domain": "southern-cross-collection.test"
+  },
+  "dossier_reference": {
+    "prefix": "SO",
+    "example": "SO-2027-00042"
+  },
+  "resorts": [
+    {
+      "code": "KOP",
+      "name": "Southern Cross Kookaburra Point Resort",
+      "region": "New South Wales",
+      "closure": null,
+      "aliases": ["Kookaburra Point Resort", "the Kookaburra Point resort"],
+      "lodge": false
+    },
+    {
+      "code": "MIG",
+      "name": "Southern Cross Mirrabook Gorge Resort",
+      "region": "New South Wales",
+      "closure": [[4, 1], [11, 30]],
+      "aliases": ["Mirrabook Gorge Resort", "your Mirrabook Gorge resort"],
+      "lodge": false
+    },
+    {
+      "code": "BAO",
+      "name": "Southern Cross Boab Resort",
+      "region": "Western Australia",
+      "closure": null,
+      "aliases": ["Boab Resort", "the Boab"],
+      "lodge": false
+    },
+    {
+      "code": "SWP",
+      "name": "Southern Cross Swan Park Resort",
+      "region": "Western Australia",
+      "closure": [[4, 1], [5, 31]],
+      "aliases": ["Swan Park Resort", "Swan Park resort"],
+      "lodge": false
+    },
+    {
+      "code": "CRT",
+      "name": "Southern Cross Crater Lakes Resort",
+      "region": "Queensland",
+      "closure": null,
+      "aliases": ["Crater Lakes Resort", "crater lakes resort"],
+      "lodge": true
+    },
+    {
+      "code": "RIV",
+      "name": "Southern Cross Riverina Resort",
+      "region": "Murray River",
+      "closure": [[3, 15], [5, 31]],
+      "aliases": ["Riverina Resort", "the Riverina resort"],
+      "lodge": false
+    }
+  ]
+}

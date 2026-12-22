@@ -5,6 +5,10 @@ import secrets
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from holidayops_core.domain.config import current
+
+_OPERATOR = current().operator  # brand names from domain.json
+
 BASE_DIR = Path(__file__).resolve().parent
 
 
@@ -64,6 +68,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "holidayops_bo.context_processors.brand",
             ],
         },
     },
@@ -145,11 +150,11 @@ JWT_TTL_SECONDS = int(os.environ.get("JWT_TTL_SECONDS", "600"))
 
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "1025"))
-DEFAULT_FROM_EMAIL = "holidayops@southern-cross-collection.test"
+DEFAULT_FROM_EMAIL = f"holidayops@{_OPERATOR.email_domain}"
 
 UNFOLD = {
-    "SITE_TITLE": "HolidayOps admin",
-    "SITE_HEADER": "Southern Cross Collection - HolidayOps",
+    "SITE_TITLE": f"{_OPERATOR.product} admin",
+    "SITE_HEADER": f"{_OPERATOR.name} - {_OPERATOR.product}",
     "SHOW_HISTORY": True,
 }
 

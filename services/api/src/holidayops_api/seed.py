@@ -1,4 +1,4 @@
-"""Synthetic seed data for the fictional "Southern Cross Collection".
+"""Synthetic seed data for the fictional operator of ``domain.json``.
 
 All names are invented. Notification domains use the reserved `.test` TLD.
 Demo dossiers are dated relative to `today`, so the F&B health window (arrival - 7 days)
@@ -30,6 +30,7 @@ from holidayops_api.models import (
     TravellerHealth,
 )
 from holidayops_api.models.operations import dossier_ref_seq
+from holidayops_core.domain.config import current
 from holidayops_core.domain.enums import (
     CampStatus,
     ChannelKind,
@@ -45,6 +46,7 @@ from holidayops_core.domain.enums import (
     TaskStatus,
 )
 
+DOMAIN = current()
 SEED_YEARS = (2026, 2027, 2028)
 
 
@@ -65,65 +67,32 @@ _BALLOON = ("balloon", "Sunrise hot-air balloon flight", 7, 16)
 _WALKING = ("walking", "Guided bushwalk", 16, 6)
 _NIGHT = ("night_drive", "Night wildlife tour", 12, 7)
 
-CAMPS: tuple[CampSpec, ...] = (
-    CampSpec(
-        "KOP",
-        "Southern Cross Kookaburra Point Resort",
-        "New South Wales",
-        CampStatus.OPEN,
-        None,
-        False,
-        (_GAME_DRIVE, _BALLOON, _WALKING),
+# Activities are synthetic operations data, keyed by resort code; everything brand-specific
+# (names, regions, closures) comes from the domain configuration (domain.json).
+_ACTIVITIES: dict[str, tuple[tuple[str, str, int, int | None], ...]] = {
+    "KOP": (_GAME_DRIVE, _BALLOON, _WALKING),
+    "MIG": (_GAME_DRIVE, _BALLOON),
+    "BAO": (_GAME_DRIVE, _WALKING, _NIGHT),
+    "SWP": (_GAME_DRIVE, _NIGHT, _BALLOON),
+    "CRT": (
+        _GAME_DRIVE,
+        ("crater_descent", "Crater lake full-day walk", 0, None),
+        ("village_visit", "Local town market visit", 0, 12),
     ),
+    "RIV": (_GAME_DRIVE, _BALLOON, ("crossing", "Riverboat cruise", 0, None)),
+}
+
+CAMPS: tuple[CampSpec, ...] = tuple(
     CampSpec(
-        "MIG",
-        "Southern Cross Mirrabook Gorge Resort",
-        "New South Wales",
-        CampStatus.SEASONAL,
-        ((4, 1), (11, 30)),
-        False,
-        (_GAME_DRIVE, _BALLOON),
-    ),
-    CampSpec(
-        "BAO",
-        "Southern Cross Boab Resort",
-        "Western Australia",
-        CampStatus.OPEN,
-        None,
-        False,
-        (_GAME_DRIVE, _WALKING, _NIGHT),
-    ),
-    CampSpec(
-        "SWP",
-        "Southern Cross Swan Park Resort",
-        "Western Australia",
-        CampStatus.SEASONAL,
-        ((4, 1), (5, 31)),
-        False,
-        (_GAME_DRIVE, _NIGHT, _BALLOON),
-    ),
-    CampSpec(
-        "CRT",
-        "Southern Cross Crater Lakes Resort",
-        "Queensland",
-        CampStatus.OPEN,
-        None,
-        True,
-        (
-            _GAME_DRIVE,
-            ("crater_descent", "Crater lake full-day walk", 0, None),
-            ("village_visit", "Local town market visit", 0, 12),
-        ),
-    ),
-    CampSpec(
-        "RIV",
-        "Southern Cross Riverina Resort",
-        "Murray River",
-        CampStatus.SEASONAL,
-        ((3, 15), (5, 31)),
-        False,
-        (_GAME_DRIVE, _BALLOON, ("crossing", "Riverboat cruise", 0, None)),
-    ),
+        r.code,
+        r.name,
+        r.region,
+        CampStatus.SEASONAL if r.closure else CampStatus.OPEN,
+        r.closure,
+        r.lodge,
+        _ACTIVITIES.get(r.code, (_GAME_DRIVE,)),
+    )
+    for r in DOMAIN.resorts
 )
 
 # (code, name, max_adults, max_children, max_occupancy, cot_allowed, inventory)
@@ -167,7 +136,7 @@ def seed_reference(session: Session) -> bool:
             name=spec.name,
             region=spec.region,
             status=spec.status,
-            notification_domain=f"{spec.code.lower()}.southern-cross-collection.test",
+            notification_domain=f"{spec.code.lower()}.{DOMAIN.operator.email_domain}",
         )
         session.add(camp)
         session.flush()
@@ -242,7 +211,7 @@ def _dossier(
     adults = sum(1 for t in travellers if t.age_years is None or t.age_years >= 18)
     children = len(travellers) - adults
     dossier = Dossier(
-        reference=f"SO-{stays[0][1].year}-{seq:05d}",
+        reference=f"{DOMAIN.reference_prefix}-{stays[0][1].year}-{seq:05d}",
         client=client,
         channel=_channel(session, channel),
         status=status,

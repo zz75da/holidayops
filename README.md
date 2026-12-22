@@ -13,6 +13,22 @@ sensitive action goes through human validation.
 > **Status: phase 1 (foundation) complete.** Emails & AI (phase 2), rates and pricing (3),
 > data pipelines and the end-to-end demo (4) come next. See the [roadmap](#roadmap).
 
+## Why the domain is fictional
+
+The project is published openly, so it runs a **fictional** holiday operator with invented
+resorts, guests and bookings: nothing in the repository describes a real company, and the
+emails, allergies and dossiers can be shown without exposing anyone. The architecture is not
+tied to that operator. Email extraction with verified quotes, health-data permissions, human
+validation and the rules engine apply to any hospitality operator, safari lodges included.
+
+Every brand-specific value (operator name, country, resorts and their aliases, closures,
+booking-reference prefix, mail domain) lives in one versioned file,
+[`packages/holidayops_core/src/holidayops_core/domain/domain.json`](packages/holidayops_core/src/holidayops_core/domain/domain.json).
+The extraction prompt, resort catalogue, email generator, API seed and back-office header read
+it; a test swaps it for another operator and checks that no default brand text is left in the
+prompt. A new operator is a new `domain.json`. It changes the prompt, so the prompt version and
+fingerprint must be bumped and the benchmark re-run before any answer is recorded.
+
 ## Architecture
 
 ```mermaid

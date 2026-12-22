@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}HolidayOps{% endblock %} · Southern Cross Collection</title>
+  <title>{% block title %}{{ brand_product }}{% endblock %} · {{ brand_operator }}</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
@@ -11,7 +11,7 @@
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
-    <span class="brand">HolidayOps <small>Southern Cross Collection</small></span>
+    <span class="brand">{{ brand_product }} <small>{{ brand_operator }}</small></span>
     {% if user.is_authenticated %}
     <nav aria-label="Main">
       <a href="{% url 'dashboard' %}">Dashboard</a>

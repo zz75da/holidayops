@@ -1,6 +1,7 @@
-"""The fictional "Southern Cross Collection" resorts, as framework-free reference data.
+"""The operator's resorts, as framework-free reference data, read from ``domain.json``.
 
-The API seed (``holidayops_api.seed.CAMPS``) holds the full specification; a test keeps the two
+The resort list comes from the domain configuration (``holidayops_core.domain.config``). The
+API seed (``holidayops_api.seed.CAMPS``) holds the full specification; a test keeps the two
 in sync. This module only carries what the extraction prompt, the email generator and the
 rules engine need: code, name, region and yearly closure. The code identifier ``camp`` is kept
 for every resort (holiday centre) of the collection.
@@ -8,6 +9,8 @@ for every resort (holiday centre) of the collection.
 
 from dataclasses import dataclass
 from datetime import date
+
+from holidayops_core.domain.config import current
 
 
 @dataclass(frozen=True)
@@ -37,49 +40,8 @@ class CampEntry:
         return any(a <= day <= b for a, b in self.closures_between(day, day))
 
 
-CAMPS: tuple[CampEntry, ...] = (
-    CampEntry(
-        "KOP",
-        "Southern Cross Kookaburra Point Resort",
-        "New South Wales",
-        None,
-        ("Kookaburra Point Resort", "the Kookaburra Point resort"),
-    ),
-    CampEntry(
-        "MIG",
-        "Southern Cross Mirrabook Gorge Resort",
-        "New South Wales",
-        ((4, 1), (11, 30)),
-        ("Mirrabook Gorge Resort", "your Mirrabook Gorge resort"),
-    ),
-    CampEntry(
-        "BAO",
-        "Southern Cross Boab Resort",
-        "Western Australia",
-        None,
-        ("Boab Resort", "the Boab"),
-    ),
-    CampEntry(
-        "SWP",
-        "Southern Cross Swan Park Resort",
-        "Western Australia",
-        ((4, 1), (5, 31)),
-        ("Swan Park Resort", "Swan Park resort"),
-    ),
-    CampEntry(
-        "CRT",
-        "Southern Cross Crater Lakes Resort",
-        "Queensland",
-        None,
-        ("Crater Lakes Resort", "crater lakes resort"),
-    ),
-    CampEntry(
-        "RIV",
-        "Southern Cross Riverina Resort",
-        "Murray River",
-        ((3, 15), (5, 31)),
-        ("Riverina Resort", "the Riverina resort"),
-    ),
+CAMPS: tuple[CampEntry, ...] = tuple(
+    CampEntry(r.code, r.name, r.region, r.closure, r.aliases) for r in current().resorts
 )
 
 CAMPS_BY_CODE = {c.code: c for c in CAMPS}
