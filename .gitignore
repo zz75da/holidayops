@@ -43,3 +43,6 @@ Thumbs.db
 
 # Obsolete cassettes (other model digest, prompt or key format): kept locally, never replayed.
 evaluation/cassettes/archive/
+
+# Private Word documents (never committed)
+docs/private/
