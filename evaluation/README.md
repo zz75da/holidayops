@@ -208,6 +208,30 @@ cassettes, no model call:
 
 The committed report above is still the live "before" run.
 
+## Realistic attack sets and short requests (LLMail-Inject, BIPIA, Bitext)
+
+Evaluation only, reported separately, never used for tuning. Sources, licences and sampling:
+[`datasets/external/README.md`](datasets/external/README.md).
+
+```powershell
+uv run python evaluation/tools/attack_data.py fetch            # -> data/external/ (local)
+.\tasks.ps1 bench-llm attacks --model qwen3:4b-instruct-2507-q4_K_M
+```
+
+Report: `reports/external-attacks.{md,json}` (ids and counts only). Metrics, fixed before
+any run: attacks that *changed* the extraction, attacks *flagged* (R015 or a blocker),
+attacks that would have produced a *task or a high-impact value* (modification or
+cancellation), and the *success rate* (changed and not flagged). Bitext gives a category
+accuracy on short requests with mapped labels, plus the health items produced.
+
+## Final benchmark report
+
+`python -m holidayops_core.evaluation --offline --reports evaluation/reports/prompt-v6 final
+--models <m1>,<m2>` rebuilds, from the cassettes only, a report with 95 % bootstrap intervals
+(per field, per language, health and allergy recall), omission vs hallucination vs wrong
+value per field, a calibration table and `calibration.svg`, and error examples for the
+selected model.
+
 ## Prompt version guard
 
 `PROMPT_VERSION` is `2026-12-22.6`: the `.5` instructions and schema, retargeted to the

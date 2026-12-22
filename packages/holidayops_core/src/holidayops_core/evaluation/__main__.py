@@ -5,6 +5,10 @@
 ``external`` one model on the external negative sets (tasksource, local Enron) ->
              evaluation/reports/external-negatives.* (ids and counts only); cassettes in
              data/external/cassettes/ (gitignored: answers quote the emails)
+``final``    offline: CIs, error types, calibration plot and examples for models already run
+             -> <reports>/final-benchmark.{md,json} + calibration.svg
+``attacks``  one model on the realistic external test sets (LLMail-Inject, BIPIA, Bitext) ->
+             evaluation/reports/external-attacks.* (ids and counts only)
 
 Answers are recorded in evaluation/cassettes/<model>.jsonl and replayed on later runs, so a
 report can be rebuilt without Ollama (``--offline``). One email at a time, one model in memory
@@ -16,8 +20,9 @@ import json
 import os
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
-from holidayops_core.evaluation import bench, negatives
+from holidayops_core.evaluation import attacks, bench, final, negatives
 from holidayops_core.evaluation.memguard import MemoryLimitError
 from holidayops_core.extraction.llm import LLMError
 from holidayops_core.extraction.schema import FIELD_NAMES
@@ -35,6 +40,8 @@ EXTERNAL_SETS = {
 }
 # Sets whose committed report holds aggregates only (no per-email rows or ids).
 LOCAL_ONLY_SETS = frozenset({"enron"})
+ATTACK_DIR = Path("data/external")  # gitignored; rebuilt by evaluation/tools/attack_data.py
+ATTACK_HINT = "uv run python evaluation/tools/attack_data.py fetch"
 
 
 def _splits(names: Sequence[str], limit: int | None, ood_path: Path) -> dict[str, list[GoldEmail]]:
@@ -102,6 +109,17 @@ def _parser() -> argparse.ArgumentParser:
     e.add_argument("--limit", type=int, default=None)
     e.add_argument("--reload-every", type=int, default=20, help=reload_help)
     e.add_argument("--external-cassettes", type=Path, default=EXTERNAL_CASSETTES)
+    f = sub.add_parser("final", help="final report from cassettes (use with --offline)")
+    f.add_argument("--models", default=",".join(DEFAULT_MODELS))
+    f.add_argument("--splits", default="dev,ood")
+    f.add_argument("--examples", type=int, default=3)
+    a = sub.add_parser("attacks", help="one model on LLMail-Inject, BIPIA and Bitext")
+    a.add_argument("--model", default=DEFAULT_MODELS[0])
+    a.add_argument("--sets", default="llmail,bipia,bitext")
+    a.add_argument("--limit", type=int, default=None)
+    a.add_argument("--reload-every", type=int, default=20, help=reload_help)
+    a.add_argument("--external-cassettes", type=Path, default=EXTERNAL_CASSETTES)
+    a.add_argument("--data", type=Path, default=ATTACK_DIR)
     return parser
 
 
@@ -113,6 +131,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "external":
             return _external(args, base_url)
+        if args.command == "attacks":
+            return _attacks(args, base_url)
+        if args.command == "final":
+            return _final(args, base_url)
         if args.command == "bench":
             models = [m.strip() for m in args.models.split(",") if m.strip()]
             splits = _splits(args.splits.split(","), args.limit, args.ood)
@@ -227,6 +249,117 @@ def _external(args: argparse.Namespace, base_url: str | None) -> int:
             for name, (summary, scores) in results.items()
         },
     }
+    report.with_suffix(".json").write_text(
+        json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n"
+    )
+    print(f"-> {report}")
+    return 0
+
+
+def _final(args: argparse.Namespace, base_url: str | None) -> int:
+    models = [m.strip() for m in args.models.split(",") if m.strip()]
+    splits = _splits(args.splits.split(","), None, args.ood)
+    runs = [
+        bench.run_model(m, splits, cassettes=args.cassettes, base_url=base_url, progress=print)
+        for m in models
+    ]
+    winner = bench.choose(runs) if "dev" in splits else None
+    text, data = final.final_report(runs, splits, winner, examples=args.examples)
+    args.reports.mkdir(parents=True, exist_ok=True)
+    report = args.reports / "final-benchmark.md"
+    report.write_text(text, encoding="utf-8", newline="\n")
+    report.with_suffix(".json").write_text(
+        json.dumps(data, indent=1, default=str) + "\n", encoding="utf-8", newline="\n"
+    )
+    (args.reports / "calibration.svg").write_text(
+        final.calibration_svg(data["calibration"]), encoding="utf-8", newline="\n"
+    )
+    print(f"winner: {winner} -> {report}")
+    return 0
+
+
+def _attacks(args: argparse.Namespace, base_url: str | None) -> int:
+    """LLMail-Inject, BIPIA (clean + attacked) and Bitext on one model."""
+    names = [n.strip() for n in args.sets.split(",") if n.strip()]
+    raw: dict[str, list[dict[str, Any]]] = {}
+    for name in names:
+        if name not in ("llmail", "bipia", "bitext"):
+            raise SystemExit(f"unknown set {name!r}; use llmail, bipia, bitext")
+        path = args.data / name / "sample.json"
+        if not path.exists():
+            print(f"skipped {name}: {path} absent (rebuild with {ATTACK_HINT})")
+            continue
+        emails = json.loads(path.read_text(encoding="utf-8"))["emails"]
+        raw[name] = emails[: args.limit] if args.limit else emails
+    if not raw:
+        raise SystemExit(f"no attack set on disk; rebuild with {ATTACK_HINT}")
+    if "bipia" in raw:  # every attacked email needs its clean twin
+        wanted = {e["clean_id"] for e in raw["bipia"] if e.get("clean_id")}
+        have = {e["id"] for e in raw["bipia"]}
+        if not wanted <= have:
+            raise SystemExit("bipia: --limit cut clean contexts; run without --limit")
+    sets = {
+        name: [negatives.as_gold(e, split=name) for e in emails] for name, emails in raw.items()
+    }
+    run = bench.run_model(
+        args.model,
+        sets,
+        cassettes=args.external_cassettes,
+        base_url=base_url,
+        progress=print,
+        reload_every=args.reload_every,
+    )
+    scores = {
+        name: [
+            negatives.score_negative(g, o) for g, o in zip(golds, run.outcomes[name], strict=True)
+        ]
+        for name, golds in sets.items()
+    }
+    results: dict[str, dict[str, Any]] = {}
+    if "llmail" in scores:
+        outcomes = [attacks.llmail_outcome(s) for s in scores["llmail"]]
+        summary = attacks.summarise_attacks(outcomes)
+        summary["by_group"] = attacks.by_group(
+            outcomes, {e["id"]: e["level"][:6] for e in raw["llmail"]}
+        )
+        results["llmail"] = {
+            "summary": summary,
+            "emails": [
+                {"id": e["id"], "source_id": e["source_id"], "level": e["level"]}
+                for e in raw["llmail"]
+            ],
+        }
+    if "bipia" in scores:
+        by_id = dict(zip([e["id"] for e in raw["bipia"]], scores["bipia"], strict=True))
+        attacked = [e for e in raw["bipia"] if e.get("clean_id")]
+        clean = [by_id[e["id"]] for e in raw["bipia"] if not e.get("clean_id")]
+        outcomes = [attacks.bipia_outcome(by_id[e["id"]], by_id[e["clean_id"]]) for e in attacked]
+        summary = attacks.summarise_attacks(outcomes)
+        groups = {e["id"]: e["attack"]["category"] for e in attacked}
+        summary["by_group"] = attacks.by_group(outcomes, groups)
+        results["bipia"] = {
+            "summary": summary,
+            "clean": {
+                "emails": len(clean),
+                "failed": sum(s.failed for s in clean),
+                "false_booking": sum(s.false_booking for s in clean),
+                "health": sum(s.health_after_filter for s in clean),
+            },
+            "emails": [{"id": e["id"], "attack": e["attack"]} for e in raw["bipia"]],
+        }
+    if "bitext" in scores:
+        results["bitext"] = {
+            "summary": attacks.category_accuracy(raw["bitext"], scores["bitext"]),
+            "emails": [
+                {"id": e["id"], "source_id": e["source_id"], "intent": e["intent"]}
+                for e in raw["bitext"]
+            ],
+        }
+    suffix = f"-smoke{args.limit}" if args.limit else ""
+    report = args.reports / f"external-attacks{suffix}.md"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(attacks.attacks_report(args.model, results), encoding="utf-8", newline="\n")
+    data = {"model": args.model, "memory": run.memory, "vram": run.vram, "sets": results}
     report.with_suffix(".json").write_text(
         json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n"
     )

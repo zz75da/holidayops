@@ -15,11 +15,14 @@ allergens are removed, so "tree nut" is not also read as "nut". The lists are no
 an item may get no code.
 """
 
-from dataclasses import dataclass
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 from holidayops_core.domain.enums import DietCode
 
-TAXONOMY_VERSION = "2026-12-22.1"
+TAXONOMY_VERSION = "2026-12-22.2"  # .2: Open Food Facts synonyms
 
 EU_ANNEX_II: dict[str, str] = {
     "EU-1": "cereals containing gluten (wheat, rye, barley, oats, spelt, kamut)",
@@ -55,7 +58,7 @@ class Allergen:
     ambiguous: bool = False  # a group word ("nuts", "shellfish"): codes of every reading
 
 
-ALLERGENS: tuple[Allergen, ...] = (
+BASE_ALLERGENS: tuple[Allergen, ...] = (
     Allergen("gluten", ("EU-1", "CA-gluten"), (
         "gluten", "barley", "rye", "oats", "spelt", "kamut",
         "orge", "seigle", "avoine", "epeautre",
@@ -133,6 +136,36 @@ ALLERGENS: tuple[Allergen, ...] = (
     )),
     Allergen("lupin", ("EU-13",), ("lupin", "lupine*", "lupin*")),
 )  # fmt: skip
+
+
+# Extra synonyms from the Open Food Facts allergens taxonomy (ODbL 1.0, attribution and the
+# list of what was added and excluded in the file; docs/allergens.md).
+OFF_SYNONYMS_PATH = Path(__file__).with_name("allergen_synonyms_off.json")
+
+
+def with_extra_synonyms(
+    base: tuple[Allergen, ...], added: Mapping[str, Mapping[str, Sequence[str]]]
+) -> tuple[Allergen, ...]:
+    """``base`` with the ``added`` synonyms (key -> language -> terms) appended, unknown keys
+    refused. Existing synonyms keep their order and precedence."""
+    unknown = set(added) - {a.key for a in base}
+    if unknown:
+        raise ValueError(f"unknown allergen keys: {sorted(unknown)}")
+    out = []
+    for allergen in base:
+        extra = [t for terms in added.get(allergen.key, {}).values() for t in terms]
+        new = tuple(dict.fromkeys(t for t in extra if t not in allergen.synonyms))
+        out.append(replace(allergen, synonyms=allergen.synonyms + new))
+    return tuple(out)
+
+
+def _off_synonyms() -> dict[str, dict[str, list[str]]]:
+    data = json.loads(OFF_SYNONYMS_PATH.read_text(encoding="utf-8"))
+    added: dict[str, dict[str, list[str]]] = data["added"]
+    return added
+
+
+ALLERGENS: tuple[Allergen, ...] = with_extra_synonyms(BASE_ALLERGENS, _off_synonyms())
 
 # Words for the class of the need (accent-free; "*" = prefix).
 ALLERGY_WORDS = ("allerg*", "anaphyla*", "anaphylakt*", "anafila*", "epipen", "epi-pen")

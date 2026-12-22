@@ -246,8 +246,20 @@ Highlights:
 - `services/backoffice/backoffice_tests/`: per-role dashboards (no health detail in HTML),
   HTMX action writing through the real FastAPI app.
 
-CI (GitHub Actions): gitleaks over the full history, ruff + mypy, tests against a PostgreSQL 16
-service with coverage gates, Docker image builds. `dbt build` joins in phase 4.
+CI (GitHub Actions): gitleaks over the full history, a security job (lock-file check,
+pip-audit on the hashed, locked dependencies, bandit with justified exclusions), ruff + mypy,
+tests against a PostgreSQL 16 service with coverage gates, Docker image builds. `dbt build`
+joins in phase 4.
+
+## Security and evaluation documents
+
+- [Threat model](docs/security/threat-model.md) and
+  [OWASP Top 10 for LLM applications mapping](docs/security/owasp-llm-top10.md), gaps marked.
+- [State of the art and pitfalls](docs/state-of-the-art.md): how the design compares with
+  current practice, with sources.
+- [Evaluation](evaluation/README.md): frozen datasets, model benchmark, external negative sets,
+  and realistic attack sets (LLMail-Inject, BIPIA, Bitext;
+  [licences](evaluation/datasets/external/README.md)).
 
 ## Repository layout
 

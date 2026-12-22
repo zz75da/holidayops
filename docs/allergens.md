@@ -59,6 +59,13 @@ The synonyms in English, French, German and Italian are in `domain/allergens.py`
 - **Coeliac disease** maps to the gluten codes, with the class `medical_condition`.
 - **The lists are not exhaustive**, so an item may get no code. Coverage is reported by the
   benchmark.
+- **Open Food Facts extension** (taxonomy version `2026-12-22.2`): 234 more synonyms (fish
+  species, cheeses and dairy products, egg products, molluscs, tree-nut varieties, sulphite
+  names) from the Open Food Facts allergens taxonomy, in
+  `domain/allergen_synonyms_off.json`, appended after the hand-written ones. Licence ODbL 1.0,
+  attribution in the file: *Contains data from Open Food Facts, available under the Open
+  Database License.* Words that mean something else in hotel email are excluded, each with a
+  reason ("lieu", "colin", "cod", "sole", "bleu", bare "cream"/"crème", "fruits secs"…).
 
 ## Dietary regimes
 
