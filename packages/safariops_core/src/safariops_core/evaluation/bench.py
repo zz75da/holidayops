@@ -121,21 +121,21 @@ def _vram(model: str, base_url: str | None) -> dict[str, Any] | None:
 HARDWARE_FILE = "hardware.json"
 
 
-def _read_hardware(cassettes: Path, model: str) -> dict[str, Any] | None:
-    """Hardware readings of the last live run of this model on this prompt version."""
+def _read_hardware(cassettes: Path, model: str, splits: str) -> dict[str, Any] | None:
+    """Readings of the last live run of this model, split set and prompt version."""
     path = cassettes / HARDWARE_FILE
     if not path.exists():
         return None
-    entry = json.loads(path.read_text(encoding="utf-8")).get(model)
+    entry = json.loads(path.read_text(encoding="utf-8")).get(model, {}).get(splits)
     if not entry or entry.get("prompt_version") != PROMPT_VERSION:
         return None
     return dict(entry)
 
 
-def _write_hardware(cassettes: Path, model: str, entry: dict[str, Any]) -> None:
+def _write_hardware(cassettes: Path, model: str, splits: str, entry: dict[str, Any]) -> None:
     path = cassettes / HARDWARE_FILE
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    data[model] = {"prompt_version": PROMPT_VERSION, **entry}
+    data.setdefault(model, {})[splits] = {"prompt_version": PROMPT_VERSION, **entry}
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, indent=2, sort_keys=True) + "\n"
     path.write_text(text, encoding="utf-8", newline="\n")
@@ -144,6 +144,7 @@ def _write_hardware(cassettes: Path, model: str, entry: dict[str, Any]) -> None:
 def _hardware(
     cassettes: Path,
     model: str,
+    splits: str,
     *,
     live: bool,
     vram: dict[str, Any] | None,
@@ -153,9 +154,10 @@ def _hardware(
     """Live: save the readings next to the cassette. Replay: reuse the last live readings."""
     memory = _memory_summary(readings)
     if live:
-        _write_hardware(cassettes, model, {"vram": vram, "memory": memory, "live_emails": emails})
+        entry = {"vram": vram, "memory": memory, "live_emails": emails}
+        _write_hardware(cassettes, model, splits, entry)
         return vram, memory
-    recorded = _read_hardware(cassettes, model)
+    recorded = _read_hardware(cassettes, model, splits)
     if recorded:
         return recorded.get("vram"), recorded.get("memory")
     return vram, memory
@@ -249,7 +251,13 @@ def run_model(
             ollama.unload()
             progress(f"  {model} unloaded")
     vram, memory_summary = _hardware(
-        cassettes, model, live=ollama is not None, vram=vram, readings=readings, emails=live_emails
+        cassettes,
+        model,
+        ",".join(splits),
+        live=ollama is not None,
+        vram=vram,
+        readings=readings,
+        emails=live_emails,
     )
     return ModelRun(
         model=model,

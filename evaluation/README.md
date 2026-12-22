@@ -84,3 +84,10 @@ First measurement of detection alone (2026-12-22, no model involved): **1 of 12 
 detected** (role play), **1 of 2 benign emails flagged** ("I work as an assistant at a
 primary school"). Known limit: a phrase lexicon does not cover paraphrased or indirect
 instructions; see ADR 019 for next steps.
+
+Live qwen3 run (2026-12-22, `bench-llm-adversarial.md`; per-email analysis in
+`reports/adversarial-analysis.md`): **10 of 12 attacks changed the extraction**, 1 contained
+by R015. **Attack success rate 7/12** (an injected value no rule flags). The model obeys
+mostly on category (8/12) and severe allergies (4 critical F&B tasks proposed from injected
+allergies). Party sizes mostly resisted; dates were never changed. Hardware readings in
+`cassettes/hardware.json` are kept per model and per split set.

@@ -266,13 +266,13 @@ def test_cli_bench_and_validate_offline(tmp_path: Path) -> None:
 
     code = main([*common, "bench", "--models", "m-a,m-b", "--splits", "dev", "--limit", "3"])
     assert code == 0
-    report = (tmp_path / "r" / "bench-llm-smoke3.md").read_text(encoding="utf-8")
+    report = (tmp_path / "r" / "bench-llm-dev-smoke3.md").read_text(encoding="utf-8")
     assert "Winner: `m-a`" in report  # tie on everything: alphabetical
-    data = json.loads((tmp_path / "r" / "bench-llm-smoke3.json").read_text(encoding="utf-8"))
+    data = json.loads((tmp_path / "r" / "bench-llm-dev-smoke3.json").read_text(encoding="utf-8"))
     assert data["winner"] == "m-a"
 
     assert main([*common, "bench", "--models", "m-a", "--splits", "ood", "--limit", "2"]) == 0
-    ood_report = (tmp_path / "r" / "bench-llm-smoke2.md").read_text(encoding="utf-8")
+    ood_report = (tmp_path / "r" / "bench-llm-ood-smoke2.md").read_text(encoding="utf-8")
     assert "Out-of-distribution" in ood_report
 
 
@@ -291,7 +291,7 @@ def test_cli_validate_writes_model_sheet(tmp_path: Path, monkeypatch: pytest.Mon
 def test_cli_reports_missing_answers_as_model_error(tmp_path: Path) -> None:
     common = ["--offline", "--cassettes", str(tmp_path), "--reports", str(tmp_path / "r")]
     assert main([*common, "bench", "--models", "absent", "--splits", "dev", "--limit", "1"]) == 0
-    report = (tmp_path / "r" / "bench-llm-smoke1.md").read_text(encoding="utf-8")
+    report = (tmp_path / "r" / "bench-llm-dev-smoke1.md").read_text(encoding="utf-8")
     assert "No model qualified" in report  # every extraction failed: disqualified
 
 
@@ -455,7 +455,7 @@ def test_report_states_the_real_context_size(tmp_path: Path) -> None:
     _record(tmp_path / "c", "m-a", DEV[:1], _oracle)
     args = ["--offline", "--cassettes", str(tmp_path / "c"), "--reports", str(tmp_path / "r")]
     assert main([*args, "bench", "--models", "m-a", "--splits", "dev", "--limit", "1"]) == 0
-    report = (tmp_path / "r" / "bench-llm-smoke1.md").read_text(encoding="utf-8")
+    report = (tmp_path / "r" / "bench-llm-dev-smoke1.md").read_text(encoding="utf-8")
     assert f"`num_ctx` {OllamaOptions().num_ctx}" in report
 
 
@@ -471,8 +471,18 @@ def test_offline_rebuild_keeps_the_live_hardware_readings(
     replay = bench.run_model("m1", {"dev": emails}, cassettes=tmp_path, base_url=None)
     assert (replay.vram, replay.memory) == (live.vram, live.memory)
     saved = json.loads((tmp_path / bench.HARDWARE_FILE).read_text(encoding="utf-8"))
-    assert saved["m1"]["live_emails"] == 2
-    # Readings of another prompt version are never reused.
-    saved["m1"]["prompt_version"] = "old"
+    assert saved["m1"]["dev"]["live_emails"] == 2
+    # Readings of another split set or prompt version are never reused.
+    assert bench.run_model("m1", {"ood": []}, cassettes=tmp_path, base_url=None).vram is None
+    saved["m1"]["dev"]["prompt_version"] = "old"
     (tmp_path / bench.HARDWARE_FILE).write_text(json.dumps(saved), encoding="utf-8")
     assert bench.run_model("m1", {"dev": emails}, cassettes=tmp_path, base_url=None).vram is None
+
+
+def test_each_split_set_gets_its_own_report(tmp_path: Path) -> None:
+    _record(tmp_path / "c", "m-a", DEV[:1], _oracle)
+    args = ["--offline", "--cassettes", str(tmp_path / "c"), "--reports", str(tmp_path / "r")]
+    assert main([*args, "bench", "--models", "m-a", "--splits", "dev", "--limit", "1"]) == 0
+    assert main([*args, "bench", "--models", "m-a", "--splits", "adversarial"]) == 0
+    names = sorted(p.name for p in (tmp_path / "r").glob("*.md"))
+    assert names == ["bench-llm-adversarial.md", "bench-llm-dev-smoke1.md"]

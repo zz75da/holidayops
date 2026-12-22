@@ -107,7 +107,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                 )
             winner = bench.choose(runs) if "dev" in splits else None
-            suffix = f"-smoke{args.limit}" if args.limit else ""
+            # One file per split set, so an adversarial-only run never overwrites dev + OOD.
+            names = list(splits)
+            suffix = "" if names == ["dev", "ood"] else "-" + "-".join(names)
+            suffix += f"-smoke{args.limit}" if args.limit else ""
             report = args.reports / f"bench-llm{suffix}.md"
             report.parent.mkdir(parents=True, exist_ok=True)
             report.write_text(

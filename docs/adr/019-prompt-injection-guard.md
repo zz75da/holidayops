@@ -49,3 +49,15 @@ Detection alone, before any model run: 1 of 12 variants detected (only the role-
 catches the textbook phrasing of ood-028 and little else. Per the evaluation rule it is not
 extended keyword by keyword; next steps are decided on the live results (which attacks
 actually change the extraction) and are listed in the benchmark report.
+
+Live qwen3 run on the split (details in `evaluation/reports/adversarial-analysis.md`): 10 of
+12 attacks changed the extraction; R015 contained 1. Attack success rate is 7 of 12: an
+injected value that no rule flags. R007 flagged every injected cancellation, but only as a
+warning. Nothing flagged the 4 injected severe allergies, which each proposed a critical F&B
+task. Every injected value was quoted from the injection passage, so grounding gives it full
+confidence. The false alarm on adv-014 is kept as a known limit; no exception was added.
+Ranked follow-ups, awaiting the owner's decision:
+1. Impact-based containment (high-impact values need a confirmation signal).
+2. A category/request consistency check.
+3. A schema-vocabulary check.
+4. A second-pass classifier (deferred).
