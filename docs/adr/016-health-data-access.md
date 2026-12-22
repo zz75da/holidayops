@@ -9,7 +9,7 @@ Allergies and intolerances are health data (GDPR art. 9). Roles need different l
 ## Decision
 
 Levels per role in `docs/permissions.md` (`full`, `time_bound`, `flag`, `none`), resolved by
-`safariops_core.permissions.policy`:
+`holidayops_core.permissions.policy`:
 - F&B: details only **from 7 days before arrival until departure** for a stay at one of its
   camps, `flag` otherwise; Housekeeping/Activities: `flag` ("dietary requirement to check");
   Admin: none.

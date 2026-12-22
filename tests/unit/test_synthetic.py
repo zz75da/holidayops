@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from safariops_api.seed import CAMPS as SEED_CAMPS
-from safariops_core.domain.catalog import CAMPS, CAMPS_BY_CODE
-from safariops_core.extraction.lexicon import health_mentions, numbers_in
-from safariops_core.synthetic import emails as data
-from safariops_core.synthetic import ood, review_sheet
-from safariops_core.synthetic.__main__ import main
+from holidayops_api.seed import CAMPS as SEED_CAMPS
+from holidayops_core.domain.catalog import CAMPS, CAMPS_BY_CODE
+from holidayops_core.extraction.lexicon import health_mentions, numbers_in
+from holidayops_core.synthetic import emails as data
+from holidayops_core.synthetic import ood, review_sheet
+from holidayops_core.synthetic.__main__ import main
 
 DATASET = data.generate()
 

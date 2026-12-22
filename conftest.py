@@ -9,8 +9,8 @@ import pytest
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
-from safariops_core.auth.tokens import TokenConfig, generate_rsa_keypair, issue_user_token
-from safariops_core.domain.enums import Role
+from holidayops_core.auth.tokens import TokenConfig, generate_rsa_keypair, issue_user_token
+from holidayops_core.domain.enums import Role
 from tests.support import testdb
 
 
@@ -25,10 +25,10 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 def test_database() -> testdb.TestDatabase:
     """Create, migrate and seed the throwaway database once per test session."""
     if not testdb.is_available():
-        if os.environ.get("SAFARIOPS_REQUIRE_DB") == "1":
+        if os.environ.get("HOLIDAYOPS_REQUIRE_DB") == "1":
             pytest.fail("Test PostgreSQL is required but unreachable.")
         pytest.skip("Test PostgreSQL not running: start it with .\\tasks.ps1 test-db")
-    from safariops_api.seed import seed_demo, seed_reference
+    from holidayops_api.seed import seed_demo, seed_reference
 
     db = testdb.create()
     engine = create_engine(db.api_url)

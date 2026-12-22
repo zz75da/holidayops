@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from conftest import TokenFactory
-from safariops_core.domain.enums import DietCode, Role
+from holidayops_core.domain.enums import DietCode, Role
 from tests.support.factories import Guest, stay
 from tests.support.queries import audit_events
 

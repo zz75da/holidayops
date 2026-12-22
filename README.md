@@ -1,7 +1,7 @@
-# SafariOps
+# HolidayOps
 
-Operations platform for **Savanna Collection**, a *fictional* operator of six camps and lodges in
-northern Tanzania (Serengeti, Tarangire, Ngorongoro, Mara). Portfolio project for a Python
+Operations platform for **Southern Cross Collection**, a *fictional* operator of six holiday resorts in
+Australia (New South Wales, Western Australia, Queensland, Murray River). Portfolio project for a Python
 backend / data / AI role: one coherent, tested system where AI adds measurable value and every
 sensitive action goes through human validation.
 
@@ -89,7 +89,7 @@ PostgreSQL roles enforce this split. Details: [docs/architecture.md](docs/archit
    exists (`.\tasks.ps1 up ollama-docker -Gpu`) for machines without native Ollama.
 5. **Removing a model and reclaiming disk.**
    - Native Ollama: `ollama list`, then `ollama rm <tag>`; the space is freed at once.
-   - Docker fallback: `docker exec safariops-ollama-1 ollama rm <tag>` (and
+   - Docker fallback: `docker exec holidayops-ollama-1 ollama rm <tag>` (and
      `docker image rm ollama/ollama:0.40.25` if you no longer need it). The Docker Desktop
      virtual disk does **not** shrink by itself; compact it afterwards:
 
@@ -115,7 +115,7 @@ PostgreSQL roles enforce this split. Details: [docs/architecture.md](docs/archit
 ## Quick start
 
 ```powershell
-git clone https://github.com/zz75da/safariops.git; cd safariops
+git clone https://github.com/zz75da/holidayops.git; cd holidayops
 .\tasks.ps1 init-env     # .env from .env.example, local secrets generated (never displayed)
 .\tasks.ps1 keys         # RS256 key pair in .\secrets (git-ignored)
 .\tasks.ps1 up core      # postgres, api, backoffice, mailpit
@@ -178,7 +178,7 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 ## Permissions in one paragraph
 
 Role (what you can do) × camp scope (whose data you see), defined once in
-`safariops_core.permissions` and verified against [docs/permissions.md](docs/permissions.md) by
+`holidayops_core.permissions` and verified against [docs/permissions.md](docs/permissions.md) by
 tests. **Allergies are health data**: Reservations and camp managers see details; F&B sees them
 only from 7 days before arrival until departure; Housekeeping and Activities only see "dietary
 requirement to check"; everyone else, including the admin, sees nothing. Every read is written to
@@ -199,7 +199,7 @@ Zoho CRM account (EU data centre):
    to `.env`, never displayed or logged.
 4. `.\tasks.ps1 zoho-check`: read-only calls (current user, Contacts and Deals fields).
 
-Standard modules are used: **Contacts** = client, **Deals** = safari dossier.
+Standard modules are used: **Contacts** = client, **Deals** = holiday dossier.
 
 ## Tests and quality
 
@@ -230,7 +230,7 @@ service with coverage gates, Docker image builds. `dbt build` joins in phase 4.
 ## Repository layout
 
 ```
-packages/safariops_core/   domain enums, camp catalogue, permission matrix + policy, JWT,
+packages/holidayops_core/   domain enums, camp catalogue, permission matrix + policy, JWT,
                            extraction (LLMClient, quote alignment), rules engine,
                            synthetic data generators (no framework, no DB)
 services/api/              FastAPI app, SQLAlchemy models, Alembic migrations, seed, CLI
@@ -268,8 +268,8 @@ AI-assisted development: corrections made to generated code are logged in
 
 ## Résumé en français
 
-**SafariOps** simule la gestion opérationnelle de « Savanna Collection », une agence de safaris
-**fictive** (6 camps dans le nord de la Tanzanie). Projet portfolio pour un poste de développeur
+**HolidayOps** simule la gestion opérationnelle de « Southern Cross Collection », un opérateur de centres de
+vacances **fictif** (6 resorts en Australie). Projet portfolio pour un poste de développeur
 Python backend / data / IA. Tout tourne **en local, sans coût ni carte bancaire** (Windows 11 +
 Docker Desktop, GPU 4 Go), avec des **données 100 % synthétiques**.
 

@@ -6,16 +6,16 @@ from pathlib import Path
 import jwt
 import pytest
 
-from safariops_core.auth import keygen
-from safariops_core.auth.principal import PrincipalKind
-from safariops_core.auth.tokens import (
+from holidayops_core.auth import keygen
+from holidayops_core.auth.principal import PrincipalKind
+from holidayops_core.auth.tokens import (
     TokenConfig,
     TokenError,
     generate_rsa_keypair,
     issue_user_token,
     verify_token,
 )
-from safariops_core.domain.enums import Role
+from holidayops_core.domain.enums import Role
 
 CONFIG = TokenConfig()
 

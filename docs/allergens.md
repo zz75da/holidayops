@@ -1,6 +1,6 @@
 # Food allergens and dietary regimes: reference data
 
-Version `2026-12-22.1` (`safariops_core.domain.allergens.TAXONOMY_VERSION`). Used by the
+Version `2026-12-22.1` (`holidayops_core.domain.allergens.TAXONOMY_VERSION`). Used by the
 deterministic enrichment after extraction (ADR 021). The LLM schema and prompt are unchanged
 (schema v5 is frozen).
 

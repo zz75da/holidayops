@@ -23,7 +23,7 @@ shrinks by itself.
 - The Docker VM is capped at 6.2 GB in `.wslconfig`.
 - Heavy steps (model download, benchmark, image builds, the full integration suite) are run
   with Chrome closed, after a `tasks mem` reading, and stop below 2 GB free RAM or above 80 %
-  of the commit limit (`tasks.ps1 mem`, `safariops_core.evaluation.memguard`).
+  of the commit limit (`tasks.ps1 mem`, `holidayops_core.evaluation.memguard`).
 
 ## Consequences
 

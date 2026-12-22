@@ -1,6 +1,6 @@
 """External evaluation sets: screening, fixed-seed sampling, Enron parsing, length statistics."""
 
-from safariops_core.evaluation import external
+from holidayops_core.evaluation import external
 
 
 def _row(i: int, domain: str, text: str, source: str = "customer emails") -> dict[str, str]:

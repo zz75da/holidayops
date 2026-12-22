@@ -6,10 +6,10 @@ import pytest
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from safariops_api import cli
-from safariops_api.config import get_settings
-from safariops_api.models import ServiceAccount
-from safariops_api.security.api_keys import split_api_key, verify_secret
+from holidayops_api import cli
+from holidayops_api.config import get_settings
+from holidayops_api.models import ServiceAccount
+from holidayops_api.security.api_keys import split_api_key, verify_secret
 from tests.support.testdb import TestDatabase
 
 

@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 import pytest
 
-from safariops_core.extraction.llm import (
+from holidayops_core.extraction.llm import (
     FakeLLMClient,
     LLMError,
     LLMRequest,

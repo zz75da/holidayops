@@ -15,8 +15,8 @@ are stored in several places:
 
 ## Decision
 
-An idempotent job, `safariops_api.retention.purge_health`, runs as
-`safariops-api purge-health`: `tasks.ps1 purge-health` now, and the same command from Airflow
+An idempotent job, `holidayops_api.retention.purge_health`, runs as
+`holidayops-api purge-health`: `tasks.ps1 purge-health` now, and the same command from Airflow
 in phase 4. N days after the guest's departure (default **30**, set with
 `HEALTH_RETENTION_DAYS`), it does the following:
 

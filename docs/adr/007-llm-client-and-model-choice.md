@@ -18,7 +18,7 @@ Until then `.env.example` carries a provisional value.
 
 ## Implementation (phase 2)
 
-`safariops_core.extraction.llm`: `OllamaClient` calls the native `/api/chat` with
+`holidayops_core.extraction.llm`: `OllamaClient` calls the native `/api/chat` with
 `format` = the Pydantic JSON schema, `think: false` (retried without the flag for models that
 reject it), `temperature 0`, fixed seed, `num_ctx 2048` (measured need about 1,400 tokens at most; 4096 wasted VRAM on KV cache, see the amendment below). `RecordedLLMClient` stores answers in
 a JSONL cassette keyed by `sha256(model, system, prompt, schema)`, so CI replays real model

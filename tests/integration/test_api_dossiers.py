@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from conftest import TokenFactory
-from safariops_core.domain.enums import Role
+from holidayops_core.domain.enums import Role
 from tests.support.queries import audit_events, dossier_by_camp
 
 TODAY = date.today()

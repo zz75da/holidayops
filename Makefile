@@ -1,4 +1,4 @@
-# SafariOps tasks for Linux/macOS/CI. Windows: use .\tasks.ps1 (same task names).
+# HolidayOps tasks for Linux/macOS/CI. Windows: use .\tasks.ps1 (same task names).
 # `make help` lists the tasks.
 SHELL := /bin/bash
 COMPOSE := docker compose --env-file .env -f docker-compose.yml
@@ -20,7 +20,7 @@ init-env:  ## Same behaviour as tasks.ps1 (PowerShell 7 is cross-platform)
 	pwsh -NoProfile -File tasks.ps1 init-env
 
 keys:
-	uv run --package safariops-core python -m safariops_core.auth.keygen secrets
+	uv run --package holidayops-core python -m holidayops_core.auth.keygen secrets
 
 install:
 	uv sync --all-packages
@@ -39,11 +39,11 @@ logs:
 	$(COMPOSE) $(ALL_PROFILES) logs -f --tail 200
 
 seed:
-	$(COMPOSE) --profile core exec api safariops-api seed
+	$(COMPOSE) --profile core exec api holidayops-api seed
 	$(COMPOSE) --profile core exec backoffice django-admin seed_users
 
 purge-health:  ## Purge health and diet data N days after departure (ADR 022)
-	$(COMPOSE) --profile core exec api safariops-api purge-health $(ARGS)
+	$(COMPOSE) --profile core exec api holidayops-api purge-health $(ARGS)
 
 test-db:
 	$(TEST_COMPOSE) up -d --wait
@@ -66,7 +66,7 @@ format:
 	uv run ruff check --fix .
 
 typecheck:
-	uv run mypy packages/safariops_core/src services/api/src services/backoffice/src
+	uv run mypy packages/holidayops_core/src services/api/src services/backoffice/src
 
 check: lint typecheck test
 
@@ -88,14 +88,14 @@ disk:
 	docker system df
 
 gen-emails:
-	uv run python -m safariops_core.synthetic emails
+	uv run python -m holidayops_core.synthetic emails
 
 review-sheet:
-	uv run python -m safariops_core.synthetic review-sheet
+	uv run python -m holidayops_core.synthetic review-sheet
 
 # Heavy step; on Windows prefer `.\tasks.ps1 bench-llm` (memory readings before/after).
 bench-llm:
-	uv run python -m safariops_core.evaluation $(or $(ARGS),bench)
+	uv run python -m holidayops_core.evaluation $(or $(ARGS),bench)
 
 demo:
 	@echo "demo arrives in phase 4"

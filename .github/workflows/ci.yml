@@ -36,7 +36,7 @@ jobs:
       - run: uv sync --all-packages --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy packages/safariops_core/src services/api/src services/backoffice/src
+      - run: uv run mypy packages/holidayops_core/src services/api/src services/backoffice/src
 
   tests:
     name: Tests (unit + integration on PostgreSQL 16)
@@ -51,7 +51,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 2s
           --health-timeout 2s --health-retries 30
     env:
-      SAFARIOPS_REQUIRE_DB: "1"
+      HOLIDAYOPS_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

@@ -1,7 +1,7 @@
 [project]
-name = "safariops"
+name = "holidayops"
 version = "0.1.0"
-description = "SafariOps: operations platform for a fictional Tanzanian safari operator (portfolio project)"
+description = "HolidayOps: operations platform for a fictional Australian holiday resort operator (portfolio project)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = []
@@ -21,12 +21,12 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["packages/safariops_core", "services/api", "services/backoffice"]
+members = ["packages/holidayops_core", "services/api", "services/backoffice"]
 
 [tool.uv.sources]
-safariops-core = { workspace = true }
-safariops-api = { workspace = true }
-safariops-backoffice = { workspace = true }
+holidayops-core = { workspace = true }
+holidayops-api = { workspace = true }
+holidayops-backoffice = { workspace = true }
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -44,15 +44,15 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["safariops_core", "safariops_api", "safariops_bo", "tests", "conftest"]
+known-first-party = ["holidayops_core", "holidayops_api", "holidayops_bo", "tests", "conftest"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S608", "PLR0915", "PLC0415", "PT018", "SIM117"]
 "conftest.py" = ["PLC0415"]
 # Seeded, reproducible synthetic data: random.Random is the point, not a security risk.
-"packages/safariops_core/src/safariops_core/synthetic/**" = ["S311"]
+"packages/holidayops_core/src/holidayops_core/synthetic/**" = ["S311"]
 # Read-only mirrors of Alembic tables: nullable columns stay nullable, no __str__ needed.
-"services/backoffice/src/safariops_bo/ops/models.py" = ["DJ001", "DJ008"]
+"services/backoffice/src/holidayops_bo/ops/models.py" = ["DJ001", "DJ008"]
 "services/backoffice/backoffice_tests/**" = ["S101", "S105", "S106", "PLC0415", "PT018"]
 
 # ---------------------------------------------------------------- mypy
@@ -60,7 +60,7 @@ known-first-party = ["safariops_core", "safariops_api", "safariops_bo", "tests",
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy", "mypy_django_plugin.main"]
-mypy_path = ["packages/safariops_core/src", "services/api/src", "services/backoffice/src"]
+mypy_path = ["packages/holidayops_core/src", "services/api/src", "services/backoffice/src"]
 explicit_package_bases = true
 exclude = ["/migrations/", "alembic/versions/", "^tests/", "services/backoffice/backoffice_tests/"]
 
@@ -69,18 +69,18 @@ module = ["unfold.*", "django_htmx.*", "argon2.*"]
 ignore_missing_imports = true
 
 [tool.django-stubs]
-django_settings_module = "safariops_bo.settings_test"
+django_settings_module = "holidayops_bo.settings_test"
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests", "services/backoffice/backoffice_tests"]
 addopts = "-ra --strict-markers"
-DJANGO_SETTINGS_MODULE = "safariops_bo.settings_test"
+DJANGO_SETTINGS_MODULE = "holidayops_bo.settings_test"
 markers = [
     "integration: needs the PostgreSQL test database (tasks test-db)",
 ]
 filterwarnings = [
-    "error::DeprecationWarning:safariops_core.*",
+    "error::DeprecationWarning:holidayops_core.*",
     # Starlette 1.x nudges towards httpx2; FastAPI TestClient still ships on httpx.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated",
     # whitenoise: collectstatic is not run for tests.
@@ -89,7 +89,7 @@ filterwarnings = [
 
 [tool.coverage.run]
 branch = true
-source = ["safariops_core", "safariops_api", "safariops_bo"]
+source = ["holidayops_core", "holidayops_api", "holidayops_bo"]
 omit = ["*/migrations/*"]
 
 [tool.coverage.report]

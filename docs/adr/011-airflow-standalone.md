@@ -13,7 +13,7 @@ Locally, one container runs `airflow standalone` with LocalExecutor and the `air
 database of the shared PostgreSQL. `standalone` starts api-server, scheduler, dag-processor and
 **triggerer**; the container healthcheck verifies the triggerer is alive
 (`airflow jobs check --job-type TriggererJob`). DAGs contain no business logic: they call
-`safariops_core` functions or API endpoints.
+`holidayops_core` functions or API endpoints.
 **Production would run each component separately** (own containers/pods, CeleryExecutor or
 KubernetesExecutor, separate metadata DB, secrets backend) for isolation, scaling and
 independent restarts; `standalone` is explicitly a development mode.

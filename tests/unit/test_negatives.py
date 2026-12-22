@@ -6,11 +6,11 @@ from typing import Any
 
 import pytest
 
-from safariops_core.evaluation import __main__ as cli
-from safariops_core.evaluation import bench, negatives
-from safariops_core.evaluation.external import ExternalEmail
-from safariops_core.extraction.extractor import Extractor, compose_source, wrap_email
-from safariops_core.extraction.llm import FakeLLMClient, LLMRequest, RecordedLLMClient
+from holidayops_core.evaluation import __main__ as cli
+from holidayops_core.evaluation import bench, negatives
+from holidayops_core.evaluation.external import ExternalEmail
+from holidayops_core.extraction.extractor import Extractor, compose_source, wrap_email
+from holidayops_core.extraction.llm import FakeLLMClient, LLMRequest, RecordedLLMClient
 
 SECRET_LINE = "The AC in room 412 rattles all night"  # must never reach a report
 

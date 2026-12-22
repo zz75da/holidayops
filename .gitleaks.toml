@@ -1,6 +1,6 @@
 # gitleaks configuration: default ruleset + project-specific rules.
 # Used by the pre-commit hook and by the CI job (see docs/adr/017-secret-scanning.md).
-title = "safariops"
+title = "holidayops"
 
 [extend]
 useDefault = true

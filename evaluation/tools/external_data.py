@@ -26,12 +26,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from safariops_core.evaluation import external
-from safariops_core.evaluation.__main__ import CASSETTES, _splits
-from safariops_core.evaluation.bench import CAMP_REFS, email_text
-from safariops_core.extraction.extractor import EmailText, Extractor
-from safariops_core.extraction.llm import FakeLLMClient, LLMRequest, OllamaOptions, request_key
-from safariops_core.synthetic import ood
+from holidayops_core.evaluation import external
+from holidayops_core.evaluation.__main__ import CASSETTES, _splits
+from holidayops_core.evaluation.bench import CAMP_REFS, email_text
+from holidayops_core.extraction.extractor import EmailText, Extractor
+from holidayops_core.extraction.llm import FakeLLMClient, LLMRequest, OllamaOptions, request_key
+from holidayops_core.synthetic import ood
 
 RAW = Path("data/external")
 TASKSOURCE_RAW = RAW / "tasksource"
@@ -45,7 +45,7 @@ HF = "https://huggingface.co/api/datasets"
 ROWS = "https://datasets-server.huggingface.co/rows"
 ENRON_ROWS = 535_703
 ENRON_N = 50
-USER_AGENT = "safariops-eval/1.0"
+USER_AGENT = "holidayops-eval/1.0"
 
 
 def _get(url: str) -> bytes:
@@ -82,7 +82,7 @@ def fetch() -> None:
             "selection": (
                 "emails (source mentions email or text starts with 'Subject:') in the domain "
                 f"tiers {[list(t) for t in external.DOMAIN_TIERS]}, minus booking intents and "
-                f"health or dietary mentions (regexes in safariops_core.evaluation.external), "
+                f"health or dietary mentions (regexes in holidayops_core.evaluation.external), "
                 f"shuffled with seed {external.SEED}, tiers in order"
             ),
             "gold": "category not in {new_booking, modification, cancellation}; booking fields "

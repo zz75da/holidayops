@@ -9,11 +9,11 @@ from django.core.exceptions import PermissionDenied
 from django.core.management import CommandError, call_command
 from django.test import Client, RequestFactory
 
-from safariops_bo.accounts.admin import UserAdmin
-from safariops_bo.accounts.jwt import issue_for, token_config
-from safariops_bo.accounts.models import User
-from safariops_core.auth.tokens import verify_token
-from safariops_core.domain.enums import Role
+from holidayops_bo.accounts.admin import UserAdmin
+from holidayops_bo.accounts.jwt import issue_for, token_config
+from holidayops_bo.accounts.models import User
+from holidayops_core.auth.tokens import verify_token
+from holidayops_core.domain.enums import Role
 
 from .conftest import PASSWORD, UserFactory
 

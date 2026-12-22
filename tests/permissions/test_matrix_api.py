@@ -1,6 +1,6 @@
 """The API enforces the matrix: every role, on its own camp and on another camp.
 
-Expected outcomes come from safariops_core (itself checked against docs/permissions.md by
+Expected outcomes come from holidayops_core (itself checked against docs/permissions.md by
 test_matrix_doc.py); the responses come from the real API on the real database.
 """
 
@@ -13,11 +13,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from conftest import TokenFactory
-from safariops_api.models import Camp, InboundEmail, Request, ServiceTask
-from safariops_core.auth.principal import Principal
-from safariops_core.domain.enums import Department, Role
-from safariops_core.permissions.actions import Action, HealthView
-from safariops_core.permissions.policy import can, health_view, is_allowed
+from holidayops_api.models import Camp, InboundEmail, Request, ServiceTask
+from holidayops_core.auth.principal import Principal
+from holidayops_core.domain.enums import Department, Role
+from holidayops_core.permissions.actions import Action, HealthView
+from holidayops_core.permissions.policy import can, health_view, is_allowed
 from tests.support.queries import dossier_by_camp
 
 CAMP = "KOP"  # the seeded objects below all belong to this camp

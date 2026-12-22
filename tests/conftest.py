@@ -9,11 +9,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from safariops_api.config import Settings
-from safariops_api.main import create_app
-from safariops_api.models import ServiceAccount
-from safariops_api.security.api_keys import generate_api_key
-from safariops_core.permissions.actions import Action
+from holidayops_api.config import Settings
+from holidayops_api.main import create_app
+from holidayops_api.models import ServiceAccount
+from holidayops_api.security.api_keys import generate_api_key
+from holidayops_core.permissions.actions import Action
 from tests.support.testdb import TestDatabase
 
 

@@ -9,7 +9,7 @@ Two independent levels:
 For task actions, brackets restrict the **department** of the tasks: `C[fnb]` = F&B tasks
 of my camps only; no brackets = every department.
 
-The code version lives in `packages/safariops_core/src/safariops_core/permissions/matrix.py`.
+The code version lives in `packages/holidayops_core/src/holidayops_core/permissions/matrix.py`.
 `tests/permissions/test_matrix_doc.py` parses the two tables below and fails if code and
 document differ: **edit both together**.
 

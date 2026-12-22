@@ -29,7 +29,7 @@ def _run(task: str, min_free_gb: str) -> subprocess.CompletedProcess[str]:
     env = {
         **os.environ,
         "PATH": os.pathsep.join([str(Path(PWSH).parent), str(system32)]),
-        "SAFARIOPS_MEM_MIN_FREE_GB": min_free_gb,
+        "HOLIDAYOPS_MEM_MIN_FREE_GB": min_free_gb,
     }
     return subprocess.run(  # noqa: S603 - fixed command, test only
         [PWSH, "-NoProfile", "-NonInteractive", "-File", str(ROOT / "tasks.ps1"), task],
@@ -54,7 +54,7 @@ def test_heavy_step_aborts_on_a_stop_reading(task: str) -> None:
 def test_the_override_cannot_loosen_the_limit() -> None:
     # 0 GB would disable the guard; the script keeps its 2 GB floor.
     script = (
-        f"$env:SAFARIOPS_MEM_MIN_FREE_GB = '0'; . '{ROOT / 'tasks.ps1'}'; "
+        f"$env:HOLIDAYOPS_MEM_MIN_FREE_GB = '0'; . '{ROOT / 'tasks.ps1'}'; "
         "Write-Output $MemMinFreeGb"
     )
     assert PWSH is not None

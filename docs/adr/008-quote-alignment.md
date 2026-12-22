@@ -38,7 +38,7 @@ not a dependency.
 **Cost.** We lose Instructor's streaming of partial objects and its multi-provider adapters;
 neither is needed. Swapping Instructor in later only touches `OllamaClient`.
 
-Alignment (`safariops_core.extraction.alignment`): exact, then *normalized* (case, whitespace,
+Alignment (`holidayops_core.extraction.alignment`): exact, then *normalized* (case, whitespace,
 typographic quotes and dashes folded, with an index map back to the original code points), then
 fuzzy (`rapidfuzz.fuzz.partial_ratio_alignment`, threshold 0.85, only for quotes of 6+
 characters). Confidence = alignment score, halved when the value cannot be read back from its

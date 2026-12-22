@@ -6,9 +6,9 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from safariops_api import cli
-from safariops_api.config import get_settings
-from safariops_api.models import (
+from holidayops_api import cli
+from holidayops_api.config import get_settings
+from holidayops_api.models import (
     DietaryAggregate,
     InboundEmail,
     Request,
@@ -17,8 +17,8 @@ from safariops_api.models import (
     ServiceTaskHealth,
     TravellerHealth,
 )
-from safariops_api.retention import ACTION, PURGED_BODY, purge_health
-from safariops_core.domain.enums import (
+from holidayops_api.retention import ACTION, PURGED_BODY, purge_health
+from holidayops_core.domain.enums import (
     Department,
     DietCode,
     RequestCategory,
@@ -44,7 +44,7 @@ def _request(db: Session, check_out: date, with_health: bool = True) -> Request:
         message_id=f"<retention-{check_out}-{with_health}-{datetime.now().timestamp()}@test>",
         from_address="guest@example.test",
         subject="Booking",
-        body_text="Swamp Camp in July, 2 adults. My son has a severe peanut allergy.",
+        body_text="Swan Park Resort in July, 2 adults. My son has a severe peanut allergy.",
         received_at=datetime(2031, 5, 1, 9, 0),
     )
     req = Request(
@@ -142,7 +142,7 @@ def test_task_notes_are_purged_but_the_task_stays(db: Session) -> None:
 def test_a_later_stay_keeps_the_data(db: Session) -> None:
     _, [guest] = stay(db, CAMP, START, END, [Guest(DietCode.VEGAN)])
     later, _ = stay(db, CAMP, date(2031, 12, 1), date(2031, 12, 5), [])
-    from safariops_api.models import dossier_traveller
+    from holidayops_api.models import dossier_traveller
 
     db.execute(dossier_traveller.insert().values(dossier_id=later.id, traveller_id=guest.id))
     db.flush()

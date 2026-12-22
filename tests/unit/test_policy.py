@@ -4,11 +4,11 @@ from datetime import date, timedelta
 
 import pytest
 
-from safariops_core.auth.principal import Principal
-from safariops_core.domain.enums import Department, Role
-from safariops_core.permissions.actions import Action, HealthView
-from safariops_core.permissions.matrix import HEALTH_MATRIX, MATRIX
-from safariops_core.permissions.policy import (
+from holidayops_core.auth.principal import Principal
+from holidayops_core.domain.enums import Department, Role
+from holidayops_core.permissions.actions import Action, HealthView
+from holidayops_core.permissions.matrix import HEALTH_MATRIX, MATRIX
+from holidayops_core.permissions.policy import (
     can,
     health_view,
     health_window_open,

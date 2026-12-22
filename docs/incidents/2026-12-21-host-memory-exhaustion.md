@@ -25,7 +25,7 @@ host rebooted: `rundll32` count back to 0. Docker VM capped at 6.2 GB (`.wslconf
 - Heavy steps (model download, benchmark, image build, full integration suite) run only after
   a `mem` reading, with the browser closed, and are followed by another reading.
 - The benchmark checks memory after every email and stops at the same limits
-  (`safariops_core.evaluation.memguard`), unloading the model even when it stops.
+  (`holidayops_core.evaluation.memguard`), unloading the model even when it stops.
 - Native Windows Ollama instead of the Docker image (ADR 018).
 
 **Noted, not acted on.** VS Code spawns `docker.exe` about every 2 s while Docker Desktop is

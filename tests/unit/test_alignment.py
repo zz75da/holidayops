@@ -2,7 +2,7 @@
 
 import pytest
 
-from safariops_core.extraction.alignment import (
+from holidayops_core.extraction.alignment import (
     MIN_FUZZY_LENGTH,
     NOT_FOUND,
     MatchKind,
@@ -11,7 +11,8 @@ from safariops_core.extraction.alignment import (
 )
 
 SOURCE = nfc(
-    "Bonjour,\n\nNous souhaitons réserver au Savanna Kopje Camp du 12 au 16 mars 2027.\n"
+    "Bonjour,\n\nNous souhaitons réserver au Southern Cross Kookaburra Point Resort "
+    "du 12 au 16 mars 2027.\n"
     "Élodie est cœliaque, sans gluten strict.   Merci d\u2019avance !"
 )
 
@@ -52,10 +53,10 @@ def test_normalized_match_folds_case_spaces_and_typography(quote: str, expected:
 
 
 def test_fuzzy_match_tolerates_a_typo() -> None:
-    a = align("Savana Kopje Camp", SOURCE)
+    a = align("Southern Cros Kookaburra Point Resort", SOURCE)  # one letter missing
     assert a.kind is MatchKind.FUZZY
     assert 0.85 <= a.score < 1.0
-    assert "Kopje Camp" in _span(a.start, a.end)
+    assert "Kookaburra Point Resort" in _span(a.start, a.end)
 
 
 def test_paraphrase_is_not_found() -> None:
@@ -70,7 +71,7 @@ def test_short_quotes_never_match_fuzzily() -> None:
 
 
 def test_threshold_is_respected() -> None:
-    assert align("Savana Kopje Camp", SOURCE, threshold=0.99).kind is MatchKind.NONE
+    assert align("Savana Kookaburra Point Resort", SOURCE, threshold=0.99).kind is MatchKind.NONE
 
 
 @pytest.mark.parametrize("quote", ["", "   ", "\n"])
@@ -83,7 +84,7 @@ def test_empty_source_is_not_found() -> None:
 
 
 def test_offsets_hold_after_emoji_and_accents() -> None:
-    source = nfc("🦁 Grüße aus München: wir möchten im Baobab Camp buchen")
-    a = align("Baobab Camp", source)
+    source = nfc("🦁 Grüße aus München: wir möchten im Boab Resort buchen")
+    a = align("Boab Resort", source)
     assert a.start is not None
-    assert source[a.start : a.end] == "Baobab Camp"
+    assert source[a.start : a.end] == "Boab Resort"

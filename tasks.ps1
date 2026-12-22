@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    SafariOps task runner for Windows (Windows PowerShell 5.1 or PowerShell 7).
+    HolidayOps task runner for Windows (Windows PowerShell 5.1 or PowerShell 7).
 
 .DESCRIPTION
     .\tasks.ps1 <task> [arguments]      .\tasks.ps1 help   lists every task.
@@ -25,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3.0
 
 $Root = $PSScriptRoot
-$EnvFile = if ($env:SAFARIOPS_ENV_FILE) { $env:SAFARIOPS_ENV_FILE } else { Join-Path $Root '.env' }
+$EnvFile = if ($env:HOLIDAYOPS_ENV_FILE) { $env:HOLIDAYOPS_ENV_FILE } else { Join-Path $Root '.env' }
 $ExampleFile = Join-Path $Root '.env.example'
 $ComposeFile = Join-Path $Root 'docker-compose.yml'
 $TestComposeFile = Join-Path $Root 'docker-compose.test.yml'
@@ -139,8 +139,8 @@ function Test-FreeMemory([string[]]$Profiles) {
 # Safety limits for heavy steps (model download, benchmark, image build, integration tests).
 $MemMinFreeGb = 2.0
 # Tests (and a cautious user) may make the free-RAM limit stricter, never looser.
-if ($env:SAFARIOPS_MEM_MIN_FREE_GB) {
-    $MemMinFreeGb = [math]::Max($MemMinFreeGb, [double]::Parse($env:SAFARIOPS_MEM_MIN_FREE_GB, [cultureinfo]::InvariantCulture))
+if ($env:HOLIDAYOPS_MEM_MIN_FREE_GB) {
+    $MemMinFreeGb = [math]::Max($MemMinFreeGb, [double]::Parse($env:HOLIDAYOPS_MEM_MIN_FREE_GB, [cultureinfo]::InvariantCulture))
 }
 # Heavy steps: the memory check runs inside the task itself, before anything starts, and a
 # STOP reading aborts with exit code 2 (validation log #42: a database was once started after
@@ -227,7 +227,7 @@ function Invoke-BenchLlm([string[]]$Arguments) {
         catch { throw 'Native Ollama is not answering on http://localhost:11434 (start the Ollama app).' }
     }
     try {
-        & uv run python -m safariops_core.evaluation @Arguments
+        & uv run python -m holidayops_core.evaluation @Arguments
         $code = $LASTEXITCODE
     } finally {
         Write-Step 'Memory after'
@@ -239,7 +239,7 @@ function Invoke-BenchLlm([string[]]$Arguments) {
 # ------------------------------------------------------------------ tasks
 function Show-Help {
     @'
-SafariOps tasks (.\tasks.ps1 <task>):
+HolidayOps tasks (.\tasks.ps1 <task>):
 
   Setup
     init-env              create .env from .env.example and generate local secrets (never displayed)
@@ -248,7 +248,7 @@ SafariOps tasks (.\tasks.ps1 <task>):
 
   Stack (Docker Compose profiles: core, ai, data, mocks; ollama-docker = fallback only)
     up [profiles] [-Gpu]  start profiles, default "core"; the LLM is the native Windows Ollama
-    down                  stop every SafariOps container (volumes kept)
+    down                  stop every HolidayOps container (volumes kept)
     ps | logs [service]   status / follow logs
     seed                  reference + demo data (API) and one demo user per role (Django)
     service-account <name> <scope...>   create a scoped API key (printed once)
@@ -274,7 +274,7 @@ SafariOps tasks (.\tasks.ps1 <task>):
     zoho-check            read-only check: current user + Contacts/Deals fields
 
   Maintenance
-    clean                 remove SafariOps containers, volumes, images and caches (this repo only)
+    clean                 remove HolidayOps containers, volumes, images and caches (this repo only)
     disk                  show Docker disk usage
     mem                   RAM, commit, free disk C: and top 15 processes (before/after heavy steps)
 
@@ -307,7 +307,7 @@ function Invoke-InitEnv {
 
 function Invoke-Keys {
     Assert-GitIgnored 'secrets/jwt_private.pem'
-    Invoke-Native uv @('run', '--package', 'safariops-core', 'python', '-m', 'safariops_core.auth.keygen', (Join-Path $Root 'secrets'))
+    Invoke-Native uv @('run', '--package', 'holidayops-core', 'python', '-m', 'holidayops_core.auth.keygen', (Join-Path $Root 'secrets'))
 }
 
 function Invoke-Install {
@@ -333,7 +333,7 @@ function Invoke-Up([string[]]$Requested) {
 
 function Invoke-Seed {
     Assert-EnvReady
-    Invoke-Compose @('core') @('exec', 'api', 'safariops-api', 'seed')
+    Invoke-Compose @('core') @('exec', 'api', 'holidayops-api', 'seed')
     Invoke-Compose @('core') @('exec', 'backoffice', 'django-admin', 'seed_users')
     Write-Host 'Demo users: resa, fnb.kop, fnb.crt, hk.kop, act.kop, guest, finance, purchasing, manager.kop, admin'
     Write-Host 'Password: the DEMO_USER_PASSWORD value in your .env (not displayed here).'
@@ -342,7 +342,7 @@ function Invoke-Seed {
 function Invoke-ServiceAccount([string[]]$Arguments) {
     if ($Arguments.Count -lt 2) { throw 'Usage: .\tasks.ps1 service-account <name> <scope> [scope...]' }
     $name, $scopes = $Arguments
-    Invoke-Compose @('core') (@('exec', 'api', 'safariops-api', 'create-service-account', '--name', $name, '--scopes') + $scopes)
+    Invoke-Compose @('core') (@('exec', 'api', 'holidayops-api', 'create-service-account', '--name', $name, '--scopes') + $scopes)
 }
 
 function Invoke-Test([string[]]$Extra) {
@@ -350,7 +350,7 @@ function Invoke-Test([string[]]$Extra) {
 }
 
 function Invoke-Clean {
-    Write-Step 'Removing SafariOps containers, volumes and locally built images'
+    Write-Step 'Removing HolidayOps containers, volumes and locally built images'
     if (Test-Path $EnvFile) {
         Invoke-Compose $AllProfiles @('down', '--volumes', '--rmi', 'local', '--remove-orphans')
     }
@@ -480,14 +480,14 @@ function Invoke-Task {
             'logs' { Invoke-Compose $AllProfiles (@('logs', '-f', '--tail', '200') + $Rest) }
             'seed' { Invoke-Seed }
             'service-account' { Invoke-ServiceAccount $Rest }
-            'purge-health' { Invoke-Compose @('core') (@('exec', 'api', 'safariops-api', 'purge-health') + $Rest) }
+            'purge-health' { Invoke-Compose @('core') (@('exec', 'api', 'holidayops-api', 'purge-health') + $Rest) }
             'test-db' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'up', '-d', '--wait') }
             'test-db-down' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes') }
             'test' { Invoke-Test $Rest }
             'test-unit' { Invoke-Native uv (@('run', 'pytest', '-m', 'not integration') + $Rest) }
             'lint' { Invoke-Native uv @('run', 'ruff', 'check', '.'); Invoke-Native uv @('run', 'ruff', 'format', '--check', '.') }
             'format' { Invoke-Native uv @('run', 'ruff', 'format', '.'); Invoke-Native uv @('run', 'ruff', 'check', '--fix', '.') }
-            'typecheck' { Invoke-Native uv @('run', 'mypy', 'packages/safariops_core/src', 'services/api/src', 'services/backoffice/src') }
+            'typecheck' { Invoke-Native uv @('run', 'mypy', 'packages/holidayops_core/src', 'services/api/src', 'services/backoffice/src') }
             'check' {
                 foreach ($step in 'lint', 'typecheck', 'test') {
                     & $PSCommandPath $step
@@ -500,8 +500,8 @@ function Invoke-Task {
             'clean' { Invoke-Clean }
             'disk' { Invoke-Native docker @('system', 'df') }
             'mem' { Invoke-Mem }
-            'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'safariops_core.synthetic', 'emails') }
-            'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'safariops_core.synthetic', 'review-sheet') }
+            'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'emails') }
+            'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'review-sheet') }
             'bench-llm' { Invoke-BenchLlm $Rest }
             'demo' { Write-Warning 'demo arrives in phase 4 (Data).' }
             default { Show-Help; throw "Unknown task '$Task'." }

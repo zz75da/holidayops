@@ -1,14 +1,14 @@
 # Design assumptions
 
-**Savanna Collection is fictional.** Its camps, internal systems and document formats are
+**Southern Cross Collection is fictional.** Its resorts (holiday centres, named *camps* in the code), internal systems and document formats are
 invented for this portfolio project. They are assumptions, not knowledge of any real operator.
 
 | Area | Assumption |
 |---|---|
-| Portfolio | 6 camps/lodges in northern Tanzania: Kopje (Serengeti), Migration (southern Serengeti, open Dec-Mar), Baobab and Swamp (Tarangire; Swamp closed Apr-May), Crater Lodge (Ngorongoro), River (Mara, closed mid-Mar to May). |
-| Seasons | Same calendar for all camps: green season, long rains (low), shoulder, dry season (high), short rains, festive (peak). |
-| Rooms | Tented camps: classic tent (2+1), family tent (2+3), suite (2+0); the lodge mirrors this with rooms/cottages. Cots allowed in classic and family units. |
-| Activities | Balloon safari min. age 7, walking safari min. age 16, night drive min. age 12; game drives and crater descent without age limit. |
+| Portfolio | 6 holiday resorts in Australia: Kookaburra Point (New South Wales), Mirrabook Gorge (New South Wales, open Dec-Mar), Boab and Swan Park (Western Australia; Swan Park closed Apr-May), Crater Lakes Resort (Queensland), Riverina (Murray River, closed mid-Mar to May). |
+| Seasons | Same calendar for all camps: late summer, autumn (low), early winter, dry season (high), spring, festive (peak). |
+| Rooms | Cabin resorts: classic cabin (2+1), family cabin (2+3), suite (2+0); the lakeside resort mirrors this with rooms/cottages. Cots allowed in classic and family units. |
+| Activities | Balloon flight min. age 7, guided bushwalk min. age 16, night wildlife tour min. age 12; wildlife tours and the crater lake walk without age limit. |
 | Sales channels | Direct; travel agent (rack rate minus 20 % commission); DMC (net rate); promotion. |
 | Booking flow | Customer emails arrive in a shared inbox; a reservations agent validates every extracted request before anything happens. |
 | Operations | Each camp has department mailboxes (`fnb@`, `housekeeping@`, ...) on a `.test` domain; work is tracked as tasks per department and camp. |

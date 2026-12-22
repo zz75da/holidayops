@@ -9,8 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from conftest import TokenFactory
-from safariops_api.models import Request, RequestHealth
-from safariops_core.domain.enums import Role
+from holidayops_api.models import Request, RequestHealth
+from holidayops_core.domain.enums import Role
 from tests.support.queries import audit_events
 
 
@@ -19,7 +19,7 @@ def payload(message_id: str = "<new-1@example.org>", camp: str | None = "KOP") -
         "email": {
             "message_id": message_id,
             "from_address": "guest@example.org",
-            "subject": "Safari in July",
+            "subject": "Holiday in July",
             "body_text": "We are 2 adults. My husband has a severe shellfish allergy.",
             "language": "en",
             "received_at": datetime.now(UTC).isoformat(),

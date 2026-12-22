@@ -6,22 +6,22 @@ from typing import Any
 
 import pytest
 
-from safariops_core.domain.catalog import CAMPS
-from safariops_core.domain.enums import HealthKind, Severity
-from safariops_core.evaluation.metrics import score_email, summarise
-from safariops_core.extraction.alignment import MatchKind
-from safariops_core.extraction.extractor import CampRef, EmailText, ExtractionOutcome, Extractor
-from safariops_core.extraction.health_filter import (
+from holidayops_core.domain.catalog import CAMPS
+from holidayops_core.domain.enums import HealthKind, Severity
+from holidayops_core.evaluation.metrics import score_email, summarise
+from holidayops_core.extraction.alignment import MatchKind
+from holidayops_core.extraction.extractor import CampRef, EmailText, ExtractionOutcome, Extractor
+from holidayops_core.extraction.health_filter import (
     DiscardReason,
     filter_health,
     is_placeholder,
     states_absence,
 )
-from safariops_core.extraction.lexicon import food_terms
-from safariops_core.extraction.llm import FakeLLMClient
-from safariops_core.extraction.schema import ExtractionResult, HealthItemResult
-from safariops_core.rules.engine import CampInfo, FindingLevel, evaluate
-from safariops_core.synthetic.emails import GoldEmail
+from holidayops_core.extraction.lexicon import food_terms
+from holidayops_core.extraction.llm import FakeLLMClient
+from holidayops_core.extraction.schema import ExtractionResult, HealthItemResult
+from holidayops_core.rules.engine import CampInfo, FindingLevel, evaluate
+from holidayops_core.synthetic.emails import GoldEmail
 
 # ------------------------------------------------------------------ absence (set aside)
 ABSENCE = [
@@ -162,7 +162,10 @@ def test_real_mobility_need_is_untouched() -> None:
 # ------------------------------------------------------------------ extractor, payload, rules
 EMAIL = EmailText(
     subject="Booking",
-    body="Hello, 2 adults at Savanna Kopje Camp. No allergies or special diets in our group.",
+    body=(
+        "Hello, 2 adults at Southern Cross Kookaburra Point Resort. "
+        "No allergies or special diets in our group."
+    ),
     received_on=date(2027, 1, 10),
     language="en",
 )
@@ -202,7 +205,7 @@ def test_extractor_stores_discarded_items_and_the_payload_keeps_them() -> None:
 
 
 def _rules(result: ExtractionResult, source: str) -> Any:
-    return evaluate(result, source, {"KOP": CampInfo("KOP", "Kopje")}, date(2027, 1, 10))
+    return evaluate(result, source, {"KOP": CampInfo("KOP", "Kookaburra Point")}, date(2027, 1, 10))
 
 
 def test_discarded_items_raise_a_warning_without_health_details() -> None:

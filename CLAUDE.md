@@ -1,4 +1,4 @@
-# SafariOps — instructions for Claude Code
+# HolidayOps — instructions for Claude Code
 
 - Local-first, zero-cost project. Never add paid services or anything requiring a credit card.
 - Target machine: Windows 11 + Docker Desktop (WSL2), 4 GB VRAM. Prefer lightweight images; use Compose profiles (core, ai, data, mocks).

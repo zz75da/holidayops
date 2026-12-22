@@ -10,11 +10,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from safariops_api.config import Settings
-from safariops_api.main import create_app
-from safariops_bo.accounts.models import User
-from safariops_bo.api_client import ApiClient
-from safariops_core.domain.enums import Role
+from holidayops_api.config import Settings
+from holidayops_api.main import create_app
+from holidayops_bo.accounts.models import User
+from holidayops_bo.api_client import ApiClient
+from holidayops_core.domain.enums import Role
 from tests.support.testdb import TestDatabase
 
 PASSWORD = "correct-horse-battery-staple"
@@ -69,5 +69,5 @@ def live_api(api_app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     def factory(user: User, http_client: Any = None) -> ApiClient:
         return ApiClient(user, http=http)
 
-    monkeypatch.setattr("safariops_bo.dashboard.views.ApiClient", factory)
+    monkeypatch.setattr("holidayops_bo.dashboard.views.ApiClient", factory)
     return http

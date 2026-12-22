@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from safariops_core.domain.catalog import CAMPS
-from safariops_core.extraction.alignment import MatchKind
-from safariops_core.extraction.extractor import (
+from holidayops_core.domain.catalog import CAMPS
+from holidayops_core.extraction.alignment import MatchKind
+from holidayops_core.extraction.extractor import (
     CampRef,
     EmailText,
     Extractor,
@@ -16,15 +16,16 @@ from safariops_core.extraction.extractor import (
     compose_source,
     wrap_email,
 )
-from safariops_core.extraction.llm import FakeLLMClient, LLMError, LLMRequest
-from safariops_core.synthetic import ood
-from safariops_core.synthetic.emails import GoldEmail, generate
+from holidayops_core.extraction.llm import FakeLLMClient, LLMError, LLMRequest
+from holidayops_core.synthetic import ood
+from holidayops_core.synthetic.emails import GoldEmail, generate
 
 CAMP_REFS = [CampRef(c.code, c.name) for c in CAMPS]
 EMAIL = EmailText(
     subject="Booking request",
     body=(
-        "Hello,\n\nWe would like to book at Savanna Kopje Camp from 12 to 16 March 2027, "
+        "Hello,\n\nWe would like to book at Southern Cross Kookaburra Point Resort "
+        "from 12 to 16 March 2027, "
         "for two adults and 1 child. Mia has a severe peanut allergy.\n\nKind regards,\n"
         "Emily Carter"
     ),
@@ -37,7 +38,7 @@ def _answer(**overrides: Any) -> str:
     answer: dict[str, Any] = {
         "category": {"value": "new_booking", "quote": "We would like to book"},
         "client_name": {"value": "Emily Carter", "quote": "Emily Carter"},
-        "camp_code": {"value": "KOP", "quote": "Savanna Kopje Camp"},
+        "camp_code": {"value": "KOP", "quote": "Southern Cross Kookaburra Point Resort"},
         "check_in": {"value": "2027-03-12", "quote": "from 12 to 16 March 2027"},
         "check_out": {"value": "2027-03-16", "quote": "from 12 to 16 March 2027"},
         "adults": {"value": 2, "quote": "two adults"},
@@ -104,7 +105,8 @@ def test_llm_error_fails_without_retry() -> None:
 
 
 def test_hallucinated_quote_gets_zero_confidence() -> None:
-    result = _run(_answer(camp_code={"value": "CRT", "quote": "Savanna Crater Lodge"})).result
+    quote = "Southern Cross Crater Lakes Resort"
+    result = _run(_answer(camp_code={"value": "CRT", "quote": quote})).result
     camp = result.field("camp_code")
     assert camp.confidence == 0.0
     assert "quote_not_found" in camp.issues
@@ -121,7 +123,11 @@ def test_value_missing_from_its_quote_is_penalised() -> None:
 @pytest.mark.parametrize(
     ("field", "value", "issue"),
     [
-        ("camp_code", {"value": "XYZ", "quote": "Savanna Kopje Camp"}, "unknown_camp_code"),
+        (
+            "camp_code",
+            {"value": "XYZ", "quote": "Southern Cross Kookaburra Point Resort"},
+            "unknown_camp_code",
+        ),
         ("check_in", {"value": "12/03/2027", "quote": "12 to 16 March"}, "invalid_date"),
         ("dossier_reference", {"value": "42", "quote": "Hello"}, "invalid_reference_format"),
     ],
@@ -181,7 +187,7 @@ def test_closing_tag_inside_an_email_cannot_end_the_data_block() -> None:
 
 def test_system_prompt_lists_camps_and_received_date() -> None:
     prompt = build_system_prompt(CAMP_REFS, date(2027, 1, 10))
-    assert "KOP: Savanna Kopje Camp" in prompt
+    assert "KOP: Southern Cross Kookaburra Point Resort" in prompt
     assert "2027-01-10" in prompt
     assert "Never guess" in prompt
 
@@ -234,7 +240,7 @@ def test_ood_gold_labels_are_grounded_exactly(gold: GoldEmail) -> None:
 
 
 def test_schema_requires_both_keys_quote_first() -> None:
-    from safariops_core.extraction.schema import LLMExtraction
+    from holidayops_core.extraction.schema import LLMExtraction
 
     schema = LLMExtraction.model_json_schema()
     defs = schema["$defs"]
@@ -255,7 +261,7 @@ def test_absent_field_is_quote_null_value_null() -> None:
 
 
 def test_key_order_is_checked_on_the_returned_text() -> None:
-    from safariops_core.extraction.extractor import quote_order_issues
+    from holidayops_core.extraction.extractor import quote_order_issues
 
     good = json.dumps(
         {
@@ -294,9 +300,9 @@ def test_answer_without_quotes_is_re_asked() -> None:
 
 
 def test_quote_first_metric_counts_fields_only() -> None:
-    from safariops_core.evaluation.metrics import score_email
-    from safariops_core.extraction.extractor import ExtractionOutcome
-    from safariops_core.extraction.schema import ExtractionResult
+    from holidayops_core.evaluation.metrics import score_email
+    from holidayops_core.extraction.extractor import ExtractionOutcome
+    from holidayops_core.extraction.schema import ExtractionResult
 
     gold = generate()[0]
     health_only = ExtractionResult(model="m", key_order_issues=["health[0]"])

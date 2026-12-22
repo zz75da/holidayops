@@ -40,7 +40,7 @@ as evidence; its cassette is in `cassettes/` (tag `baseline-v3`).
 ## Health post-filter
 
 Small models fill the health list when an email has none. After grounding, a deterministic
-filter (`safariops_core.extraction.health_filter`) sets aside, never deletes:
+filter (`holidayops_core.extraction.health_filter`) sets aside, never deletes:
 
 - items whose quote is not in the email (`quote_not_found`);
 - bare placeholders such as "unknown" or "none mentioned" (`placeholder`);
@@ -137,7 +137,7 @@ is a visible extraction error, not a silent cut. Measured in
 - tasksource: 0 of 60 over budget;
 - Enron: 2 of 50 over budget, one of them over the window.
 
-Scoring (`safariops_core.evaluation.negatives`), by construction of the gold:
+Scoring (`holidayops_core.evaluation.negatives`), by construction of the gold:
 - false booking rate (booking category);
 - emails with booking fields;
 - false health items before and after the filter;

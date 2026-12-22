@@ -1,6 +1,6 @@
 # Throwaway PostgreSQL for pytest: data on tmpfs, durability off, localhost only.
 # Independent of .env so it also runs on a fresh clone. `.\tasks.ps1 test-db`.
-name: safariops-test
+name: holidayops-test
 
 services:
   postgres-test:

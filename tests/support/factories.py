@@ -7,7 +7,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from safariops_api.models import (
+from holidayops_api.models import (
     Camp,
     Client,
     Dossier,
@@ -17,7 +17,7 @@ from safariops_api.models import (
     TravellerHealth,
     dossier_traveller,
 )
-from safariops_core.domain.enums import (
+from holidayops_core.domain.enums import (
     DietCode,
     DossierStatus,
     HealthClass,

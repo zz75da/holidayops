@@ -12,7 +12,7 @@ from alembic import command
 
 from tests.support import testdb
 
-NAME = "safariops_migrations"
+NAME = "holidayops_migrations"
 
 
 @pytest.fixture

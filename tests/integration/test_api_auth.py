@@ -5,8 +5,8 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from conftest import TokenFactory
-from safariops_api.models import AuditEvent, ServiceAccount
-from safariops_core.domain.enums import Role
+from holidayops_api.models import AuditEvent, ServiceAccount
+from holidayops_core.domain.enums import Role
 
 
 def test_health_endpoints_are_public(client: TestClient) -> None:

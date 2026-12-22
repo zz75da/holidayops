@@ -5,18 +5,18 @@ from typing import Any
 
 import pytest
 
-from safariops_core.domain.catalog import CAMPS
-from safariops_core.domain.enums import Department, HealthKind, Severity, TaskPriority
-from safariops_core.extraction.alignment import MatchKind
-from safariops_core.extraction.schema import ExtractionResult, FieldResult, HealthItemResult
-from safariops_core.rules.engine import CampInfo, FindingLevel, evaluate
+from holidayops_core.domain.catalog import CAMPS
+from holidayops_core.domain.enums import Department, HealthKind, Severity, TaskPriority
+from holidayops_core.extraction.alignment import MatchKind
+from holidayops_core.extraction.schema import ExtractionResult, FieldResult, HealthItemResult
+from holidayops_core.rules.engine import CampInfo, FindingLevel, evaluate
 
 TODAY = date(2027, 1, 10)
 CAMP_INFO = {
     c.code: CampInfo(c.code, c.name, c.closures_between(date(2027, 1, 1), date(2028, 12, 31)))
     for c in CAMPS
 }
-CLEAN_SOURCE = "We would like to book at Savanna Kopje Camp."
+CLEAN_SOURCE = "We would like to book at Southern Cross Kookaburra Point Resort."
 
 
 def _f(value: Any, confidence: float = 1.0, issues: list[str] | None = None) -> FieldResult:

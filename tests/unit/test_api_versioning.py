@@ -9,8 +9,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
-from safariops_api.config import Settings
-from safariops_api.main import API_V1, create_app
+from holidayops_api.config import Settings
+from holidayops_api.main import API_V1, create_app
 
 UNVERSIONED = {"/health", "/health/ready"}
 FASTAPI_PAGES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}

@@ -11,7 +11,7 @@ Django is required for authentication, roles and the internal UI; FastAPI owns b
 Django's tables (users, sessions, admin log, migrations) live in the `backoffice` schema
 (`search_path=backoffice`). Business tables are mirrored by `managed = False` models with
 explicit `"ops"."table"` names; their `save()`/`delete()` raise. All business writes go through
-`safariops_bo.api_client.ApiClient`, which calls FastAPI with the user's JWT.
+`holidayops_bo.api_client.ApiClient`, which calls FastAPI with the user's JWT.
 Business tables are not shown in Django admin (unfold is used for users/roles only).
 
 ## Consequences

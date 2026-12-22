@@ -10,7 +10,7 @@ the synthetic splits.
   (`source_id`) for attribution.
 - Selection: 60 emails, fixed seed 42. Domain tiers in order: hospitality first, then
   travel, then general customer service. Emails with a booking intent or a health, dietary or
-  accessibility mention are screened out by regexes in `safariops_core.evaluation.external`.
+  accessibility mention are screened out by regexes in `holidayops_core.evaluation.external`.
   All 60 were then read by hand (see the `review` field).
 - Gold by construction: category not in {new_booking, modification, cancellation}; booking
   fields null; no health items. Metrics: false booking rate, false booking fields, false

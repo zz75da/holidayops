@@ -20,10 +20,10 @@ BOOTSTRAP = ROOT / "infra" / "postgres" / "bootstrap"
 ALEMBIC_INI = ROOT / "services" / "api" / "alembic.ini"
 
 ADMIN_URL = os.environ.get(
-    "SAFARIOPS_TEST_ADMIN_URL",
+    "HOLIDAYOPS_TEST_ADMIN_URL",
     "postgresql://postgres:test-only-postgres@127.0.0.1:55432/postgres",
 )
-TEST_DB = "safariops_test"
+TEST_DB = "holidayops_test"
 ROLE_PASSWORD = "test-only-pw"  # throwaway server; allow-listed in .gitleaks.toml
 PLACEHOLDERS = (
     "API_DB_PASSWORD",

@@ -1,0 +1,35 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}HolidayOps{% endblock %} · Southern Cross Collection</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <span class="brand">HolidayOps <small>Southern Cross Collection</small></span>
+    {% if user.is_authenticated %}
+    <nav aria-label="Main">
+      <a href="{% url 'dashboard' %}">Dashboard</a>
+      {% if user.is_staff %}<a href="{% url 'admin:index' %}">Users &amp; roles</a>{% endif %}
+    </nav>
+    <div class="who">
+      <span>{{ user.username }} · <span class="badge">{{ user.get_role_display }}</span>
+        {% if user.camps %}· {{ user.camps|join:", " }}{% endif %}</span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button type="submit" class="link">Log out</button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+  <main id="main" tabindex="-1">
+    {% if messages %}<ul class="messages" role="status">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">Fictional operator · synthetic data · portfolio project</footer>
+</body>
+</html>

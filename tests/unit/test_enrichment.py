@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from safariops_core.domain.catalog import CAMPS
-from safariops_core.domain.enums import (
+from holidayops_core.domain.catalog import CAMPS
+from holidayops_core.domain.enums import (
     DietCode,
     DietStrictness,
     HealthClass,
@@ -16,8 +16,8 @@ from safariops_core.domain.enums import (
     TaskPriority,
     TaskStatus,
 )
-from safariops_core.extraction.alignment import MatchKind
-from safariops_core.extraction.enrichment import (
+from holidayops_core.extraction.alignment import MatchKind
+from holidayops_core.extraction.enrichment import (
     CLARIFY_ALLERGEN_GROUP,
     CLARIFY_CLASS,
     CLARIFY_DIET_STRICTNESS,
@@ -25,8 +25,8 @@ from safariops_core.extraction.enrichment import (
     allergen_codes,
     enrich_item,
 )
-from safariops_core.extraction.schema import ExtractionResult, FieldResult, HealthItemResult
-from safariops_core.rules.engine import CampInfo, evaluate
+from holidayops_core.extraction.schema import ExtractionResult, FieldResult, HealthItemResult
+from holidayops_core.rules.engine import CampInfo, evaluate
 
 TODAY = date(2027, 1, 10)
 CAMP_INFO = {c.code: CampInfo(c.code, c.name) for c in CAMPS}
@@ -373,14 +373,14 @@ def test_flexible_diet_is_noted() -> None:
 
 # ------------------------------------------------------------------ extractor and payload
 def test_extractor_enriches_and_payload_carries_the_derived_fields() -> None:
-    from safariops_core.extraction.extractor import CampRef, EmailText, Extractor
-    from safariops_core.extraction.llm import FakeLLMClient
+    from holidayops_core.extraction.extractor import CampRef, EmailText, Extractor
+    from holidayops_core.extraction.llm import FakeLLMClient
 
-    body = "Kopje Camp 12 to 16 March, 2 adults. My son is anaphylactic to peanuts."
+    body = "Kookaburra Point Resort 12 to 16 March, 2 adults. My son is anaphylactic to peanuts."
     answer = {
-        "category": {"quote": "Kopje Camp", "value": "new_booking"},
+        "category": {"quote": "Kookaburra Point Resort", "value": "new_booking"},
         "client_name": {"quote": None, "value": None},
-        "camp_code": {"quote": "Kopje Camp", "value": "KOP"},
+        "camp_code": {"quote": "Kookaburra Point Resort", "value": "KOP"},
         "check_in": {"quote": "12 to 16 March", "value": "2027-03-12"},
         "check_out": {"quote": "12 to 16 March", "value": "2027-03-16"},
         "adults": {"quote": "2 adults", "value": 2},
@@ -396,7 +396,8 @@ def test_extractor_enriches_and_payload_carries_the_derived_fields() -> None:
             }
         ],
     }
-    extractor = Extractor(FakeLLMClient([json.dumps(answer)]), [CampRef("KOP", "Kopje Camp")])
+    camps = [CampRef("KOP", "Kookaburra Point Resort")]
+    extractor = Extractor(FakeLLMClient([json.dumps(answer)]), camps)
     result = extractor.run(EmailText("Booking", body, TODAY)).result
     [item] = result.health
     assert item.anaphylaxis_risk and item.allergen_codes[0] == "EU-5"
@@ -412,13 +413,13 @@ MONDAY = date(2027, 3, 15)  # ISO week 2027-W11
 def _stay(
     who: str, start: str, end: str, diet: DietCode = DietCode.HALAL, camp: str = "KOP"
 ) -> Any:
-    from safariops_core.domain.diet_counts import DietStay
+    from holidayops_core.domain.diet_counts import DietStay
 
     return DietStay(who, camp, date.fromisoformat(start), date.fromisoformat(end), diet)
 
 
 def test_weekly_cells_are_anonymous_counts() -> None:
-    from safariops_core.domain.diet_counts import weekly_diet_counts
+    from holidayops_core.domain.diet_counts import weekly_diet_counts
 
     stays = [_stay(g, "2027-03-15", "2027-03-19") for g in "abc"]
     [cell] = weekly_diet_counts(stays, "KOP", MONDAY)
@@ -432,7 +433,7 @@ def test_weekly_cells_are_anonymous_counts() -> None:
 
 
 def test_small_cells_are_banded_and_hide_their_nights() -> None:
-    from safariops_core.domain.diet_counts import weekly_diet_counts
+    from holidayops_core.domain.diet_counts import weekly_diet_counts
 
     [cell] = weekly_diet_counts(
         [_stay("a", "2027-03-16", "2027-03-18", DietCode.KOSHER)], "KOP", MONDAY
@@ -441,7 +442,7 @@ def test_small_cells_are_banded_and_hide_their_nights() -> None:
 
 
 def test_a_guest_is_counted_once_per_cell_and_stays_split_by_week() -> None:
-    from safariops_core.domain.diet_counts import weekly_diet_counts
+    from holidayops_core.domain.diet_counts import weekly_diet_counts
 
     stays = [_stay(g, "2027-03-19", "2027-03-24", DietCode.VEGAN) for g in "abcd"]
     stays += [_stay("x", "2027-03-15", "2027-03-16", DietCode.VEGAN, camp="CRT")]  # other camp
@@ -462,7 +463,7 @@ def test_a_guest_is_counted_once_per_cell_and_stays_split_by_week() -> None:
     ],
 )
 def test_only_whole_weeks_can_be_asked(kwargs: dict[str, Any], message: str) -> None:
-    from safariops_core.domain.diet_counts import weekly_diet_counts
+    from holidayops_core.domain.diet_counts import weekly_diet_counts
 
     args: dict[str, Any] = {"first_week": MONDAY, **kwargs}
     with pytest.raises(ValueError, match=message):
@@ -470,7 +471,7 @@ def test_only_whole_weeks_can_be_asked(kwargs: dict[str, Any], message: str) -> 
 
 
 def test_iso_week_parsing() -> None:
-    from safariops_core.domain.diet_counts import iso_week, parse_iso_week
+    from holidayops_core.domain.diet_counts import iso_week, parse_iso_week
 
     assert parse_iso_week("2027-W11") == MONDAY and iso_week(MONDAY) == "2027-W11"
     for bad in ("2027-03-15", "2027-W1", "W11"):

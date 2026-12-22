@@ -13,7 +13,7 @@ are the back-office and the tests, and nothing outside the repository calls the 
 ## Decision
 
 - Every business route is served under **`/v1`**: one `APIRouter(prefix="/v1")` in
-  `safariops_api.main` carries all routers. This includes identity (`/v1/me`) and reference
+  `holidayops_api.main` carries all routers. This includes identity (`/v1/me`) and reference
   data (`/v1/camps`).
 - Stay at the root, unversioned:
   - the probes `/health` and `/health/ready`, used by the Docker health check and any load
@@ -21,7 +21,7 @@ are the back-office and the tests, and nothing outside the repository calls the 
   - FastAPI's own pages `/docs`, `/redoc` and `/openapi.json`.
 - **No compatibility aliases:** the old paths return 404 (no external client exists).
 - The back-office client adds the prefix in one place (`API_PREFIX` in
-  `safariops_bo.api_client`), so its methods keep relative paths.
+  `holidayops_bo.api_client`), so its methods keep relative paths.
 - A version is a **contract**. Within `/v1`, changes are additive only: new routes, new
   optional fields. A breaking change (removing or renaming a field, changing its meaning or
   its access rule) goes to `/v2`, served next to `/v1` until the clients have moved.
@@ -31,7 +31,7 @@ are the back-office and the tests, and nothing outside the repository calls the 
 
 ## Alternatives considered
 
-- **Header or media-type versioning** (`Accept: application/vnd.safariops.v1+json`). It keeps
+- **Header or media-type versioning** (`Accept: application/vnd.holidayops.v1+json`). It keeps
   URLs stable, but it is invisible in logs, the browser and the OpenAPI page, and harder to
   route. URL versioning is the common, readable choice for a small API.
 - **Keep the routes unversioned until a breaking change.** That defers the cost to the moment

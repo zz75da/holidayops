@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 
-from safariops_core.evaluation import bench, memguard
-from safariops_core.evaluation.__main__ import main
-from safariops_core.evaluation.memguard import MemoryLimitError, MemorySnapshot
-from safariops_core.evaluation.metrics import (
+from holidayops_core.evaluation import bench, memguard
+from holidayops_core.evaluation.__main__ import main
+from holidayops_core.evaluation.memguard import MemoryLimitError, MemorySnapshot
+from holidayops_core.evaluation.metrics import (
     Summary,
     calibration,
     pick_winner,
@@ -18,15 +18,15 @@ from safariops_core.evaluation.metrics import (
     summarise,
     values_match,
 )
-from safariops_core.extraction.extractor import Extractor, wrap_email
-from safariops_core.extraction.llm import (
+from holidayops_core.extraction.extractor import Extractor, wrap_email
+from holidayops_core.extraction.llm import (
     FakeLLMClient,
     LLMRequest,
     LLMResponse,
     RecordedLLMClient,
 )
-from safariops_core.synthetic import emails as email_data
-from safariops_core.synthetic import ood
+from holidayops_core.synthetic import emails as email_data
+from holidayops_core.synthetic import ood
 
 DEV = [e for e in email_data.generate() if e.split == "dev"][:8]
 VALIDATION = [e for e in email_data.generate() if e.split == "validation"][:4]
@@ -314,7 +314,7 @@ class _DigestOllama:
         return type(self).digest_value
 
     def complete_json(self, request: LLMRequest) -> Any:
-        from safariops_core.extraction.llm import LLMResponse
+        from holidayops_core.extraction.llm import LLMResponse
 
         type(self).calls += 1
         return LLMResponse(
@@ -450,7 +450,7 @@ def test_cli_rejects_unknown_splits_instead_of_running_nothing(tmp_path: Path) -
 
 
 def test_report_states_the_real_context_size(tmp_path: Path) -> None:
-    from safariops_core.extraction.llm import OllamaOptions
+    from holidayops_core.extraction.llm import OllamaOptions
 
     _record(tmp_path / "c", "m-a", DEV[:1], _oracle)
     args = ["--offline", "--cassettes", str(tmp_path / "c"), "--reports", str(tmp_path / "r")]

@@ -9,7 +9,7 @@ each need a metadata database.
 
 ## Decision
 
-One `postgres:16-alpine` container hosting three databases: `safariops` (business:
+One `postgres:16-alpine` container hosting three databases: `holidayops` (business:
 schemas `ops`, `audit`, `backoffice`, `raw`, `staging`, `marts`), `airflow`, `metabase`.
 The pytest database is a separate throwaway container on tmpfs (`docker-compose.test.yml`).
 
