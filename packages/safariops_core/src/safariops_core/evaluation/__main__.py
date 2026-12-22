@@ -69,10 +69,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     b.add_argument("--models", default=",".join(DEFAULT_MODELS))
     b.add_argument("--splits", default="dev,ood")
     b.add_argument("--limit", type=int, default=None, help="first N emails per split (smoke)")
+    reload_help = "fresh model process every N live emails (0 = never); harness only"
+    b.add_argument("--reload-every", type=int, default=20, help=reload_help)
     b.add_argument("--hardware", default="GTX 1650 Ti 4 GB, 16 GB RAM, Windows 11, Ollama native")
     v = sub.add_parser("validate", help="one model on the validation split")
     v.add_argument("--model", required=True)
     v.add_argument("--limit", type=int, default=None)
+    v.add_argument("--reload-every", type=int, default=20, help=reload_help)
     args = parser.parse_args(argv)
 
     base_url = None if args.offline else args.base_url
@@ -90,6 +93,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         cassettes=args.cassettes,
                         base_url=base_url,
                         progress=progress,
+                        reload_every=args.reload_every,
                     )
                 )
             winner = bench.choose(runs) if "dev" in splits else None
@@ -104,7 +108,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             splits = _splits(["validation"], args.limit, args.ood)
             run = bench.run_model(
-                args.model, splits, cassettes=args.cassettes, base_url=base_url, progress=progress
+                args.model,
+                splits,
+                cassettes=args.cassettes,
+                base_url=base_url,
+                progress=progress,
+                reload_every=args.reload_every,
             )
             report = args.reports / "validation.md"
             report.parent.mkdir(parents=True, exist_ok=True)

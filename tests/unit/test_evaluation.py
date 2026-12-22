@@ -19,7 +19,12 @@ from safariops_core.evaluation.metrics import (
     values_match,
 )
 from safariops_core.extraction.extractor import Extractor, wrap_email
-from safariops_core.extraction.llm import FakeLLMClient, LLMRequest, RecordedLLMClient
+from safariops_core.extraction.llm import (
+    FakeLLMClient,
+    LLMRequest,
+    LLMResponse,
+    RecordedLLMClient,
+)
 from safariops_core.synthetic import emails as email_data
 from safariops_core.synthetic import ood
 
@@ -359,3 +364,80 @@ def test_offline_replay_needs_the_recorded_digest(tmp_path: Path) -> None:
     (tmp_path / bench.LOCK_FILE).write_text(json.dumps({"m1": "sha256:other"}), "utf-8")
     run = bench.run_model("m1", {"dev": emails}, cassettes=tmp_path, base_url=None)
     assert run.summaries["dev"].failure_rate == 1.0  # nothing replayed under another digest
+
+
+def _live_fake(calls: list[str], emails: list[email_data.GoldEmail]) -> type:
+    """A fake Ollama that answers like the oracle and logs load/unload."""
+    by_prompt = {wrap_email(email_data.compose_source(g.subject, g.body)): g for g in emails}
+
+    class LiveOllama:
+        def __init__(self, model: str, base_url: str | None = None) -> None:
+            self.model = model
+
+        def load(self) -> None:
+            calls.append("load")
+
+        def unload(self) -> None:
+            calls.append("unload")
+
+        def digest(self) -> str:
+            return "sha256:aaa"
+
+        def loaded_models(self) -> list[dict[str, Any]]:
+            return [{"name": self.model, "size": 4e9, "size_vram": 3e9}]
+
+        def complete_json(self, request: LLMRequest) -> LLMResponse:
+            calls.append("ask")
+            return LLMResponse(
+                content=_oracle(by_prompt[request.prompt]), model=self.model, latency_ms=1
+            )
+
+    return LiveOllama
+
+
+def _keys(cassettes: Path) -> set[str]:
+    path = cassettes / f"{bench.slug('m1')}.jsonl"
+    return {json.loads(line)["key"] for line in path.read_text(encoding="utf-8").splitlines()}
+
+
+def test_reload_every_starts_a_fresh_model_process_and_keeps_cassette_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    emails = DEV[:6]
+    calls: list[str] = []
+    monkeypatch.setattr(bench, "OllamaClient", _live_fake(calls, emails))
+    live = {"base_url": "http://ollama.test", "memory": lambda: OK}
+    # First email recorded beforehand: replayed later, it must not count towards a reload.
+    bench.run_model("m1", {"dev": emails[:1]}, cassettes=tmp_path / "a", **live)
+    calls.clear()
+    progress: list[str] = []
+    run = bench.run_model(
+        "m1",
+        {"dev": emails},
+        cassettes=tmp_path / "a",
+        progress=progress.append,
+        reload_every=2,
+        **live,
+    )
+    # 5 live emails in blocks of 2: load, 2 asks, reload, 2 asks, reload, 1 ask, unload.
+    assert calls == [
+        "load", "ask", "ask", "unload", "load", "ask", "ask", "unload", "load", "ask", "unload",
+    ]  # fmt: skip
+    first_reload = next(line.strip() for line in progress if "memory reload" in line)
+    assert first_reload.startswith("memory reload 2")
+    assert sum("memory reload" in line for line in progress) == 2
+    assert any("replayed" in line for line in progress)
+    assert run.summaries["dev"].field_accuracy == 1.0
+
+    # Same requests, same cassette keys, with or without reloads.
+    calls.clear()
+    bench.run_model("m1", {"dev": emails}, cassettes=tmp_path / "b", reload_every=0, **live)
+    assert "unload" in calls and calls.count("load") == 1
+    assert _keys(tmp_path / "a") == _keys(tmp_path / "b")
+
+
+def test_cli_accepts_reload_every(tmp_path: Path) -> None:
+    _record(tmp_path / "c", "m-a", DEV[:2], _oracle)
+    args = ["--offline", "--cassettes", str(tmp_path / "c"), "--reports", str(tmp_path / "r")]
+    bench_args = ["bench", "--models", "m-a", "--splits", "dev", "--limit", "2"]
+    assert main([*args, *bench_args, "--reload-every", "5"]) == 0

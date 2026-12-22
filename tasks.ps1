@@ -249,6 +249,7 @@ SafariOps tasks (.\tasks.ps1 <task>):
     bench-llm [args]      HEAVY: model benchmark on native Ollama, with memory readings before/after
                           e.g. bench-llm bench --models <tag> --splits dev --limit 10
                                bench-llm validate --model <tag>     (add --offline to replay)
+                          --reload-every N: fresh model process every N live emails (default 20, 0 = never)
     review-sheet          write evaluation/review_sheet.csv (40 emails to grade by hand)
 
   Zoho CRM (optional; the local mock is used when ZOHO_* is empty)

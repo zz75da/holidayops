@@ -131,8 +131,15 @@ def run_model(
     base_url: str | None,
     progress: Progress = lambda _m: None,
     memory: Callable[[], MemorySnapshot | None] = memguard.snapshot,
+    reload_every: int | None = 20,
 ) -> ModelRun:
-    """Run one model, one email at a time; load it first, always unload it at the end."""
+    """Run one model, one email at a time; load it first, always unload it at the end.
+
+    ``reload_every``: unload the model and start a fresh model process after that many *live*
+    emails (replayed ones load nothing), with a memory reading at each reload. Harness only:
+    requests, prompts and cassette keys are the same with or without it. Long runs showed the
+    model process growing in RAM and slowing down (validation log #34).
+    """
     client = recorded_client(model, cassettes, base_url)
     extractor = Extractor(client, CAMP_REFS)
     live = base_url is not None and _needs_model(client, splits)
@@ -156,17 +163,36 @@ def run_model(
         if ollama is not None:
             ollama.load()  # with the requests' num_ctx, so the first request does not reload
         guard("model loaded")
+        live_in_block, block = 0, 1
         for split, emails in splits.items():
             outcomes[split], scores[split] = [], []
             for i, gold in enumerate(emails, start=1):
-                outcome = extractor.run(email_text(gold))
+                text = email_text(gold)
+                is_live = ollama is not None and not client.has(extractor.request_for(text))
+                if (
+                    ollama is not None
+                    and is_live
+                    and reload_every
+                    and live_in_block >= reload_every
+                ):
+                    ollama.unload()
+                    block += 1
+                    guard(f"reload {block}")
+                    ollama.load()
+                    live_in_block = 0
+                outcome = extractor.run(text)
+                live_in_block += int(is_live)
                 outcomes[split].append(outcome)
                 scores[split].append(score_email(gold, outcome))
                 if ollama is not None and vram is None:
                     # Read after a real request: the placement Ollama settled on (GPU share).
                     vram = _vram(model, base_url)
                 ms = outcome.result.latency_ms
-                progress(f"{model} {split} {i}/{len(emails)} {ms} ms ok={outcome.result.ok}")
+                where = f" block {block}" if is_live else " replayed"
+                progress(
+                    f"{model} {split} {i}/{len(emails)} {gold.id}{where} {ms} ms "
+                    f"ok={outcome.result.ok}"
+                )
                 guard(f"{split} {i}")
     finally:
         if ollama is not None:

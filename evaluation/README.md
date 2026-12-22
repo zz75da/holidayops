@@ -57,3 +57,10 @@ that is recall the filter cost, and it must stay at 0.
 
 The rules were written on 10 English dev emails. They are judged on the full dev split (60)
 and the OOD set (30), never tuned on the test split.
+
+## Long runs
+
+`--reload-every N` (default 20) unloads the model and starts a fresh model process every N
+live emails, with a memory reading at each reload. It only changes the harness: requests,
+prompts and cassette keys are identical with or without it (unit test). Reason: on a 60-email
+run the model process grew by about 2 GB and generation slowed down (validation log #34).
