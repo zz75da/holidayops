@@ -182,7 +182,8 @@ function Invoke-Mem {
     }
     # Dell ServiceShell has been seen leaking up to 2.6 GB of RAM; restarting the service frees it.
     $shell = @(Get-Process -Name ServiceShell -ErrorAction SilentlyContinue)
-    $shellMb = (($shell | Measure-Object WorkingSet64 -Sum).Sum) / 1MB
+    $shellMb = 0
+    foreach ($p in $shell) { $shellMb += $p.WorkingSet64 / 1MB }
     Write-Host ('ServiceShell: {0:N0} MB in RAM' -f $shellMb)
     if ($shellMb -gt $MemMaxServiceShellMb) {
         Write-Warning ("ServiceShell uses {0:N0} MB (> $MemMaxServiceShellMb MB): likely leaking. " -f $shellMb +
