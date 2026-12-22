@@ -139,6 +139,8 @@ def test_ollama_load_and_unload_use_keep_alive() -> None:
     client.load()
     client.unload()
     assert [p["keep_alive"] for p in seen] == ["2m", 0]
+    # Loaded with the requests' context size, so the first request does not reload it.
+    assert all(p["options"]["num_ctx"] == 2048 for p in seen)
     assert all("prompt" not in p for p in seen)  # load/unload never generates
 
 

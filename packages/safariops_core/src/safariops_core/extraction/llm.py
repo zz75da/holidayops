@@ -260,10 +260,15 @@ class OllamaClient:
             raise LLMError(f"cannot reach Ollama: {exc.__class__.__name__}") from exc
 
     def _keep_alive(self, keep_alive: str | int) -> None:
+        # Same num_ctx as the requests: otherwise Ollama loads with its default context, and the
+        # first request reloads the model (wrong VRAM reading, load time counted as latency).
+        payload = {
+            "model": self._model,
+            "keep_alive": keep_alive,
+            "options": {"num_ctx": self._options.num_ctx},
+        }
         try:
-            response = self._http.post(
-                "/api/generate", json={"model": self._model, "keep_alive": keep_alive}
-            )
+            response = self._http.post("/api/generate", json=payload)
         except httpx.HTTPError as exc:
             raise LLMError(f"cannot reach Ollama: {exc.__class__.__name__}") from exc
         if response.status_code != 200:
