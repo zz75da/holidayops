@@ -34,6 +34,8 @@ EXTERNAL_SETS = {
     "tasksource": Path("evaluation/datasets/external/tasksource_negatives.json"),
     "enron": Path("data/external/enron/enron_sample.json"),  # local only
 }
+# Sets whose committed report holds aggregates only (no per-email rows or ids).
+LOCAL_ONLY_SETS = frozenset({"enron"})
 
 
 def _splits(names: Sequence[str], limit: int | None, ood_path: Path) -> dict[str, list[GoldEmail]]:
@@ -210,14 +212,20 @@ def _external(args: argparse.Namespace, base_url: str | None) -> int:
     report = args.reports / f"external-negatives{suffix}.md"
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(
-        negatives.negatives_report(args.model, results), encoding="utf-8", newline="\n"
+        negatives.negatives_report(args.model, results, LOCAL_ONLY_SETS),
+        encoding="utf-8",
+        newline="\n",
     )
     data = {
         "model": args.model,
         "memory": run.memory,
         "vram": run.vram,
         "sets": {
-            name: {"summary": summary, "emails": negatives.scores_json(scores)}
+            name: (
+                {"summary": negatives.aggregate_only(summary)}
+                if name in LOCAL_ONLY_SETS
+                else {"summary": summary, "emails": negatives.scores_json(scores)}
+            )
             for name, (summary, scores) in results.items()
         },
     }

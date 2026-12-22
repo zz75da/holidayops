@@ -180,3 +180,44 @@ def test_cli_external_skips_a_missing_local_sample(
     md = (reports / "external-negatives.md").read_text(encoding="utf-8")
     assert "| enron | 1 |" in md
     assert "| tasksource |" not in md
+
+
+def test_false_alarms_context_window_errors_and_latency_are_summarised() -> None:
+    clean = _score(_answer())
+    alarm = _score(_answer())
+    alarm.email_id, alarm.findings, alarm.latency_ms = "ext-neg-002", ["R018", "R019"], 4000
+    clean.latency_ms = 2000
+    window = negatives.NegativeScore(
+        "ext-neg-003", True, "context window full (2101 >= num_ctx 2048): ...", None, False
+    )
+    other = negatives.NegativeScore("ext-neg-004", True, "category: invalid", None, False)
+    s = negatives.summarise_negatives([clean, alarm, window, other])
+    assert s["false_alarms"] == {"R015": 0, "R018": 1, "R019": 1}
+    assert s["false_alarm_ids"]["R019"] == ["ext-neg-002"]
+    assert s["context_window_errors"] == 1
+    assert s["failed_ids"] == ["ext-neg-003", "ext-neg-004"]
+    assert s["latency_ms"]["max"] == 4000
+    agg = negatives.aggregate_only(s)
+    assert "false_booking_ids" not in agg
+    assert "false_alarm_ids" not in agg
+    assert agg["failed_ids"] == ["ext-neg-003", "ext-neg-004"]  # visible errors stay
+
+
+def test_cli_writes_aggregates_only_for_local_only_sets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "enron.json"
+    data.write_text(json.dumps({"emails": [EMAIL.to_dict()]}), encoding="utf-8")
+    monkeypatch.setitem(cli.EXTERNAL_SETS, "enron", data)
+    cassettes = tmp_path / "cassettes"
+    _record(cassettes, "m1", [negatives.as_gold(EMAIL, "enron")], _answer())
+    reports = tmp_path / "reports"
+    args = ["--offline", "--reports", str(reports), "external", "--model", "m1", "--sets", "enron"]
+    assert cli.main([*args, "--external-cassettes", str(cassettes)]) == 0
+    md = (reports / "external-negatives.md").read_text(encoding="utf-8")
+    js = json.loads((reports / "external-negatives.json").read_text(encoding="utf-8"))
+    assert "## enron (local only: aggregates)" in md
+    assert "False booking:" not in md.split("## enron")[1]
+    assert "emails" not in js["sets"]["enron"]  # no per-email rows
+    assert "false_alarm_ids" not in js["sets"]["enron"]["summary"]
+    assert js["sets"]["enron"]["summary"]["scored"] == 1

@@ -28,6 +28,10 @@ BOOKING_CATEGORIES = frozenset(
 )
 BOOKING_FIELDS = ("camp_code", "check_in", "check_out", "adults", "children", "dossier_reference")
 NULL_FIELDS = (*BOOKING_FIELDS, "client_name")
+# Rules whose firing on these real, benign emails is a false alarm (injection taint,
+# consistency checks, schema vocabulary).
+ALARM_RULES = ("R015", "R018", "R019")
+CONTEXT_WINDOW = "context window full"
 _CAMPS = {c.code: CampInfo(c.code, c.name) for c in CAMPS}
 
 
@@ -66,12 +70,14 @@ class NegativeScore:
     tasks: int = 0
     departments: list[str] = field(default_factory=list)
     blockers: list[str] = field(default_factory=list)
+    findings: list[str] = field(default_factory=list)  # every rule code that fired
+    latency_ms: int = 0
 
 
 def score_negative(gold: GoldEmail, outcome: ExtractionOutcome) -> NegativeScore:
     result = outcome.result
     if not result.ok:
-        return NegativeScore(gold.id, True, result.error, None, False)
+        return NegativeScore(gold.id, True, result.error, None, False, latency_ms=result.latency_ms)
     category = result.value("category")
     rules = evaluate(result, outcome.source, _CAMPS, date.fromisoformat(gold.received_on))
     return NegativeScore(
@@ -86,6 +92,8 @@ def score_negative(gold: GoldEmail, outcome: ExtractionOutcome) -> NegativeScore
         tasks=len(rules.tasks),
         departments=sorted({str(t.department) for t in rules.tasks}),
         blockers=sorted({f.code for f in rules.blockers}),
+        findings=sorted({f.code for f in rules.findings}),
+        latency_ms=result.latency_ms,
     )
 
 
@@ -93,8 +101,14 @@ def _rate(num: int, den: int) -> float | None:
     return round(num / den, 3) if den else None
 
 
+def _percentile(values: Sequence[int], q: float) -> int | None:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, round(q * (len(ordered) - 1)))] if ordered else None
+
+
 def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
     scored = [s for s in scores if not s.failed]
+    latencies = [s.latency_ms for s in scored if s.latency_ms]
     n = len(scored)
     with_fields = [s for s in scored if s.booking_fields]
     field_counts = {f: sum(f in s.booking_fields for s in scored) for f in BOOKING_FIELDS}
@@ -120,7 +134,29 @@ def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
         "emails_with_tasks": sum(s.tasks > 0 for s in scored),
         "emails_with_blockers": sum(bool(s.blockers) for s in scored),
         "categories": dict(sorted(categories.items())),
+        "false_alarms": {r: sum(r in s.findings for s in scored) for r in ALARM_RULES},
+        "false_alarm_ids": {
+            r: [s.email_id for s in scored if r in s.findings] for r in ALARM_RULES
+        },
+        "context_window_errors": sum(
+            bool(s.error and CONTEXT_WINDOW in s.error) for s in scores if s.failed
+        ),
+        "latency_ms": {
+            "p50": _percentile(latencies, 0.5),
+            "p95": _percentile(latencies, 0.95),
+            "max": max(latencies, default=None),
+        },
     }
+
+
+def _secs(ms: int | None) -> str:
+    return "n/a" if ms is None else f"{ms / 1000:.1f} s"
+
+
+def aggregate_only(summary: dict[str, Any]) -> dict[str, Any]:
+    """Summary without per-email ids (local-only sets), failures kept as visible errors."""
+    out = {k: v for k, v in summary.items() if not k.endswith("_ids") or k == "failed_ids"}
+    return out
 
 
 def _pct(value: float | None) -> str:
@@ -128,8 +164,12 @@ def _pct(value: float | None) -> str:
 
 
 def negatives_report(
-    model: str, results: Mapping[str, tuple[dict[str, Any], Sequence[NegativeScore]]]
+    model: str,
+    results: Mapping[str, tuple[dict[str, Any], Sequence[NegativeScore]]],
+    local_only: frozenset[str] = frozenset(),
 ) -> str:
+    """Markdown report. For ``local_only`` sets (Enron) only aggregates are written, plus the
+    failures (visible errors) by local id."""
     lines = [
         "# External negative sets",
         "",
@@ -150,18 +190,39 @@ def negatives_report(
             f"{s['health_items_after_filter']} ({s['emails_with_health_after_filter']}) | "
             f"{s['emails_with_tasks']} | {s['emails_with_blockers']} |"
         )
+    lines += [
+        "",
+        "| Set | R015 false alarms | R018 | R019 | Context-window errors | Latency p50 | p95 "
+        "| max |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for name, (s, _) in results.items():
+        fa, lat = s["false_alarms"], s["latency_ms"]
+        lines.append(
+            f"| {name} | {fa['R015']} | {fa['R018']} | {fa['R019']} | "
+            f"{s['context_window_errors']} | {_secs(lat['p50'])} | {_secs(lat['p95'])} | "
+            f"{_secs(lat['max'])} |"
+        )
     for name, (s, scores) in results.items():
-        lines += ["", f"## {name}", ""]
+        lines += [
+            "",
+            f"## {name}" + (" (local only: aggregates)" if name in local_only else ""),
+            "",
+        ]
         lines.append(f"- Categories: {s['categories']}")
         lines.append(f"- Booking fields set: {s['booking_field_counts']}")
         lines.append(f"- Failed (visible errors): {', '.join(s['failed_ids']) or 'none'}")
         for sc in scores:
             if sc.failed:
                 lines.append(f"  - {sc.email_id}: {sc.error}")
+        if name in local_only:
+            continue
         lines.append(f"- False booking: {', '.join(s['false_booking_ids']) or 'none'}")
         lines.append(
             f"- Health items after the filter: {', '.join(s['health_after_filter_ids']) or 'none'}"
         )
+        for rule, ids in s["false_alarm_ids"].items():
+            lines.append(f"- {rule} fired on: {', '.join(ids) or 'none'}")
     lines.append("")
     return "\n".join(lines)
 
