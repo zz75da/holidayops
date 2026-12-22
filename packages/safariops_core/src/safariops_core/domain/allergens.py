@@ -213,6 +213,5 @@ STRICT_WORDS = (
     "streng*", "strikt*", "zertifiz*",
     "rigoros*", "strett*", "certificat*",
 )  # fmt: skip
-# Lead time for certified products to remote camps (days). Assumption for the synthetic
-# agency, to be confirmed with Purchasing (docs/allergens.md).
-CERTIFIED_LEAD_TIME_DAYS: dict[DietCode, int] = {DietCode.KOSHER: 21, DietCode.HALAL: 14}
+# Lead times for certified products are reference data in the database (ops.diet_lead_time),
+# edited by Purchasing; migration 0003 seeds placeholders marked as assumptions.

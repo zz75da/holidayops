@@ -33,6 +33,8 @@ document differ: **edit both together**.
 | recon.view | - | - | - | - | - | A | - | C | - |
 | recon.handle | - | - | - | - | - | A | - | - | - |
 | headcount.view | - | - | - | - | - | - | A | C | - |
+| diet_count.view | - | - | - | - | - | - | A | - | - |
+| lead_time.edit | - | - | - | - | - | - | A | - | - |
 | user.manage | - | - | - | - | - | - | - | - | A |
 | audit.view | - | - | - | - | - | - | - | C | A |
 <!-- matrix:actions:end -->
@@ -74,9 +76,11 @@ Allergies are **health data**. Levels:
   so every diet item (vegetarian, vegan and pescatarian too, for simplicity) is stored like an
   allergy in `ops.traveller_health`, with the same access levels and audited reads. Only the
   requirement is stored; a religion is never inferred or stored (ADR 021).
-- **Purchasing diet counts** (planned with the next database step): only anonymous counts per
-  camp, diet code and night range, small cells shown as a band ("1-2"), with a lead-time note
-  for certified products (`safariops_core.domain.diet_counts`).
+- **Purchasing diet counts** (`GET /v1/purchasing/diet-counts`, `diet_count.view`): only
+  anonymous counts per camp, diet code and **whole ISO week** (fixed, non-overlapping cells:
+  no arbitrary date range, no cross-camp total, so answers cannot be subtracted to isolate a
+  guest). A cell below 3 guests shows "1-2" and hides its guest-nights. Every call is audited.
+  Lead times for certified products are reference data Purchasing edits (`lead_time.edit`).
 - **Finance** has no access to requests (customer emails); it works on dossiers,
   quotes, invoices and reconciliation, plus its own task queue, and reads rates (read-only)
   to check invoices against contracts. It never approves rates.

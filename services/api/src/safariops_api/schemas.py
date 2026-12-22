@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 from safariops_core.domain.enums import (
     CampStatus,
     Department,
+    DietCode,
     DossierStatus,
     HealthKind,
     RequestCategory,
@@ -211,3 +212,68 @@ class HeadcountOut(BaseModel):
     night: date
     adults: int
     children: int
+
+
+# ---------------------------------------------------------------- purchasing (ADR 021)
+class DietCountOut(BaseModel):
+    """One fixed weekly cell: anonymous, banded below 3 guests, no person, no stay."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "camp_code": "KOP",
+                    "diet_code": "halal",
+                    "week": "2027-W11",
+                    "week_start": "2027-03-15",
+                    "week_end": "2027-03-21",
+                    "guests": "3",
+                    "guest_nights": 12,
+                    "order_for_guests": 3,
+                    "lead_time_days": 14,
+                    "lead_time_is_assumption": True,
+                },
+                {
+                    "camp_code": "KOP",
+                    "diet_code": "kosher",
+                    "week": "2027-W11",
+                    "week_start": "2027-03-15",
+                    "week_end": "2027-03-21",
+                    "guests": "1-2",
+                    "guest_nights": None,
+                    "order_for_guests": 2,
+                    "lead_time_days": 21,
+                    "lead_time_is_assumption": True,
+                },
+            ]
+        }
+    )
+
+    camp_code: str
+    diet_code: DietCode
+    week: str = Field(description="ISO week, e.g. 2027-W11")
+    week_start: date
+    week_end: date
+    guests: str = Field(description='Exact count, or "1-2" below 3 guests (k-anonymity)')
+    guest_nights: int | None = Field(description="Hidden (null) below 3 guests")
+    order_for_guests: int
+    lead_time_days: int | None = Field(
+        default=None, description="Order lead time for certified products (halal, kosher)"
+    )
+    lead_time_is_assumption: bool | None = None
+
+
+class LeadTimeOut(BaseModel):
+    camp_code: str | None = Field(description="null: the default for every camp")
+    diet_code: DietCode
+    lead_days: int
+    is_assumption: bool
+    note: str | None
+    updated_by: str
+
+
+class LeadTimeIn(BaseModel):
+    camp_code: str | None = Field(default=None, description="null sets the default")
+    diet_code: DietCode
+    lead_days: int = Field(ge=1, le=365)
+    note: str | None = Field(default=None, max_length=500)

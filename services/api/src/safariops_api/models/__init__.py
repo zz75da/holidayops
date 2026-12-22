@@ -3,12 +3,15 @@
 from safariops_api.models.audit import AuditEvent
 from safariops_api.models.base import Base
 from safariops_api.models.operations import (
+    DietaryAggregate,
+    DietLeadTime,
     Dossier,
     DossierSegment,
     InboundEmail,
     Request,
     RequestHealth,
     ServiceTask,
+    ServiceTaskHealth,
     dossier_traveller,
 )
 from safariops_api.models.people import Client, Traveller, TravellerHealth
@@ -29,6 +32,8 @@ __all__ = [
     "Camp",
     "CampClosure",
     "Client",
+    "DietLeadTime",
+    "DietaryAggregate",
     "Dossier",
     "DossierSegment",
     "InboundEmail",
@@ -39,6 +44,7 @@ __all__ = [
     "Season",
     "ServiceAccount",
     "ServiceTask",
+    "ServiceTaskHealth",
     "Traveller",
     "TravellerHealth",
     "dossier_traveller",

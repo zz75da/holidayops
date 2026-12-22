@@ -19,6 +19,8 @@ class Action(StrEnum):
     RECON_VIEW = "recon.view"
     RECON_HANDLE = "recon.handle"
     HEADCOUNT_VIEW = "headcount.view"
+    DIET_COUNT_VIEW = "diet_count.view"  # anonymous weekly diet cells (ADR 021)
+    LEAD_TIME_EDIT = "lead_time.edit"  # certified-product lead times (reference data)
     USER_MANAGE = "user.manage"
     AUDIT_VIEW = "audit.view"
 

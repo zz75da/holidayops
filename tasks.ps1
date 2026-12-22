@@ -254,6 +254,7 @@ SafariOps tasks (.\tasks.ps1 <task>):
     service-account <name> <scope...>   create a scoped API key (printed once)
 
   Quality
+    purge-health          purge health and diet data N days after departure (ADR 022; --dry-run, --days N)
     test-db               start the throwaway test PostgreSQL (tmpfs, port 55432)
     test-db-down          stop it
     test                  full pytest suite with coverage (needs test-db)
@@ -479,6 +480,7 @@ function Invoke-Task {
             'logs' { Invoke-Compose $AllProfiles (@('logs', '-f', '--tail', '200') + $Rest) }
             'seed' { Invoke-Seed }
             'service-account' { Invoke-ServiceAccount $Rest }
+            'purge-health' { Invoke-Compose @('core') (@('exec', 'api', 'safariops-api', 'purge-health') + $Rest) }
             'test-db' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'up', '-d', '--wait') }
             'test-db-down' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes') }
             'test' { Invoke-Test $Rest }

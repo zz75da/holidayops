@@ -23,3 +23,5 @@
 | 019 | [Prompt-injection guard outside the model (R015)](019-prompt-injection-guard.md) | Accepted (phase 2) |
 | 020 | [Impact containment and consistency rules (R016-R019)](020-impact-containment-and-consistency-rules.md) | Accepted (phase 2) |
 | 021 | [Allergen and diet enrichment after extraction (R020, R021)](021-allergen-and-diet-enrichment.md) | Accepted (phase 2) |
+| 022 | [Retention of health and diet data (storage limitation)](022-health-data-retention.md) | Accepted (phase 2) |
+| 023 | [Column-level encryption of health and diet data at rest](023-health-data-encryption-at-rest.md) | **Proposed**: awaiting the owner's decision |

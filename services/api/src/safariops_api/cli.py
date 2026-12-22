@@ -1,7 +1,8 @@
-"""Operator commands: seed data, service accounts.
+"""Operator commands: seed data, service accounts, retention.
 
 safariops-api seed
 safariops-api create-service-account --name worker --scopes request.create
+safariops-api purge-health [--days N] [--today YYYY-MM-DD] [--dry-run]
 """
 
 import argparse
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from safariops_api.config import get_settings
 from safariops_api.db import make_engine, make_session_factory
 from safariops_api.models import ServiceAccount
+from safariops_api.retention import purge_health
 from safariops_api.security.api_keys import generate_api_key
 from safariops_api.seed import seed_demo, seed_reference
 from safariops_core.permissions.actions import Action
@@ -50,6 +52,19 @@ def cmd_create_service_account(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_purge_health(args: argparse.Namespace) -> int:
+    days = args.days if args.days is not None else get_settings().health_retention_days
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    with _session() as session:
+        report = purge_health(session, today=today, retention_days=days, dry_run=args.dry_run)
+        if args.dry_run:
+            session.rollback()
+        else:
+            session.commit()
+    print(report.summary())  # counts only, never health details
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="safariops-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -58,6 +73,13 @@ def main(argv: list[str] | None = None) -> int:
     sa.add_argument("--name", required=True)
     sa.add_argument("--scopes", nargs="+", required=True, choices=[a.value for a in Action])
     sa.set_defaults(func=cmd_create_service_account)
+    purge = sub.add_parser(
+        "purge-health", help="purge health and diet data N days after departure (ADR 022)"
+    )
+    purge.add_argument("--days", type=int, help="retention days (default HEALTH_RETENTION_DAYS)")
+    purge.add_argument("--today", help="reference date, YYYY-MM-DD (default: today)")
+    purge.add_argument("--dry-run", action="store_true", help="count, change nothing")
+    purge.set_defaults(func=cmd_purge_health)
     args = parser.parse_args(argv)
     result: int = args.func(args)
     return result

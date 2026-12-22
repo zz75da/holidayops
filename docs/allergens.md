@@ -92,5 +92,10 @@ kosher) with unknown strictness also gets a clarification.
 - **Purchasing** sees only anonymous counts per camp, diet code and night range
   (`domain/diet_counts.py`). A cell below 3 guests is shown as "1-2", with 2 to order, so it
   never matches one stay exactly.
-- **Lead times for certified products** to remote camps are 21 days for kosher and 14 days for
-  halal. These are **assumptions** for the synthetic agency, to be confirmed with Purchasing.
+- **Lead times for certified products** are reference data in `ops.diet_lead_time`, per camp
+  (or a default for every camp) and diet code. Purchasing edits them through
+  `PUT /v1/purchasing/lead-times`. Migration 0003 seeds 21 days for kosher and 14 days for
+  halal, marked `is_assumption = true` (placeholders for the synthetic agency) until
+  Purchasing sets them.
+- **Fixed windows:** Purchasing can only ask for whole ISO weeks of one camp. These are
+  non-overlapping cells, so subtracting two answers can never isolate a guest.

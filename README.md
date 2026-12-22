@@ -160,6 +160,7 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `down`, `ps`, `logs [service]` | Stop (volumes kept), status, follow logs |
 | `seed` | Reference + demo data (API) and demo users (Django) |
 | `service-account <name> <scopes...>` | Create a scoped API key, printed once |
+| `purge-health [--dry-run] [--days N]` | Purge health and diet data N days after departure (ADR 022); counts only in the output |
 | `test-db` / `test-db-down` | Throwaway PostgreSQL for tests (tmpfs, port 55432) |
 | `test` | Full test suite with coverage (needs `test-db`) |
 | `test-unit` | Tests that need no database |
@@ -208,7 +209,7 @@ Standard modules are used: **Contacts** = client, **Deals** = safari dossier.
 .\tasks.ps1 check
 ```
 
-**594 tests**, 98 % coverage overall (`safariops_core` 98 %), ruff and mypy strict clean.
+**981 tests**, 97 % coverage overall, ruff and mypy strict clean.
 Highlights:
 
 - `tests/permissions/`: the Markdown matrix is parsed and compared with the code; the real API

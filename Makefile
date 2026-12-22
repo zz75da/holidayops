@@ -42,6 +42,9 @@ seed:
 	$(COMPOSE) --profile core exec api safariops-api seed
 	$(COMPOSE) --profile core exec backoffice django-admin seed_users
 
+purge-health:  ## Purge health and diet data N days after departure (ADR 022)
+	$(COMPOSE) --profile core exec api safariops-api purge-health $(ARGS)
+
 test-db:
 	$(TEST_COMPOSE) up -d --wait
 

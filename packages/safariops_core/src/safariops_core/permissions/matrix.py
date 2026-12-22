@@ -115,6 +115,8 @@ MATRIX: Final = MappingProxyType(
                 _X.RATE_VIEW: A,
                 _X.RATE_APPROVE: A,
                 _X.HEADCOUNT_VIEW: A,
+                _X.DIET_COUNT_VIEW: A,
+                _X.LEAD_TIME_EDIT: A,
             }
         ),
         _R.CAMP_MANAGER: MappingProxyType(

@@ -20,7 +20,10 @@ from safariops_core.permissions.policy import is_allowed, request_health_view, v
 router = APIRouter(prefix="/requests", tags=["requests"])
 
 # Keys of an extraction payload that hold health data; stored in ops.request_health.
-HEALTH_KEYS = ("health",)
+# Both are health data: items set aside by the health filter may be real needs (ADR 021).
+# Kept items and set-aside ones (they carry a "reason") go to request_health, never to the
+# extraction JSON, which the back-office role can read.
+HEALTH_KEYS = ("health", "discarded_health")
 
 
 def _camp_code(req: Request) -> str | None:

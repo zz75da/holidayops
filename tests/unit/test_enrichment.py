@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 
 from safariops_core.domain.catalog import CAMPS
-from safariops_core.domain.diet_counts import DietStay, diet_counts
 from safariops_core.domain.enums import (
     DietCode,
     DietStrictness,
@@ -407,43 +406,73 @@ def test_extractor_enriches_and_payload_carries_the_derived_fields() -> None:
 
 
 # ------------------------------------------------------------------ Purchasing counts
-def _stay(camp: str, start: str, end: str, diet: DietCode = DietCode.HALAL) -> DietStay:
-    return DietStay(camp, date.fromisoformat(start), date.fromisoformat(end), diet)
+MONDAY = date(2027, 3, 15)  # ISO week 2027-W11
 
 
-def test_counts_are_anonymous_ranges_with_a_lead_time_note() -> None:
-    stays = [_stay("KOP", "2027-03-12", "2027-03-16")] * 3
-    [count] = diet_counts(stays)
-    assert (count.camp_code, count.diet_code, count.guests, count.order_for) == (
-        "KOP",
-        DietCode.HALAL,
-        "3",
-        3,
+def _stay(
+    who: str, start: str, end: str, diet: DietCode = DietCode.HALAL, camp: str = "KOP"
+) -> Any:
+    from safariops_core.domain.diet_counts import DietStay
+
+    return DietStay(who, camp, date.fromisoformat(start), date.fromisoformat(end), diet)
+
+
+def test_weekly_cells_are_anonymous_counts() -> None:
+    from safariops_core.domain.diet_counts import weekly_diet_counts
+
+    stays = [_stay(g, "2027-03-15", "2027-03-19") for g in "abc"]
+    [cell] = weekly_diet_counts(stays, "KOP", MONDAY)
+    assert (cell.week, cell.week_start, cell.week_end) == (
+        "2027-W11",
+        MONDAY,
+        date(2027, 3, 21),
     )
-    assert (count.first_night, count.last_night) == (date(2027, 3, 12), date(2027, 3, 15))
-    assert count.lead_time_note is not None and "14 days" in count.lead_time_note
-    assert not hasattr(count, "traveller") and not hasattr(count, "dossier")
+    assert (cell.guests, cell.guest_nights, cell.order_for_guests) == ("3", 12, 3)
+    assert not hasattr(cell, "traveller") and not hasattr(cell, "dossier")
 
 
-def test_small_cells_are_banded() -> None:
-    [count] = diet_counts([_stay("KOP", "2027-03-12", "2027-03-14", DietCode.KOSHER)])
-    assert (count.guests, count.order_for) == ("1-2", 2)
-    assert count.lead_time_note is not None and "21 days" in count.lead_time_note
+def test_small_cells_are_banded_and_hide_their_nights() -> None:
+    from safariops_core.domain.diet_counts import weekly_diet_counts
+
+    [cell] = weekly_diet_counts(
+        [_stay("a", "2027-03-16", "2027-03-18", DietCode.KOSHER)], "KOP", MONDAY
+    )
+    assert (cell.guests, cell.guest_nights, cell.order_for_guests) == ("1-2", None, 2)
 
 
-def test_counts_split_when_the_number_changes_and_never_mix_camps() -> None:
-    stays = [
-        *[_stay("KOP", "2027-03-12", "2027-03-16", DietCode.VEGAN)] * 3,
-        _stay("KOP", "2027-03-14", "2027-03-16", DietCode.VEGAN),
-        *[_stay("CRT", "2027-03-12", "2027-03-13", DietCode.VEGAN)] * 4,
+def test_a_guest_is_counted_once_per_cell_and_stays_split_by_week() -> None:
+    from safariops_core.domain.diet_counts import weekly_diet_counts
+
+    stays = [_stay(g, "2027-03-19", "2027-03-24", DietCode.VEGAN) for g in "abcd"]
+    stays += [_stay("x", "2027-03-15", "2027-03-16", DietCode.VEGAN, camp="CRT")]  # other camp
+    cells = weekly_diet_counts(stays, "KOP", MONDAY, weeks=2)
+    assert [(c.week, c.guests, c.guest_nights) for c in cells] == [
+        ("2027-W11", "4", 12),  # Fri, Sat, Sun
+        ("2027-W12", "4", 8),  # Mon, Tue
     ]
-    rows = [
-        (c.camp_code, c.first_night.day, c.last_night.day, c.guests) for c in diet_counts(stays)
-    ]
-    assert rows == [("CRT", 12, 12, "4"), ("KOP", 12, 13, "3"), ("KOP", 14, 15, "4")]
-    assert all(c.lead_time_note is None for c in diet_counts(stays))  # not certified
 
 
-def test_min_cell_must_be_positive() -> None:
-    with pytest.raises(ValueError, match="min_cell"):
-        diet_counts([], min_cell=0)
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"first_week": date(2027, 3, 16)}, "Monday"),
+        ({"weeks": 0}, "weeks"),
+        ({"weeks": 14}, "weeks"),
+        ({"min_cell": 0}, "min_cell"),
+    ],
+)
+def test_only_whole_weeks_can_be_asked(kwargs: dict[str, Any], message: str) -> None:
+    from safariops_core.domain.diet_counts import weekly_diet_counts
+
+    args: dict[str, Any] = {"first_week": MONDAY, **kwargs}
+    with pytest.raises(ValueError, match=message):
+        weekly_diet_counts([], "KOP", **args)
+
+
+def test_iso_week_parsing() -> None:
+    from safariops_core.domain.diet_counts import iso_week, parse_iso_week
+
+    assert parse_iso_week("2027-W11") == MONDAY and iso_week(MONDAY) == "2027-W11"
+    for bad in ("2027-03-15", "2027-W1", "W11"):
+        with pytest.raises(ValueError, match="ISO week"):
+            parse_iso_week(bad)

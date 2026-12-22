@@ -3,12 +3,19 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import Date, ForeignKey, SmallInteger, String, Text
+from sqlalchemy import Boolean, Date, ForeignKey, SmallInteger, String, Text, false
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from safariops_api.models.base import Base, Timestamps, UUIDPk
 from safariops_api.models.reference import str_enum
-from safariops_core.domain.enums import HealthKind, Severity
+from safariops_core.domain.enums import (
+    DietCode,
+    DietStrictness,
+    HealthClass,
+    HealthKind,
+    Severity,
+)
 
 
 class Client(UUIDPk, Timestamps, Base):
@@ -44,5 +51,22 @@ class TravellerHealth(UUIDPk, Timestamps, Base):
     severity: Mapped[Severity] = mapped_column(str_enum(Severity, "severity"))
     notes: Mapped[str | None] = mapped_column(Text)
     source_request_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ops.request.id"))
+    # Derived by the deterministic enrichment (ADR 021); health data like the rest of the row.
+    # Diet codes reveal belief for halal/kosher (GDPR art. 9): the requirement, never a religion.
+    normalized_class: Mapped[HealthClass | None] = mapped_column(
+        str_enum(HealthClass, "health_class")
+    )
+    allergen_codes: Mapped[list[str]] = mapped_column(
+        ARRAY(String(32)), default=list, server_default="{}"
+    )
+    cross_contamination: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+    anaphylaxis_risk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    diet_code: Mapped[DietCode | None] = mapped_column(str_enum(DietCode, "diet_code"))
+    diet_strictness: Mapped[DietStrictness | None] = mapped_column(
+        str_enum(DietStrictness, "diet_strictness")
+    )
+    taxonomy_version: Mapped[str | None] = mapped_column(String(20))
 
     traveller: Mapped[Traveller] = relationship(back_populates="health_items")

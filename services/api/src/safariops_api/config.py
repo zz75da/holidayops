@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     )
     jwt_issuer: str = Field(default="safariops-backoffice", validation_alias="JWT_ISSUER")
     jwt_audience: str = Field(default="safariops-api", validation_alias="JWT_AUDIENCE")
+    # GDPR storage limitation (ADR 022): health and diet data are purged this many days after
+    # the guest's departure.
+    health_retention_days: int = Field(default=30, ge=1, validation_alias="HEALTH_RETENTION_DAYS")
 
     @property
     def token_config(self) -> TokenConfig:

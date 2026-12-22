@@ -61,6 +61,24 @@ def test_worker_creates_request_needing_review(
     assert health is not None and health.items[0]["label"] == "shellfish"
 
 
+def test_items_set_aside_by_the_filter_are_health_data_too(
+    client: TestClient, service_key: str, db: Session
+) -> None:
+    # The extractor's payload also carries "discarded_health" (items the health filter set
+    # aside, possibly real needs): never in the extraction JSON the back-office can read.
+    body = payload("<discarded-1@example.org>")
+    body["extraction"]["discarded_health"] = [
+        {"kind": "allergy", "label": "nuts", "quote": "no nuts", "reason": "quote_not_found"}
+    ]
+    r = client.post("/requests", json=body, headers={"X-API-Key": service_key})
+    assert r.status_code == 201, r.text
+    stored = db.get(Request, r.json()["id"])
+    assert stored is not None and "discarded_health" not in stored.extraction
+    health = db.get(RequestHealth, stored.id)
+    assert health is not None
+    assert [i.get("reason") for i in health.items] == [None, "quote_not_found"]
+
+
 def test_duplicate_email_is_409(client: TestClient, service_key: str) -> None:
     headers = {"X-API-Key": service_key}
     assert client.post("/requests", json=payload(), headers=headers).status_code == 201

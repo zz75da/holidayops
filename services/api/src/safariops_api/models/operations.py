@@ -19,6 +19,8 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
+    false,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -28,6 +30,7 @@ from safariops_api.models.people import Client, Traveller
 from safariops_api.models.reference import Camp, SalesChannel, str_enum
 from safariops_core.domain.enums import (
     Department,
+    DietCode,
     DossierStatus,
     RequestCategory,
     RequestStatus,
@@ -49,6 +52,8 @@ class InboundEmail(UUIDPk, Base):
     body_text: Mapped[str] = mapped_column(Text)
     language: Mapped[str | None] = mapped_column(String(2))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Set when the retention job replaced a body that held health or diet data (ADR 022).
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Request(UUIDPk, Timestamps, Base):
@@ -72,6 +77,8 @@ class Request(UUIDPk, Timestamps, Base):
     review_note: Mapped[str | None] = mapped_column(Text)
     reviewed_by: Mapped[str | None] = mapped_column(String(150))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the retention job removed this request's health data (ADR 022).
+    health_purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     email: Mapped[InboundEmail | None] = relationship()
     camp: Mapped[Camp | None] = relationship()
@@ -165,3 +172,50 @@ class ServiceTask(UUIDPk, Timestamps, Base):
     assignee: Mapped[str | None] = mapped_column(String(150))
 
     camp: Mapped[Camp] = relationship()
+
+
+class ServiceTaskHealth(Base):
+    """Health notes of a task (EU allergen codes, flags, diet rules), split from the task.
+
+    `service_task` is readable by the back-office role; these notes are health data (and, for
+    halal or kosher, belief): like `request_health`, no grant, served and audited by the API.
+    """
+
+    __tablename__ = "service_task_health"
+
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("ops.service_task.id", ondelete="CASCADE"), primary_key=True
+    )
+    notes: Mapped[list[str]] = mapped_column(JSONB, default=list)
+
+
+class DietLeadTime(UUIDPk, Timestamps, Base):
+    """Order lead time for certified diet products, per camp (or the default, camp NULL).
+
+    Reference data edited by Purchasing; seeded values are marked as assumptions.
+    """
+
+    __tablename__ = "diet_lead_time"
+    __table_args__ = (
+        UniqueConstraint("camp_id", "diet_code", postgresql_nulls_not_distinct=True),
+        CheckConstraint("lead_days BETWEEN 1 AND 365", name="lead_days_range"),
+    )
+
+    camp_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ops.camp.id"))
+    diet_code: Mapped[DietCode] = mapped_column(str_enum(DietCode, "diet_code"))
+    lead_days: Mapped[int] = mapped_column(SmallInteger)
+    is_assumption: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    note: Mapped[str | None] = mapped_column(Text)
+    updated_by: Mapped[str] = mapped_column(String(150))
+
+
+class DietaryAggregate(Base):
+    """Anonymous counts kept after the retention purge (forecasting): no person, no stay."""
+
+    __tablename__ = "dietary_aggregate"
+
+    camp_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ops.camp.id"), primary_key=True)
+    night: Mapped[date] = mapped_column(Date, primary_key=True)
+    code_kind: Mapped[str] = mapped_column(String(16), primary_key=True)  # diet | allergen
+    code: Mapped[str] = mapped_column(String(32), primary_key=True)
+    guests: Mapped[int] = mapped_column(Integer)
