@@ -29,6 +29,11 @@ CASSETTES = Path("evaluation/cassettes")
 def _splits(names: Sequence[str], limit: int | None, ood_path: Path) -> dict[str, list[GoldEmail]]:
     generated = email_data.generate()
     out: dict[str, list[GoldEmail]] = {}
+    known = {"dev", "validation", "test", "ood"}
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        # e.g. PowerShell passes an unquoted dev,ood as "dev ood": fail instead of running nothing.
+        raise SystemExit(f"unknown split(s) {unknown}; use a comma list such as 'dev,ood'")
     for name in names:
         emails = ood.load(ood_path) if name == "ood" else [e for e in generated if e.split == name]
         out[name] = emails[:limit] if limit else emails

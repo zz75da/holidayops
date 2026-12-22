@@ -31,7 +31,12 @@ from safariops_core.extraction.extractor import (
     ExtractionOutcome,
     Extractor,
 )
-from safariops_core.extraction.llm import LLMError, OllamaClient, RecordedLLMClient
+from safariops_core.extraction.llm import (
+    LLMError,
+    OllamaClient,
+    OllamaOptions,
+    RecordedLLMClient,
+)
 from safariops_core.synthetic.emails import GoldEmail
 
 CAMP_REFS = tuple(CampRef(c.code, c.name) for c in CAMPS)
@@ -298,8 +303,9 @@ def bench_report(runs: Sequence[ModelRun], winner: str | None, hardware: str) ->
         "# LLM benchmark: email extraction",
         "",
         f"Prompt version `{PROMPT_VERSION}`. Hardware: {hardware}. Ollama, Q4_K_M weights, "
-        "temperature 0, thinking disabled, `num_ctx` 4096, one email at a time, one model in "
-        "memory at a time (unloaded before the next). Latency is end to end per email, "
+        f"temperature 0, thinking disabled, `num_ctx` {OllamaOptions().num_ctx}, one email at "
+        "a time, one model in memory at a time (unloaded before the next). Latency is end to "
+        "end per email, "
         "re-ask included; the model is loaded before timing starts.",
         "",
         "## Selection rule (fixed before running)",

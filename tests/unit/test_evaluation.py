@@ -441,3 +441,19 @@ def test_cli_accepts_reload_every(tmp_path: Path) -> None:
     args = ["--offline", "--cassettes", str(tmp_path / "c"), "--reports", str(tmp_path / "r")]
     bench_args = ["bench", "--models", "m-a", "--splits", "dev", "--limit", "2"]
     assert main([*args, *bench_args, "--reload-every", "5"]) == 0
+
+
+def test_cli_rejects_unknown_splits_instead_of_running_nothing(tmp_path: Path) -> None:
+    args = ["--offline", "--cassettes", str(tmp_path), "--reports", str(tmp_path / "r")]
+    with pytest.raises(SystemExit, match="unknown split"):
+        main([*args, "bench", "--models", "m-a", "--splits", "dev ood"])
+
+
+def test_report_states_the_real_context_size(tmp_path: Path) -> None:
+    from safariops_core.extraction.llm import OllamaOptions
+
+    _record(tmp_path / "c", "m-a", DEV[:1], _oracle)
+    args = ["--offline", "--cassettes", str(tmp_path / "c"), "--reports", str(tmp_path / "r")]
+    assert main([*args, "bench", "--models", "m-a", "--splits", "dev", "--limit", "1"]) == 0
+    report = (tmp_path / "r" / "bench-llm-smoke1.md").read_text(encoding="utf-8")
+    assert f"`num_ctx` {OllamaOptions().num_ctx}" in report
