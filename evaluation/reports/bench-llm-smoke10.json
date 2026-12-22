@@ -3,16 +3,8 @@
   "winner": "qwen3:4b-instruct-2507-q4_K_M",
   "models": {
     "qwen3:4b-instruct-2507-q4_K_M": {
-      "vram": {
-        "size_gb": 3.54,
-        "vram_gb": 2.35,
-        "gpu_share": 0.662
-      },
-      "memory": {
-        "min_free_ram_gb": 3.35,
-        "max_commit_share": 0.302,
-        "readings": 12
-      },
+      "vram": null,
+      "memory": null,
       "summaries": {
         "dev": {
           "emails": 10,
@@ -29,13 +21,13 @@
           },
           "health_recall": 1.0,
           "allergy_recall": 1.0,
-          "health_false_positives": 7,
-          "health_fp_emails": 1.0,
+          "health_false_positives": 0,
+          "health_fp_emails": 0.0,
           "grounding": {
-            "exact": 50,
-            "none": 6,
+            "exact": 49,
+            "none": 1,
             "fuzzy": 1,
-            "normalized": 2
+            "normalized": 1
           },
           "invalid_json_rate": 0.0,
           "failure_rate": 0.0,
@@ -43,7 +35,9 @@
           "latency_p95_ms": 29422,
           "per_language": {
             "en": 0.9125
-          }
+          },
+          "health_discarded": 7,
+          "health_discarded_gold": 0
         }
       }
     }

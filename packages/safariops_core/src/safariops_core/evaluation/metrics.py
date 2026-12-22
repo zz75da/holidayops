@@ -63,6 +63,8 @@ class EmailScore:
     invalid_first: bool
     failed: bool
     latency_ms: int
+    health_discarded: int = 0  # items the health post-filter set aside
+    health_discarded_gold: int = 0  # ... that overlapped a real (gold) item: the filter's cost
 
 
 def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
@@ -81,6 +83,13 @@ def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
     false_pos = sum(
         1 for p in predicted if not any(_overlaps(p, span) for span, _ in gold_spans)
     ) + sum(1 for h in result.health if h.start is None)
+
+    discarded = [
+        (h.start, h.end)
+        for h in result.discarded_health
+        if h.start is not None and h.end is not None
+    ]
+    discarded_gold = sum(1 for d in discarded if any(_overlaps(d, span) for span, _ in gold_spans))
 
     grounding: Counter[str] = Counter()
     for f in result.fields.values():
@@ -107,6 +116,8 @@ def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
         invalid_first=result.attempts > 1 or not result.ok,
         failed=not result.ok,
         latency_ms=result.latency_ms,
+        health_discarded=len(result.discarded_health),
+        health_discarded_gold=discarded_gold,
     )
 
 
@@ -137,6 +148,8 @@ class Summary:
     latency_p50_ms: int
     latency_p95_ms: int
     per_language: dict[str, float | None] = field(default_factory=dict)
+    health_discarded: int = 0
+    health_discarded_gold: int = 0
 
 
 def summarise(scores: Sequence[EmailScore]) -> Summary:
@@ -174,6 +187,8 @@ def summarise(scores: Sequence[EmailScore]) -> Summary:
         latency_p50_ms=int(statistics.median(latencies)) if latencies else 0,
         latency_p95_ms=_percentile(latencies, 0.95),
         per_language=per_language,
+        health_discarded=sum(s.health_discarded for s in scores),
+        health_discarded_gold=sum(s.health_discarded_gold for s in scores),
     )
 
 

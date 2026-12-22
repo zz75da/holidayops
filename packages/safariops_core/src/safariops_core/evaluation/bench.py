@@ -211,16 +211,17 @@ def _memory_text(memory: dict[str, float] | None) -> str:
 def _summary_table(runs: Sequence[ModelRun], split: str) -> list[str]:
     lines = [
         "| Model | Field accuracy | Health recall | Allergy recall | Health FP items "
-        "| FP emails | Invalid JSON (1st try) | Failures | Latency p50 / p95 | VRAM "
-        "| Host: min free RAM / max commit |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| FP emails | Set aside by filter (real) | Invalid JSON (1st try) | Failures "
+        "| Latency p50 / p95 | VRAM | Host: min free RAM / max commit |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for run in runs:
         s = run.summaries[split]
         lines.append(
             f"| `{run.model}` | {_pct(s.field_accuracy)} | {_pct(s.health_recall)} "
             f"| {_pct(s.allergy_recall)} | {s.health_false_positives} "
-            f"| {_pct(s.health_fp_emails)} | {_pct(s.invalid_json_rate)} "
+            f"| {_pct(s.health_fp_emails)} | {s.health_discarded} ({s.health_discarded_gold}) "
+            f"| {_pct(s.invalid_json_rate)} "
             f"| {_pct(s.failure_rate)} | {s.latency_p50_ms / 1000:.1f} s / "
             f"{s.latency_p95_ms / 1000:.1f} s | {_vram_text(run.vram)} "
             f"| {_memory_text(run.memory)} |"
@@ -320,6 +321,9 @@ def bench_report(runs: Sequence[ModelRun], winner: str | None, hardware: str) ->
         "overlapping span of the email (kind and label are checked by the human reviewer).",
         "- Health FP items: extracted health items overlapping no gold item. FP emails: share of "
         "emails without any health information where something was extracted.",
+        "- Set aside by filter (real): health items the deterministic post-filter set aside "
+        '(quote not in the email, placeholder, "no allergies"); in brackets, those that '
+        "overlapped a real item, i.e. recall the filter cost. They stay visible to the reviewer.",
         "- Invalid JSON: the first answer failed schema validation and was re-asked once.",
         "- Numbers are specific to this synthetic data set and this GPU.",
     ]

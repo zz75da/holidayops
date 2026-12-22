@@ -2,7 +2,8 @@
 
 Pipeline: prompt -> LLMClient (JSON schema) -> Pydantic validation (one re-ask with the
 validation error, the Instructor pattern) -> quote alignment -> value/quote consistency
-checks -> per-field confidence. Nothing here decides: the rules engine flags, a human validates.
+checks -> per-field confidence -> health post-filter (placeholders and "no allergies" set
+aside, never deleted). Nothing here decides: the rules engine flags, a human validates.
 """
 
 import json
@@ -15,6 +16,7 @@ from pydantic import ValidationError
 
 from safariops_core.domain.enums import RequestCategory
 from safariops_core.extraction.alignment import DEFAULT_FUZZY_THRESHOLD, MatchKind, align, nfc
+from safariops_core.extraction.health_filter import filter_health
 from safariops_core.extraction.lexicon import MONTHS, fold, numbers_in
 from safariops_core.extraction.llm import LLMClient, LLMError, LLMRequest
 from safariops_core.extraction.schema import (
@@ -153,7 +155,8 @@ class Extractor:
             result.error = error or "no answer"
         else:
             result.fields = self._ground_fields(parsed, source)
-            result.health = [self._ground_health(item, source) for item in parsed.health]
+            grounded = [self._ground_health(item, source) for item in parsed.health]
+            result.health, result.discarded_health = filter_health(grounded)
         return ExtractionOutcome(source, result)
 
     def request_for(self, email: EmailText) -> LLMRequest:

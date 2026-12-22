@@ -125,8 +125,11 @@ def test_health_false_positive_is_counted() -> None:
         bench.email_text(gold)
     )
     summary = summarise([score_email(gold, outcome)])
-    assert summary.health_false_positives == 2
+    # The grounded but wrong item is a false positive; the one whose quote is not in the
+    # email is set aside by the health filter (counted apart, not lost from review).
+    assert summary.health_false_positives == 1
     assert summary.health_fp_emails == 1.0
+    assert (summary.health_discarded, summary.health_discarded_gold) == (1, 0)
 
 
 def test_calibration_buckets() -> None:

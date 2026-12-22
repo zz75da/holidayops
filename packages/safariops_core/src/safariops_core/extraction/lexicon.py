@@ -102,3 +102,42 @@ def health_mentions(text: str) -> list[str]:
     """Health stems present in the text, accents ignored (people often type without them)."""
     folded = strip_accents(fold(text)) + " "
     return sorted({stem.strip() for stem in _HEALTH_STEMS_BARE if stem in folded})
+
+
+# Specific foods, allergens and diets (accent-free). Unlike the generic words ("allergy",
+# "diet"), these name an actual need: a quote containing one is never treated as "no health
+# need", and a `mobility` item quoting one is a food item filed under the wrong kind.
+# Whole words (an optional plural ending is accepted); a trailing "*" marks a stem.
+FOOD_TERMS: tuple[str, ...] = (
+    # en
+    "gluten", "wheat", "lactose", "dairy", "milk", "peanut", "nut", "tree nut", "almond",
+    "cashew", "hazelnut", "walnut", "pistachio", "sesame", "shellfish", "seafood", "fish",
+    "crustacean", "prawn", "shrimp", "egg", "soy", "soya", "mustard", "celery", "lupin",
+    "sulphite", "sulfite", "coeliac", "celiac", "vegan", "vegetarian", "pescatarian", "halal",
+    "kosher", "pork", "beef", "meat", "alcohol",
+    # fr
+    "ble", "lait", "laitier*", "fromage", "arachide", "cacahuete", "noix", "noisette", "amande",
+    "fruits a coque", "crustace", "fruits de mer", "poisson", "oeuf", "œuf", "soja",
+    "moutarde", "celeri", "coeliaque", "cœliaque", "vegetarien*", "vegetalien*", "porc", "viande",
+    # de
+    "weizen", "laktose", "milch*", "erdnuss*", "nuss", "nusse", "mandel*", "haselnuss*", "sesam",
+    "schalentier*", "meeresfrucht*", "fisch", "eier", "senf", "sellerie", "zoliakie",
+    "vegetarisch*", "schwein*", "fleisch",
+    # it
+    "glutine", "frumento", "lattosio", "latte", "latticin*", "arachid*", "frutta a guscio",
+    "nocciol*", "mandorl*", "sesamo", "crostace*", "frutti di mare", "pesce", "uova", "uovo",
+    "soia", "senape", "sedano", "celiac*", "vegetarian*", "vegan*", "maiale", "carne",
+)  # fmt: skip
+
+
+def _term_pattern(term: str) -> str:
+    bare = re.escape(strip_accents(term.rstrip("*")))
+    return bare if term.endswith("*") else bare + r"(?:s|es|e|en|i|a)?\b"
+
+
+_FOOD_RE = re.compile(r"\b(?:" + "|".join(_term_pattern(t) for t in FOOD_TERMS) + ")", re.UNICODE)
+
+
+def food_terms(text: str) -> list[str]:
+    """Specific food/allergen/diet terms in the text (accents and case ignored)."""
+    return sorted({m.group(0) for m in _FOOD_RE.finditer(strip_accents(fold(text)))})

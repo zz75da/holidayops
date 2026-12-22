@@ -33,3 +33,27 @@ be regenerated with model output in place of gold.
 
 `reports/` will hold the model benchmark (`tasks bench-llm`) and the evaluation on the test
 split: field accuracy, health recall, grounding (exact / fuzzy / not found), latency and VRAM.
+
+`reports/baseline-v3/` keeps the first valid live smoke run (prompt `.3`, qwen3, 10 dev emails)
+as evidence; its cassette is in `cassettes/` (tag `baseline-v3`).
+
+## Health post-filter
+
+Small models fill the health list when an email has none. After grounding, a deterministic
+filter (`safariops_core.extraction.health_filter`) sets aside, never deletes:
+
+- items whose quote is not in the email (`quote_not_found`);
+- bare placeholders such as "unknown" or "none mentioned" (`placeholder`);
+- sentences saying there is **no** health need at all, in EN/FR/DE/IT (`states_absence`).
+
+A quote naming a specific food or diet is always kept: "no nuts please", "sans gluten",
+"keine Nüsse" and "senza lattosio" are requirements. An item filed as `mobility` whose quote
+names a food becomes an allergy or intolerance (`corrected_from` keeps the original).
+
+Set-aside items are stored as `discarded_health` with their reason and shown to the reviewer
+as "discarded by filter". Rule R013 flags them (a blocker when one names a food), R014 flags a
+kind correction. Reports show the count and, in brackets, how many overlapped a real item:
+that is recall the filter cost, and it must stay at 0.
+
+The rules were written on 10 English dev emails. They are judged on the full dev split (60)
+and the OOD set (30), never tuned on the test split.

@@ -91,6 +91,14 @@ class HealthItemResult(Grounding):
     label: str
     severity: Severity
     traveller: str | None = None
+    # Set when the health filter changed the model's kind (e.g. a food filed as mobility).
+    corrected_from: HealthKind | None = None
+
+
+class DiscardedHealthItem(HealthItemResult):
+    """A health item the filter set aside: kept with its reason, shown to the reviewer."""
+
+    reason: str
 
 
 class ExtractionResult(BaseModel):
@@ -102,6 +110,7 @@ class ExtractionResult(BaseModel):
     language: str | None = None
     fields: dict[str, FieldResult] = Field(default_factory=dict)
     health: list[HealthItemResult] = Field(default_factory=list)
+    discarded_health: list[DiscardedHealthItem] = Field(default_factory=list)
 
     def field(self, name: str) -> FieldResult:
         return self.fields.get(name) or FieldResult()
@@ -123,6 +132,8 @@ class ExtractionResult(BaseModel):
         return {
             "fields": {k: v.model_dump(mode="json") for k, v in self.fields.items()},
             "health": [h.model_dump(mode="json") for h in self.health],
+            # Health data too (same access rules); shown as "discarded by filter" in review.
+            "discarded_health": [h.model_dump(mode="json") for h in self.discarded_health],
             "meta": {
                 "ok": self.ok,
                 "error": self.error,

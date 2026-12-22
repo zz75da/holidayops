@@ -17,7 +17,7 @@ from safariops_core.domain.enums import (
     Severity,
     TaskPriority,
 )
-from safariops_core.extraction.lexicon import health_mentions
+from safariops_core.extraction.lexicon import food_terms, health_mentions
 from safariops_core.extraction.schema import ExtractionResult, Grounding
 
 LOW_CONFIDENCE = 0.8
@@ -100,6 +100,7 @@ def evaluate(
     out = RulesOutcome()
     _grounding_rules(result, out)
     _health_safety_net(result, source, out)
+    _health_filter_rules(result, out)
 
     category = result.value("category")
     camp_code = result.value("camp_code")
@@ -180,6 +181,37 @@ def _health_safety_net(result: ExtractionResult, source: str, out: RulesOutcome)
                 "health",
             )
         )
+
+
+def _health_filter_rules(result: ExtractionResult, out: RulesOutcome) -> None:
+    """Make the health post-filter visible: nothing it changed goes unseen by the reviewer.
+
+    Messages carry counts, reasons and kinds only, never the health details themselves.
+    """
+    if result.discarded_health:
+        reasons = sorted({d.reason for d in result.discarded_health})
+        # An item naming a specific food may be a real need the model mis-quoted: block.
+        maybe_real = any(food_terms(f"{d.quote or ''} {d.label}") for d in result.discarded_health)
+        out.findings.append(
+            Finding(
+                "R013",
+                FindingLevel.BLOCKER if maybe_real else FindingLevel.WARNING,
+                f"{len(result.discarded_health)} health item(s) set aside by the filter "
+                f"({', '.join(reasons)}): check them under 'discarded by filter'",
+                "health",
+            )
+        )
+    for i, item in enumerate(result.health):
+        if item.corrected_from is not None:
+            out.findings.append(
+                Finding(
+                    "R014",
+                    FindingLevel.WARNING,
+                    f"health item type corrected from {item.corrected_from.value} to "
+                    f"{item.kind.value} (the quote names a food)",
+                    f"health[{i}]",
+                )
+            )
 
 
 def _date_rules(check_in: date, check_out: date, today: date, out: RulesOutcome) -> None:

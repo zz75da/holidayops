@@ -48,7 +48,10 @@ def _model_labels(run: bench.ModelRun, split: str) -> list[str]:
         }
         health = [h.model_dump(mode="json") for h in result.health]
         conf = f"min confidence {result.min_confidence:.2f}"
-        labels.append(review_sheet.format_labels(fields, health) + f"\n({conf})")
+        text = review_sheet.format_labels(fields, health)
+        for d in result.discarded_health:
+            text += f'\ndiscarded by filter ({d.reason}): {d.kind} / {d.label}  <- "{d.quote}"'
+        labels.append(text + f"\n({conf})")
     return labels
 
 

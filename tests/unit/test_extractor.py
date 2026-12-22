@@ -145,7 +145,7 @@ def test_wrong_date_in_a_real_quote_is_penalised() -> None:
 
 def test_payload_keeps_health_apart_for_the_api() -> None:
     payload = _run(_answer()).result.to_payload()
-    assert set(payload) == {"fields", "health", "meta"}
+    assert set(payload) == {"fields", "health", "discarded_health", "meta"}
     assert payload["health"][0]["label"] == "peanut"
     assert "health" not in payload["fields"]
     json.dumps(payload)  # JSON-serialisable
