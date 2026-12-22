@@ -457,3 +457,22 @@ def test_report_states_the_real_context_size(tmp_path: Path) -> None:
     assert main([*args, "bench", "--models", "m-a", "--splits", "dev", "--limit", "1"]) == 0
     report = (tmp_path / "r" / "bench-llm-smoke1.md").read_text(encoding="utf-8")
     assert f"`num_ctx` {OllamaOptions().num_ctx}" in report
+
+
+def test_offline_rebuild_keeps_the_live_hardware_readings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    emails = DEV[:2]
+    monkeypatch.setattr(bench, "OllamaClient", _live_fake([], emails))
+    live = bench.run_model(
+        "m1", {"dev": emails}, cassettes=tmp_path, base_url="http://o.test", memory=lambda: OK
+    )
+    assert live.vram is not None and live.memory is not None
+    replay = bench.run_model("m1", {"dev": emails}, cassettes=tmp_path, base_url=None)
+    assert (replay.vram, replay.memory) == (live.vram, live.memory)
+    saved = json.loads((tmp_path / bench.HARDWARE_FILE).read_text(encoding="utf-8"))
+    assert saved["m1"]["live_emails"] == 2
+    # Readings of another prompt version are never reused.
+    saved["m1"]["prompt_version"] = "old"
+    (tmp_path / bench.HARDWARE_FILE).write_text(json.dumps(saved), encoding="utf-8")
+    assert bench.run_model("m1", {"dev": emails}, cassettes=tmp_path, base_url=None).vram is None

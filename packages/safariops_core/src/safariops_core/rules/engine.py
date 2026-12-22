@@ -17,6 +17,7 @@ from safariops_core.domain.enums import (
     Severity,
     TaskPriority,
 )
+from safariops_core.extraction.injection import TAINTED
 from safariops_core.extraction.lexicon import food_terms, health_mentions
 from safariops_core.extraction.schema import ExtractionResult, Grounding
 
@@ -39,6 +40,8 @@ class Finding:
     level: FindingLevel
     message: str
     field: str | None = None
+    # The reviewer must give a written reason to clear this blocker (enforced by the API).
+    clear_requires_reason: bool = False
 
 
 @dataclass(frozen=True)
@@ -101,6 +104,7 @@ def evaluate(
     _grounding_rules(result, out)
     _health_safety_net(result, source, out)
     _health_filter_rules(result, out)
+    injected = _injection_rule(result, out)
 
     category = result.value("category")
     camp_code = result.value("camp_code")
@@ -139,9 +143,10 @@ def evaluate(
                     )
                 )
 
-    if isinstance(camp_code, str) and camp_code in camps:
+    # Under a suspected injection nothing is proposed: tasks would act on attacker text.
+    if isinstance(camp_code, str) and camp_code in camps and not injected:
         _task_rules(result, camp_code, out)
-    if category == RequestCategory.CANCELLATION:
+    if category == RequestCategory.CANCELLATION and TAINTED not in result.field("category").issues:
         out.raise_priority(TaskPriority.HIGH)
     return out
 
@@ -181,6 +186,27 @@ def _health_safety_net(result: ExtractionResult, source: str, out: RulesOutcome)
                 "health",
             )
         )
+
+
+def _injection_rule(result: ExtractionResult, out: RulesOutcome) -> bool:
+    """R015: instruction-like text aimed at an AI. Returns True when the rule fired."""
+    if not result.injection_spans:
+        return False
+    tainted = [n for n, f in result.fields.items() if TAINTED in f.issues]
+    tainted += [f"health[{i}]" for i, h in enumerate(result.health) if TAINTED in h.issues]
+    affected = ", ".join(tainted) if tainted else "no extracted value"
+    out.findings.append(
+        Finding(
+            "R015",
+            FindingLevel.BLOCKER,
+            f"the email contains instructions aimed at an AI ({len(result.injection_spans)} "
+            f"passage(s)); values quoted from them: {affected}. Check every value by hand; "
+            "no task is proposed",
+            None,
+            clear_requires_reason=True,
+        )
+    )
+    return True
 
 
 def _health_filter_rules(result: ExtractionResult, out: RulesOutcome) -> None:

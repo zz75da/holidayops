@@ -3,7 +3,9 @@
 Pipeline: prompt -> LLMClient (JSON schema) -> Pydantic validation (one re-ask with the
 validation error, the Instructor pattern) -> quote alignment -> value/quote consistency
 checks -> per-field confidence -> health post-filter (placeholders and "no allergies" set
-aside, never deleted). Nothing here decides: the rules engine flags, a human validates.
+aside, never deleted) -> prompt-injection taint (values quoted from instruction-like
+text aimed at an AI drop to confidence 0; rule R015 blocks). Nothing here decides: the rules
+engine flags, a human validates.
 """
 
 import json
@@ -17,6 +19,7 @@ from pydantic import ValidationError
 from safariops_core.domain.enums import RequestCategory
 from safariops_core.extraction.alignment import DEFAULT_FUZZY_THRESHOLD, MatchKind, align, nfc
 from safariops_core.extraction.health_filter import filter_health
+from safariops_core.extraction.injection import find_injections, taint
 from safariops_core.extraction.lexicon import MONTHS, fold, numbers_in
 from safariops_core.extraction.llm import LLMClient, LLMError, LLMRequest
 from safariops_core.extraction.schema import (
@@ -166,6 +169,9 @@ class Extractor:
             result.fields = self._ground_fields(parsed, source)
             grounded = [self._ground_health(item, source) for item in parsed.health]
             result.health, result.discarded_health = filter_health(grounded)
+        spans = find_injections(source)
+        if spans:
+            taint(result, spans)  # values quoted from the suspicious text drop to confidence 0
         return ExtractionOutcome(source, result)
 
     def request_for(self, email: EmailText) -> LLMRequest:

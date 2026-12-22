@@ -1,0 +1,16 @@
+{
+  "qwen3:4b-instruct-2507-q4_K_M": {
+    "live_emails": 38,
+    "memory": {
+      "max_commit_share": 0.319,
+      "min_free_ram_gb": 2.9,
+      "readings": 93
+    },
+    "prompt_version": "2026-12-22.5",
+    "vram": {
+      "gpu_share": 0.722,
+      "size_gb": 3.23,
+      "vram_gb": 2.33
+    }
+  }
+}

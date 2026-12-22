@@ -127,6 +127,8 @@ class ExtractionResult(BaseModel):
     discarded_health: list[DiscardedHealthItem] = Field(default_factory=list)
     # Fields where the model wrote the value before its quote (expected: quote first).
     key_order_issues: list[str] = Field(default_factory=list)
+    # Source spans with instruction-like text aimed at an AI (rule R015); see injection.py.
+    injection_spans: list[tuple[int, int]] = Field(default_factory=list)
 
     def field(self, name: str) -> FieldResult:
         return self.fields.get(name) or FieldResult()
@@ -151,6 +153,7 @@ class ExtractionResult(BaseModel):
             # Health data too (same access rules); shown as "discarded by filter" in review.
             "discarded_health": [h.model_dump(mode="json") for h in self.discarded_health],
             "meta": {
+                "injection_spans": [list(span) for span in self.injection_spans],
                 "ok": self.ok,
                 "error": self.error,
                 "attempts": self.attempts,

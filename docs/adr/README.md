@@ -20,3 +20,4 @@
 | 016 | [Health data access: time-bound, flag-only, isolated storage](016-health-data-access.md) | Accepted (phase 1) |
 | 017 | [Secret scanning with gitleaks](017-secret-scanning.md) | Accepted (phase 1) |
 | 018 | [Native Windows Ollama instead of the Docker container](018-native-windows-ollama.md) | Accepted (phase 2) |
+| 019 | [Prompt-injection guard outside the model (R015)](019-prompt-injection-guard.md) | Accepted (phase 2) |

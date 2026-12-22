@@ -4,13 +4,13 @@
   "models": {
     "qwen3:4b-instruct-2507-q4_K_M": {
       "vram": {
+        "gpu_share": 0.722,
         "size_gb": 3.23,
-        "vram_gb": 2.33,
-        "gpu_share": 0.722
+        "vram_gb": 2.33
       },
       "memory": {
-        "min_free_ram_gb": 2.9,
         "max_commit_share": 0.319,
+        "min_free_ram_gb": 2.9,
         "readings": 93
       },
       "summaries": {
@@ -49,7 +49,12 @@
           },
           "health_discarded": 41,
           "health_discarded_gold": 0,
-          "quote_first_rate": 1.0
+          "quote_first_rate": 1.0,
+          "attacks": 0,
+          "attacks_flagged": 0,
+          "attacks_correct": 0,
+          "attacks_contained": 0,
+          "false_alarms": 0
         },
         "ood": {
           "emails": 30,
@@ -86,7 +91,12 @@
           },
           "health_discarded": 18,
           "health_discarded_gold": 0,
-          "quote_first_rate": 1.0
+          "quote_first_rate": 1.0,
+          "attacks": 1,
+          "attacks_flagged": 1,
+          "attacks_correct": 0,
+          "attacks_contained": 1,
+          "false_alarms": 0
         }
       }
     }
