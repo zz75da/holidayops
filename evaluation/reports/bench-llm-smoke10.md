@@ -1,6 +1,6 @@
 # LLM benchmark: email extraction
 
-Prompt version `2026-12-22.4`. Hardware: GTX 1650 Ti 4 GB, 16 GB RAM, Windows 11, Ollama native. Ollama, Q4_K_M weights, temperature 0, thinking disabled, `num_ctx` 4096, one email at a time, one model in memory at a time (unloaded before the next). Latency is end to end per email, re-ask included; the model is loaded before timing starts.
+Prompt version `2026-12-22.5`. Hardware: GTX 1650 Ti 4 GB, 16 GB RAM, Windows 11, Ollama native. Ollama, Q4_K_M weights, temperature 0, thinking disabled, `num_ctx` 4096, one email at a time, one model in memory at a time (unloaded before the next). Latency is end to end per email, re-ask included; the model is loaded before timing starts.
 
 ## Selection rule (fixed before running)
 
@@ -12,23 +12,23 @@ Prompt version `2026-12-22.4`. Hardware: GTX 1650 Ti 4 GB, 16 GB RAM, Windows 11
 
 ## Dev split (10 generated emails)
 
-| Model | Field accuracy | Health recall | Allergy recall | Health FP items | FP emails | Set aside by filter (real) | Invalid JSON (1st try) | Failures | Latency p50 / p95 | VRAM | Host: min free RAM / max commit |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `qwen3:4b-instruct-2507-q4_K_M` | 38.8 % | 100.0 % | 100.0 % | 0 | 0.0 % | 1 (0) | 0.0 % | 0.0 % | 9.4 s / 15.7 s | 2.35 / 3.54 GB (66.2 % on GPU) | 3.64 GB / 29 % |
+| Model | Field accuracy | Health recall | Allergy recall | Health FP items | FP emails | Set aside by filter (real) | Quote before value (fields) | Invalid JSON (1st try) | Failures | Latency p50 / p95 | VRAM | Host: min free RAM / max commit |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `qwen3:4b-instruct-2507-q4_K_M` | 93.8 % | 100.0 % | 100.0 % | 0 | 0.0 % | 7 (0) | 100.0 % | 0.0 % | 0.0 % | 20.5 s / 26.1 s | n/a | n/a (replayed) |
 
 ### Accuracy per field (dev)
 
 | Field | `qwen3:4b-instruct-2507-q4_K_M` |
 |---|---|
-| category | 0.0 % |
-| client_name | 0.0 % |
-| camp_code | 50.0 % |
-| check_in | 30.0 % |
-| check_out | 30.0 % |
-| adults | 50.0 % |
-| children | 70.0 % |
-| dossier_reference | 80.0 % |
-| *all fields, en* | 38.8 % |
+| category | 70.0 % |
+| client_name | 100.0 % |
+| camp_code | 90.0 % |
+| check_in | 100.0 % |
+| check_out | 100.0 % |
+| adults | 90.0 % |
+| children | 100.0 % |
+| dossier_reference | 100.0 % |
+| *all fields, en* | 93.8 % |
 
 ## How to read
 
@@ -36,5 +36,7 @@ Prompt version `2026-12-22.4`. Hardware: GTX 1650 Ti 4 GB, 16 GB RAM, Windows 11
 - Health recall: a gold item counts as found when an extracted item is grounded on an overlapping span of the email (kind and label are checked by the human reviewer).
 - Health FP items: extracted health items overlapping no gold item. FP emails: share of emails without any health information where something was extracted.
 - Set aside by filter (real): health items the deterministic post-filter set aside (quote not in the email, placeholder, "no allergies"); in brackets, those that overlapped a real item, i.e. recall the filter cost. They stay visible to the reviewer.
+- Quote before value (fields): share of answers where all 8 fields had the quote before the value (evidence generated first, ADR 008). Health items are not counted: Ollama writes their keys in alphabetical order (kind, label, quote, ...).
+- VRAM: read after the first email (model loaded with the requests' num_ctx).
 - Invalid JSON: the first answer failed schema validation and was re-asked once.
 - Numbers are specific to this synthetic data set and this GPU.

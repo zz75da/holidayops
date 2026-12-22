@@ -68,3 +68,12 @@ examples, and checks the order Ollama actually returned (`quote_order_issues`, r
 This is a hypothesis, not a result: `.3` and `.4` differ in more than key order. A clean
 ablation (`.5` with value first, all else equal) is noted for later; it is not run while `.5`
 quote-first reaches the `.3` accuracy.
+
+**Result of the `.5` run (same 10 emails):** field accuracy 93.8 % (`.3`: 91.2 %), every field
+written quote first. Consistent with the hypothesis, but it also showed that **the schema's
+property order does not drive the output order**: Ollama's grammar emits required keys
+alphabetically. Fields come out quote first only because "quote" sorts before "value". Health
+items come out `kind, label, quote, severity, traveller`: the model states the kind and label
+before quoting the evidence. Making health items evidence-first would need a key that sorts
+first (for example `evidence`); that is a schema change, left for a decision with the full dev
+and OOD results.

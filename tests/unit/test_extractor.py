@@ -291,3 +291,15 @@ def test_answer_without_quotes_is_re_asked() -> None:
     result = Extractor(client, CAMP_REFS).run(EMAIL).result
     assert result.ok
     assert result.attempts == 2
+
+
+def test_quote_first_metric_counts_fields_only() -> None:
+    from safariops_core.evaluation.metrics import score_email
+    from safariops_core.extraction.extractor import ExtractionOutcome
+    from safariops_core.extraction.schema import ExtractionResult
+
+    gold = generate()[0]
+    health_only = ExtractionResult(model="m", key_order_issues=["health[0]"])
+    field_too = ExtractionResult(model="m", key_order_issues=["adults", "health[0]"])
+    assert score_email(gold, ExtractionOutcome(gold.source, health_only)).quote_first
+    assert not score_email(gold, ExtractionOutcome(gold.source, field_too)).quote_first

@@ -65,7 +65,7 @@ class EmailScore:
     latency_ms: int
     health_discarded: int = 0  # items the health post-filter set aside
     health_discarded_gold: int = 0  # ... that overlapped a real (gold) item: the filter's cost
-    quote_first: bool = True  # the model wrote every quote before its value
+    quote_first: bool = True  # every one of the 8 fields had its quote before its value
 
 
 def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
@@ -119,7 +119,8 @@ def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
         latency_ms=result.latency_ms,
         health_discarded=len(result.discarded_health),
         health_discarded_gold=discarded_gold,
-        quote_first=not result.key_order_issues,
+        # Fields only: Ollama orders health-item keys alphabetically (kind, label, quote...).
+        quote_first=not [i for i in result.key_order_issues if not i.startswith("health")],
     )
 
 

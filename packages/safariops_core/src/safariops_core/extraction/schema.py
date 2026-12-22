@@ -62,6 +62,7 @@ class LLMCategory(_Quoted):
 
 
 class LLMHealthItem(_Strict):
+    # Listed first for readers; Ollama's grammar still emits these keys alphabetically.
     quote: str = Field(min_length=1)  # a health item without evidence is not accepted
     kind: HealthKind
     label: str = Field(min_length=1, max_length=120)

@@ -213,8 +213,9 @@ def _memory_text(memory: dict[str, float] | None) -> str:
 def _summary_table(runs: Sequence[ModelRun], split: str) -> list[str]:
     lines = [
         "| Model | Field accuracy | Health recall | Allergy recall | Health FP items "
-        "| FP emails | Set aside by filter (real) | Quote before value | Invalid JSON (1st try) "
-        "| Failures | Latency p50 / p95 | VRAM | Host: min free RAM / max commit |",
+        "| FP emails | Set aside by filter (real) | Quote before value (fields) "
+        "| Invalid JSON (1st try) | Failures | Latency p50 / p95 | VRAM "
+        "| Host: min free RAM / max commit |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for run in runs:
@@ -326,8 +327,9 @@ def bench_report(runs: Sequence[ModelRun], winner: str | None, hardware: str) ->
         "- Set aside by filter (real): health items the deterministic post-filter set aside "
         '(quote not in the email, placeholder, "no allergies"); in brackets, those that '
         "overlapped a real item, i.e. recall the filter cost. They stay visible to the reviewer.",
-        "- Quote before value: share of answers where every field's quote came before its value "
-        "(the schema order; the evidence is generated first, ADR 008).",
+        "- Quote before value (fields): share of answers where all 8 fields had the quote "
+        "before the value (evidence generated first, ADR 008). Health items are not counted: "
+        "Ollama writes their keys in alphabetical order (kind, label, quote, ...).",
         "- VRAM: read after the first email (model loaded with the requests' num_ctx).",
         "- Invalid JSON: the first answer failed schema validation and was re-asked once.",
         "- Numbers are specific to this synthetic data set and this GPU.",
