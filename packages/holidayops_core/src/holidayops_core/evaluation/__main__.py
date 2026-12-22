@@ -21,8 +21,7 @@ from holidayops_core.evaluation import bench, negatives
 from holidayops_core.evaluation.memguard import MemoryLimitError
 from holidayops_core.extraction.llm import LLMError
 from holidayops_core.extraction.schema import FIELD_NAMES
-from holidayops_core.synthetic import emails as email_data
-from holidayops_core.synthetic import ood, review_sheet
+from holidayops_core.synthetic import fixtures, ood, review_sheet
 from holidayops_core.synthetic.emails import GoldEmail
 
 DEFAULT_MODELS = ("qwen3:4b-instruct-2507-q4_K_M", "phi4-mini:3.8b-q4_K_M", "gemma4:e2b-it-q4_K_M")
@@ -39,7 +38,6 @@ LOCAL_ONLY_SETS = frozenset({"enron"})
 
 
 def _splits(names: Sequence[str], limit: int | None, ood_path: Path) -> dict[str, list[GoldEmail]]:
-    generated = email_data.generate()
     out: dict[str, list[GoldEmail]] = {}
     known = {"dev", "validation", "test", "ood", "adversarial"}
     unknown = [n for n in names if n not in known]
@@ -52,7 +50,7 @@ def _splits(names: Sequence[str], limit: int | None, ood_path: Path) -> dict[str
         elif name == "adversarial":
             emails = ood.load(ood.ADVERSARIAL_PATH, split="adversarial")
         else:
-            emails = [e for e in generated if e.split == name]
+            emails = fixtures.generated_split(name)
         out[name] = emails[:limit] if limit else emails
     return out
 

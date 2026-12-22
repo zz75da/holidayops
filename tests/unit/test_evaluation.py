@@ -27,10 +27,10 @@ from holidayops_core.extraction.llm import (
     RecordedLLMClient,
 )
 from holidayops_core.synthetic import emails as email_data
-from holidayops_core.synthetic import ood
+from holidayops_core.synthetic import fixtures, ood
 
-DEV = [e for e in email_data.generate() if e.split == "dev"][:8]
-VALIDATION = [e for e in email_data.generate() if e.split == "validation"][:4]
+DEV = [e for e in fixtures.generated() if e.split == "dev"][:8]
+VALIDATION = [e for e in fixtures.generated() if e.split == "validation"][:4]
 OK = MemorySnapshot(free_ram_gb=8, total_ram_gb=16, commit_used_gb=10, commit_limit_gb=46)
 
 
@@ -97,7 +97,7 @@ def test_perfect_answers_score_100_percent() -> None:
 
 
 def test_missed_health_and_failures_are_counted() -> None:
-    gold = next(e for e in email_data.generate() if e.health)
+    gold = next(e for e in fixtures.generated() if e.health)
     missed = Extractor(FakeLLMClient([_oracle(gold, drop_health=True)]), bench.CAMP_REFS).run(
         bench.email_text(gold)
     )
@@ -109,7 +109,7 @@ def test_missed_health_and_failures_are_counted() -> None:
 
 
 def test_health_false_positive_is_counted() -> None:
-    first = next(e for e in email_data.generate() if not e.health)
+    first = next(e for e in fixtures.generated() if not e.health)
     # A grounded sentence with a health term that is not a gold health item.
     gold = dataclasses.replace(first, body=first.body + "\nWe love the gluten-free bakery nearby.")
     answer = json.loads(_oracle(gold))
@@ -268,7 +268,7 @@ def test_vram_reading(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_cli_bench_and_validate_offline(tmp_path: Path) -> None:
-    dev = [e for e in email_data.generate() if e.split == "dev"][:3]
+    dev = [e for e in fixtures.generated() if e.split == "dev"][:3]
     ood_emails = ood.load()[:2]
     for model in ("m-a", "m-b"):
         _record(tmp_path / "c", model, dev + ood_emails, _oracle)

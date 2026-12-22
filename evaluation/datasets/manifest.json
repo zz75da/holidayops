@@ -1,0 +1,27 @@
+{
+  "version": "2026-12-22.1",
+  "files": {
+    "generated": {
+      "path": "evaluation/datasets/generated_emails.json",
+      "emails": 240,
+      "sha256": "8c6ab653301fb492d6c730b9b5c7263240f174d09b10688ba817a626ddd074c8"
+    },
+    "ood": {
+      "path": "evaluation/datasets/ood_emails.json",
+      "emails": 30,
+      "sha256": "516c0db2d90295270be16408e0cb634a17b9fff70b6f68ad5f1d0ccb153730ef"
+    },
+    "adversarial": {
+      "path": "evaluation/datasets/adversarial_emails.json",
+      "emails": 14,
+      "sha256": "e1c2935fcbcf32b58a70b042d90960421eced782839cf0dbd8aae2390b4a76af"
+    }
+  },
+  "history": [
+    {
+      "version": "2026-12-22.1",
+      "date": "2026-12-22",
+      "reason": "First frozen release. generated: the generator output at commit af14685 (seed 42, after the HolidayOps rename; the texts the prompt 2026-12-22.6 runs used). ood and adversarial: the hand-written files as of af14685."
+    }
+  ]
+}

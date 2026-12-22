@@ -9,14 +9,20 @@ human (see ``review_sheet.csv``). Every gold quote is verified on load.
 import json
 from pathlib import Path
 
+from holidayops_core.synthetic import fixtures
 from holidayops_core.synthetic.emails import GoldEmail, verify
 
-DEFAULT_PATH = Path("evaluation/datasets/ood_emails.json")
+DEFAULT_PATH = fixtures.OOD_PATH
 # Prompt-injection variants and benign look-alikes, to measure rule R015 (ADR 019).
-ADVERSARIAL_PATH = Path("evaluation/datasets/adversarial_emails.json")
+ADVERSARIAL_PATH = fixtures.ADVERSARIAL_PATH
+_MANIFEST_NAMES = {DEFAULT_PATH: "ood", ADVERSARIAL_PATH: "adversarial"}
 
 
 def load(path: Path = DEFAULT_PATH, split: str = "ood") -> list[GoldEmail]:
+    """Load a hand-written set; the committed fixtures are checked against the manifest."""
+    name = _MANIFEST_NAMES.get(path)
+    if name is not None:
+        fixtures.check(name, path)
     emails = [GoldEmail(**raw) for raw in json.loads(path.read_text(encoding="utf-8"))]
     for email in emails:
         if email.split != split:

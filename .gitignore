@@ -52,3 +52,6 @@ data/external/
 # The tasksource sample is rebuilt by evaluation/tools/external_data.py fetch (deterministic).
 # Local only while the repository is public and the owner has not reviewed the 60 emails.
 evaluation/datasets/external/tasksource_negatives.json
+
+# Claude Code personal settings (never committed)
+.claude/settings.local.json

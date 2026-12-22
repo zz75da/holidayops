@@ -12,7 +12,7 @@ from holidayops_api.seed import CAMPS as SEED_CAMPS
 from holidayops_core.domain.catalog import CAMPS, CAMPS_BY_CODE
 from holidayops_core.extraction.lexicon import health_mentions, numbers_in
 from holidayops_core.synthetic import emails as data
-from holidayops_core.synthetic import ood, review_sheet
+from holidayops_core.synthetic import fixtures, ood, review_sheet
 from holidayops_core.synthetic.__main__ import main
 
 DATASET = data.generate()
@@ -150,6 +150,10 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["review-sheet", "--out", str(tmp_path / "s.csv"), "-n", "8"]) == 0
     assert "8 generated + 30 OOD emails" in capsys.readouterr().out
     assert main(["review-sheet", "--out", str(tmp_path / "t.csv"), "--ood", "missing.json"]) == 0
+    capsys.readouterr()
+    assert main(["manifest"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed == fixtures.read_manifest()["files"]
 
 
 def test_catalogue_matches_the_api_seed() -> None:
@@ -173,3 +177,58 @@ def test_lexicon_numbers() -> None:
     assert numbers_in("zwei Erwachsene und 1 Kind") == {1, 2}
     assert numbers_in("deux adultes") == {2}
     assert 2 in numbers_in("a couple")
+
+
+# ----------------------------------------------------------------------------- frozen fixtures
+def test_fixtures_match_the_manifest_of_the_current_dataset_version() -> None:
+    """Fails if a fixture changes without a dataset version bump (see synthetic.fixtures)."""
+    manifest = fixtures.read_manifest()
+    assert manifest["version"] == fixtures.DATASET_VERSION
+    assert manifest["history"][-1]["version"] == fixtures.DATASET_VERSION
+    assert len({h["version"] for h in manifest["history"]}) == len(manifest["history"])
+    assert manifest["files"] == fixtures.manifest_entry()
+    assert set(manifest["files"]) == set(fixtures.FIXTURES)
+
+
+def test_frozen_generated_fixture_is_balanced_and_verified() -> None:
+    frozen = fixtures.generated()
+    assert len(frozen) == 240
+    assert Counter(e.split for e in frozen) == {"dev": 60, "validation": 60, "test": 120}
+    assert len({e.id for e in frozen}) == 240
+    assert [e.id for e in fixtures.generated_split("dev")][:2] == ["en-001", "en-002"]
+    with pytest.raises(ValueError, match="unknown split"):
+        fixtures.generated_split("ood")
+
+
+def test_a_changed_fixture_is_refused(tmp_path: Path) -> None:
+    raw = json.loads(fixtures.OOD_PATH.read_text(encoding="utf-8"))
+    raw[0]["fields"]["adults"]["value"] = 99  # one gold label edited
+    changed = tmp_path / "ood.json"
+    changed.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(fixtures.FixtureChangedError, match="without a dataset version bump"):
+        fixtures.check("ood", changed)
+    # Reformatting alone (indentation, line endings) is not a change.
+    same = tmp_path / "same.json"
+    text = fixtures.OOD_PATH.read_text(encoding="utf-8")
+    same.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+    fixtures.check("ood", same)
+
+
+def test_manifest_version_must_match_the_code(tmp_path: Path) -> None:
+    manifest = fixtures.read_manifest()
+    manifest["version"] = "1999-01-01.1"
+    stale = tmp_path / "manifest.json"
+    stale.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(fixtures.FixtureChangedError, match="bump both together"):
+        fixtures.check("ood", fixtures.OOD_PATH, stale)
+
+
+def test_each_generated_email_has_its_own_random_stream() -> None:
+    """Regenerating one email alone gives the same email: no state flows between emails."""
+    for index, gold in ((1, DATASET[0]), (49, DATASET[48]), (60, DATASET[59])):
+        category = data.RequestCategory(gold.fields["category"]["value"])
+        alone = data.generate_one(42, "en", index, category, index - 1)
+        assert alone.to_json() == gold.to_json()
+    refs = [e.fields["dossier_reference"]["value"] for e in DATASET]
+    present = [r for r in refs if r]
+    assert len(present) == len(set(present))  # unique across the dataset

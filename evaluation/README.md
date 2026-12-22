@@ -2,12 +2,30 @@
 
 ## Dataset
 
-`tasks gen-emails` (or `make gen-emails`) writes 240 synthetic customer emails to
-`data/synthetic/emails/generated/{dev,test}.jsonl` (gitignored, regenerated identically from
-seed 42):
+The benchmark reads **frozen fixtures**, never the generator:
 
-- 60 per language (EN, FR, DE, IT); split **dev 60** (prompt work, model benchmark) and
-  **test 180** (held out for the final report);
+| Fixture | Emails | Content |
+|---|---|---|
+| `datasets/generated_emails.json` | 240 | template emails, split dev 60 / validation 60 / test 120 |
+| `datasets/ood_emails.json` | 30 | hand-written out-of-distribution emails |
+| `datasets/adversarial_emails.json` | 14 | prompt-injection variants and benign look-alikes |
+
+`datasets/manifest.json` records the dataset version and the SHA-256 of each fixture's
+canonical JSON (sorted keys, no whitespace, so line endings do not count). Loading a fixture
+whose hash differs from the manifest stops the run, and a unit test fails, unless the dataset
+version is bumped in both the manifest and `holidayops_core.synthetic.fixtures`, with the
+reason in the manifest's `history`. This exists because a text edit once changed gold labels
+by accident: the HolidayOps rename shifted the old generator's shared random stream, which
+changed en-049 and 48 later dossier references (AI validation log #53).
+
+The generator stays as a tool to write **new** data (`tasks gen-emails` writes JSONL to the
+gitignored `data/synthetic/emails/generated/`). Each email draws from its own random stream,
+seeded from the dataset seed and the email id, so editing one template or one email cannot
+change another. Its output no longer matches the fixture, by design; promoting new data into
+a fixture is a dataset version bump.
+
+- 60 per language (EN, FR, DE, IT); split **dev 60** (prompt work, model benchmark),
+  **validation 60** (confidence calibration only) and **test 120** (final report only);
 - per language: 30 new bookings, 12 modifications, 6 cancellations, 6 billing questions,
   6 other;
 - every gold field has a value **and a gold quote**, checked to occur verbatim in the email;
@@ -20,7 +38,8 @@ All names, agencies, phone numbers (UK drama range) and domains (`.test`) are in
 
 ## Manual review sample
 
-`tasks review-sheet` writes `review_sheet.csv` (UTF-8 with BOM, opens in Excel): 40 emails,
+`tasks review-sheet` writes `review_sheet.csv` from the frozen fixtures (UTF-8 with BOM, opens
+in Excel): 40 generated emails plus the 30 OOD emails,
 10 per language, every category represented. Columns: `email_text` (subject + body, exactly
 what the model sees), `extracted_labels` (one line per field: `field: value <- "quote"`),
 then empty `correct?` and `comment` columns to fill in.

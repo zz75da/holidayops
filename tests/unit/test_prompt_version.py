@@ -17,7 +17,7 @@ from holidayops_core.extraction.extractor import (
     check_prompt_version,
     prompt_fingerprint,
 )
-from holidayops_core.synthetic import emails as email_data
+from holidayops_core.synthetic import fixtures
 
 CASSETTES = Path("evaluation/cassettes")
 
@@ -78,7 +78,7 @@ def test_live_benchmark_refuses_a_stale_label_before_loading(
 
     monkeypatch.setattr(bench, "OllamaClient", FakeOllama)
     monkeypatch.setattr(extractor, "PROMPT_FINGERPRINT", "0" * 64)  # prompt edited, no bump
-    dev = [e for e in email_data.generate() if e.split == "dev"][:1]
+    dev = [e for e in fixtures.generated() if e.split == "dev"][:1]
     with pytest.raises(StalePromptVersionError):
         bench.run_model("m1", {"dev": dev}, cassettes=tmp_path, base_url="http://ollama.test")
     assert calls == []  # nothing loaded, nothing recorded

@@ -1,6 +1,11 @@
 """Synthetic multilingual customer emails with gold labels and gold quotes.
 
-Deterministic for a given seed. Every gold quote is checked to occur verbatim in the composed
+Deterministic for a given seed, and independent per email: each email draws from its own
+random stream, seeded from the dataset seed and the email id, so editing one template or one
+email can never change another email. The benchmark does not call this module: it reads the
+frozen fixtures (``holidayops_core.synthetic.fixtures``); the generator writes new data.
+
+Every gold quote is checked to occur verbatim in the composed
 source text (subject + body, see ``compose_source``), so evaluation can score both the values
 and the grounding. Emails mix clean and hard cases (tags): derived check-out dates, implicit
 party sizes, quoted older threads with distractor dates, negated allergies, missing years,
@@ -380,14 +385,13 @@ def _typo(text: str, rng: Random) -> str:
 
 # ----------------------------------------------------------------------------- builder
 class _Builder:
-    def __init__(self, rng: Random) -> None:
+    def __init__(self, rng: Random, ref_base: int = 40) -> None:
         self.rng = rng
-        self._ref_counter = 40
+        self._ref_base = ref_base  # each email owns the reference numbers ref_base+1..+37
         self._received = EPOCH
 
     def reference(self, year: int) -> str:
-        self._ref_counter += self.rng.randint(1, 37)
-        return f"SO-{year}-{self._ref_counter:05d}"
+        return f"SO-{year}-{self._ref_base + self.rng.randint(1, 37):05d}"
 
     def stay(self, received: date, camp: CampEntry | None) -> tuple[date, date]:
         for _ in range(50):
@@ -725,16 +729,27 @@ def verify(email: GoldEmail) -> None:
 
 def generate(seed: int = 42) -> list[GoldEmail]:
     """The full dataset: 60 emails per language, split dev / validation / test (15/15/30)."""
-    builder = _Builder(Random(seed))
     emails: list[GoldEmail] = []
-    for lang in LANGUAGES:
+    for lang_no, lang in enumerate(LANGUAGES):
         plan = [cat for cat, n in CATEGORY_PLAN for _ in range(n)]
-        builder.rng.shuffle(plan)
+        Random(f"{seed}:{lang}:plan").shuffle(plan)
         for i, category in enumerate(plan[:PER_LANGUAGE], start=1):
-            email = builder.email(i, lang, category)
-            email.split = split_of(i)
-            emails.append(email)
+            emails.append(generate_one(seed, lang, i, category, lang_no * PER_LANGUAGE + i - 1))
     return emails
+
+
+def generate_one(
+    seed: int, lang: str, index: int, category: RequestCategory, position: int
+) -> GoldEmail:
+    """One email, from its own random stream: the same arguments always give the same email.
+
+    ``position`` (0-based rank in the whole dataset) only picks the block of dossier numbers
+    the email may use, so references stay unique across the dataset.
+    """
+    rng = Random(f"{seed}:{lang}:{index:03d}")
+    email = _Builder(rng, ref_base=40 + position * 40).email(index, lang, category)
+    email.split = split_of(index)
+    return email
 
 
 def split_of(index: int) -> str:

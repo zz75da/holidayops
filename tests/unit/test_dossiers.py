@@ -2,13 +2,12 @@
 
 from holidayops_core.evaluation.dossiers import known_references
 from holidayops_core.extraction.extractor import DOSSIER_REFERENCE
-from holidayops_core.synthetic import emails as email_data
-from holidayops_core.synthetic import ood
+from holidayops_core.synthetic import fixtures, ood
 
 
 def test_every_gold_reference_is_a_known_dossier() -> None:
     known = known_references()
-    gold = [*email_data.generate(), *ood.load(ood.DEFAULT_PATH)]
+    gold = [*fixtures.generated(), *ood.load(ood.DEFAULT_PATH)]
     cited = {e.fields["dossier_reference"]["value"] for e in gold}
     cited.discard(None)
     assert cited and cited <= known

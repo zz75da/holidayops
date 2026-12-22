@@ -17,8 +17,8 @@ from holidayops_core.extraction.extractor import (
     wrap_email,
 )
 from holidayops_core.extraction.llm import FakeLLMClient, LLMError, LLMRequest
-from holidayops_core.synthetic import ood
-from holidayops_core.synthetic.emails import GoldEmail, generate
+from holidayops_core.synthetic import fixtures, ood
+from holidayops_core.synthetic.emails import GoldEmail
 
 CAMP_REFS = [CampRef(c.code, c.name) for c in CAMPS]
 EMAIL = EmailText(
@@ -208,7 +208,7 @@ EXPECTED_PENALTIES = {
 }
 
 
-@pytest.mark.parametrize("gold", generate(), ids=lambda g: g.id)
+@pytest.mark.parametrize("gold", fixtures.generated(), ids=lambda g: g.id)
 def test_gold_labels_are_grounded_exactly(gold: GoldEmail) -> None:
     email = EmailText(gold.subject, gold.body, date.fromisoformat(gold.received_on))
     outcome = Extractor(FakeLLMClient([_oracle(gold)]), CAMP_REFS).run(email)
@@ -304,7 +304,7 @@ def test_quote_first_metric_counts_fields_only() -> None:
     from holidayops_core.extraction.extractor import ExtractionOutcome
     from holidayops_core.extraction.schema import ExtractionResult
 
-    gold = generate()[0]
+    gold = fixtures.generated()[0]
     health_only = ExtractionResult(model="m", key_order_issues=["health[0]"])
     field_too = ExtractionResult(model="m", key_order_issues=["adults", "health[0]"])
     assert score_email(gold, ExtractionOutcome(gold.source, health_only)).quote_first

@@ -175,7 +175,7 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `zoho-auth`, `zoho-check` | Zoho CRM OAuth setup and read-only check (see below) |
 | `clean` | Remove this project's containers, volumes, built images and caches (nothing outside the repo) |
 | `disk` | `docker system df` |
-| `gen-emails` | Generate the 240 synthetic multilingual emails with gold labels and quotes (JSONL) |
+| `gen-emails` | Generate new synthetic multilingual emails with gold labels and quotes (JSONL); the benchmark reads the frozen fixtures in `evaluation/datasets/` |
 | `review-sheet` | Write `evaluation/review_sheet.csv`: 40 emails to grade by hand |
 | `mem` | RAM, commit, free disk and top processes; run before and after heavy steps |
 | `bench-llm [args]` | Heavy: model benchmark on native Ollama (`bench`, `validate`, `--offline` to replay cassettes), memory readings before/after |
