@@ -65,6 +65,7 @@ class EmailScore:
     latency_ms: int
     health_discarded: int = 0  # items the health post-filter set aside
     health_discarded_gold: int = 0  # ... that overlapped a real (gold) item: the filter's cost
+    quote_first: bool = True  # the model wrote every quote before its value
 
 
 def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
@@ -118,6 +119,7 @@ def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
         latency_ms=result.latency_ms,
         health_discarded=len(result.discarded_health),
         health_discarded_gold=discarded_gold,
+        quote_first=not result.key_order_issues,
     )
 
 
@@ -150,6 +152,7 @@ class Summary:
     per_language: dict[str, float | None] = field(default_factory=dict)
     health_discarded: int = 0
     health_discarded_gold: int = 0
+    quote_first_rate: float | None = None
 
 
 def summarise(scores: Sequence[EmailScore]) -> Summary:
@@ -189,6 +192,10 @@ def summarise(scores: Sequence[EmailScore]) -> Summary:
         per_language=per_language,
         health_discarded=sum(s.health_discarded for s in scores),
         health_discarded_gold=sum(s.health_discarded_gold for s in scores),
+        quote_first_rate=_ratio(
+            sum(s.quote_first for s in scores if not s.failed),
+            sum(1 for s in scores if not s.failed),
+        ),
     )
 
 

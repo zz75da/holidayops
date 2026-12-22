@@ -48,3 +48,23 @@ own quote (e.g. `adults: 3` quoted as "two adults"); 0 when the quote is missing
 
 + Every field is traceable to the text; misalignments are measurable in the evaluation.
 - Fuzzy matching can accept a paraphrase: the threshold is reported with its error rate.
+
+## Amendment 2026-12-22: generate the evidence before the value (hypothesis)
+
+Observation from three live runs of qwen3:4b-instruct-2507 on the same 10 dev emails:
+
+- prompt `.3` (both keys required, nullable): Ollama emitted `"quote"` before `"value"` in every
+  field (its grammar orders required keys alphabetically); field accuracy 91.2 %;
+- prompt `.4` (an `anyOf` with an "absent" branch needing only `value`): the model opened every
+  field with `"value"` and chose `null` for all of them; field accuracy 38.8 % (log #31).
+
+**Hypothesis:** with constrained decoding the model commits to tokens left to right. Writing the
+quote first makes it locate the evidence before it states the value, so the value is read from
+the copied span; writing the value first lets it commit to a value (or to `null`) before
+looking. Prompt `.5` therefore lists `quote` first in the schema, shows it first in the prompt
+examples, and checks the order Ollama actually returned (`quote_order_issues`, reported as
+"Quote before value").
+
+This is a hypothesis, not a result: `.3` and `.4` differ in more than key order. A clean
+ablation (`.5` with value first, all else equal) is noted for later; it is not run while `.5`
+quote-first reaches the `.3` accuracy.

@@ -233,32 +233,47 @@ def test_ood_gold_labels_are_grounded_exactly(gold: GoldEmail) -> None:
             assert "quote_not_found" not in field.issues
 
 
-def test_schema_forces_a_quote_for_every_given_value() -> None:
+def test_schema_requires_both_keys_quote_first() -> None:
     from safariops_core.extraction.schema import LLMExtraction
 
     schema = LLMExtraction.model_json_schema()
     defs = schema["$defs"]
     assert set(schema["required"]) == set(json.loads(_answer()))
     for name in ("LLMText", "LLMInt", "LLMCategory"):
-        assert defs[name]["required"] == ["value", "quote"]
-        assert defs[name]["properties"]["quote"] == {
-            "minLength": 1,
-            "title": "Quote",
-            "type": "string",
-        }
-        assert defs[name]["properties"]["value"].get("type") != "null"
-    # The only way to skip a quote is to say the field is absent.
-    assert defs["LLMAbsent"]["required"] == ["value"]
-    assert defs["LLMAbsent"]["properties"]["value"]["type"] == "null"
-    for field in ("category", "client_name", "adults", "dossier_reference"):
-        assert len(schema["properties"][field]["anyOf"]) == 2
-    assert "quote" in defs["LLMHealthItem"]["required"]
+        # Both required (nullable), quote first; no "absent" branch the model could hide in.
+        assert defs[name]["required"] == ["quote", "value"]
+        assert list(defs[name]["properties"]) == ["quote", "value"]
+        assert "anyOf" not in json.dumps(schema["properties"]["client_name"])
+    assert defs["LLMHealthItem"]["required"][0] == "quote"
+    assert "LLMAbsent" not in defs
 
 
-def test_absent_field_needs_no_quote() -> None:
-    result = _run(_answer(dossier_reference={"value": None})).result
+def test_absent_field_is_quote_null_value_null() -> None:
+    result = _run(_answer(dossier_reference={"quote": None, "value": None})).result
     assert result.ok and result.attempts == 1
     assert result.field("dossier_reference").confidence is None
+
+
+def test_key_order_is_checked_on_the_returned_text() -> None:
+    from safariops_core.extraction.extractor import quote_order_issues
+
+    good = json.dumps(
+        {
+            "adults": {"quote": "two adults", "value": 2},
+            "health": [{"quote": "q", "kind": "allergy"}],
+        }
+    )
+    bad = json.dumps(
+        {
+            "adults": {"value": 2, "quote": "two adults"},
+            "health": [{"kind": "allergy", "quote": "q"}],
+        }
+    )
+    assert quote_order_issues(good) == []
+    assert quote_order_issues(bad) == ["adults", "health[0]"]
+    assert quote_order_issues("not json") == []
+    # The fixture answer writes value first: recorded on the result, not an error.
+    assert "category" in _run(_answer()).result.key_order_issues
 
 
 def test_given_value_with_null_quote_is_re_asked() -> None:

@@ -8,9 +8,9 @@ Two layers:
   every value with its quote, code-point offsets, match kind and confidence.
 """
 
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from safariops_core.domain.enums import HealthKind, RequestCategory, Severity
 from safariops_core.extraction.alignment import MatchKind
@@ -31,53 +31,53 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
-# Each field is EITHER absent ({"value": null}, no quote needed) OR given with a non-empty
-# quote. The quote is required in the given branch: Ollama's schema-constrained decoding only
-# forces required keys, and with an optional quote the model skipped grounding altogether
-# (validation log #24). A value without a quote is therefore impossible, not just flagged.
-class LLMAbsent(_Strict):
-    value: None
-    quote: None = None  # tolerated if the model writes it, never needed
+# Every key is *required* (nullable): Ollama's schema-constrained decoding only forces
+# required keys, and an optional quote let the model skip grounding (validation log #24).
+# There is no "absent" branch without a quote: offered one, the model declared every field
+# absent (schema v4, log #31). "quote" comes before "value" so the evidence is generated
+# before the value (ADR 008); a value without a quote is re-asked, then fails (R000).
+class _Quoted(_Strict):
+    @model_validator(mode="after")
+    def _value_needs_quote(self) -> Self:
+        value = getattr(self, "value", None)
+        quote = getattr(self, "quote", None)
+        if value is not None and not (quote and quote.strip()):
+            raise ValueError("a value needs its exact quote from the email")
+        return self
 
 
-class LLMText(_Strict):
-    value: str
-    quote: str = Field(min_length=1)
+class LLMText(_Quoted):
+    quote: str | None
+    value: str | None
 
 
-class LLMInt(_Strict):
-    value: int = Field(ge=0, le=60)
-    quote: str = Field(min_length=1)
+class LLMInt(_Quoted):
+    quote: str | None
+    value: int | None = Field(ge=0, le=60)
 
 
-class LLMCategory(_Strict):
-    value: RequestCategory
-    quote: str = Field(min_length=1)
-
-
-TextField = LLMAbsent | LLMText
-IntField = LLMAbsent | LLMInt
-CategoryField = LLMAbsent | LLMCategory
+class LLMCategory(_Quoted):
+    quote: str | None
+    value: RequestCategory | None
 
 
 class LLMHealthItem(_Strict):
+    quote: str = Field(min_length=1)  # a health item without evidence is not accepted
     kind: HealthKind
     label: str = Field(min_length=1, max_length=120)
     severity: Severity
     traveller: str | None
-    quote: str = Field(min_length=1)  # a health item without evidence is not accepted
 
 
 class LLMExtraction(_Strict):
-    # Every key required: the model always says something about every field.
-    category: CategoryField
-    client_name: TextField
-    camp_code: TextField
-    check_in: TextField
-    check_out: TextField
-    adults: IntField
-    children: IntField
-    dossier_reference: TextField
+    category: LLMCategory
+    client_name: LLMText
+    camp_code: LLMText
+    check_in: LLMText
+    check_out: LLMText
+    adults: LLMInt
+    children: LLMInt
+    dossier_reference: LLMText
     health: list[LLMHealthItem] = Field(max_length=12)
 
 
@@ -124,6 +124,8 @@ class ExtractionResult(BaseModel):
     fields: dict[str, FieldResult] = Field(default_factory=dict)
     health: list[HealthItemResult] = Field(default_factory=list)
     discarded_health: list[DiscardedHealthItem] = Field(default_factory=list)
+    # Fields where the model wrote the value before its quote (expected: quote first).
+    key_order_issues: list[str] = Field(default_factory=list)
 
     def field(self, name: str) -> FieldResult:
         return self.fields.get(name) or FieldResult()

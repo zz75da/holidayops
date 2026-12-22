@@ -64,9 +64,10 @@ so CI replays offline; when a live run sees a new digest the old cassette moves 
 
 ## Amendment 2026-12-22: schema v4 and context size
 
-- **Quote only for given values.** Each field is `{"value": null}` or `{"value": ..., "quote":
-  "<non-empty>"}` (an `anyOf` in the schema). The grammar makes a value without a quote
-  impossible instead of merely flagged, and absent fields cost no quote tokens.
+- **Quote only for given values (prompt `.4`): rejected.** An `anyOf` with an "absent" branch
+  needing no quote let the model declare every field absent (accuracy 38.8 %, log #31).
+  Prompt `.5` keeps the `.3` shape (both keys required, nullable), puts `quote` before
+  `value`, and enforces "no value without a quote" in validation: re-asked once, then R000.
 - **Shorter output.** Quotes of 15 words at most and compact single-line JSON (baseline-v3
   answers carried about 180 characters of indentation each).
 - **`num_ctx` 2048.** baseline-v3 used 515-624 prompt and 214-337 answer tokens; the longest
@@ -75,4 +76,4 @@ so CI replays offline; when a live run sees a new digest the old cassette moves 
   may come from a prompt Ollama truncated silently (losing the untrusted-email rules).
 - **Health post-filter** after grounding (see `evaluation/README.md`), not a prompt change.
 
-Prompt version `2026-12-22.4`; the three models are compared on this version only.
+Prompt version `2026-12-22.5`; the three models are compared on this version only.

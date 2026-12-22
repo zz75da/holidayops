@@ -154,8 +154,7 @@ def run_model(
     guard("before")
     try:
         if ollama is not None:
-            ollama.load()
-            vram = _vram(model, base_url)
+            ollama.load()  # with the requests' num_ctx, so the first request does not reload
         guard("model loaded")
         for split, emails in splits.items():
             outcomes[split], scores[split] = [], []
@@ -163,6 +162,9 @@ def run_model(
                 outcome = extractor.run(email_text(gold))
                 outcomes[split].append(outcome)
                 scores[split].append(score_email(gold, outcome))
+                if ollama is not None and vram is None:
+                    # Read after a real request: the placement Ollama settled on (GPU share).
+                    vram = _vram(model, base_url)
                 ms = outcome.result.latency_ms
                 progress(f"{model} {split} {i}/{len(emails)} {ms} ms ok={outcome.result.ok}")
                 guard(f"{split} {i}")
@@ -211,9 +213,9 @@ def _memory_text(memory: dict[str, float] | None) -> str:
 def _summary_table(runs: Sequence[ModelRun], split: str) -> list[str]:
     lines = [
         "| Model | Field accuracy | Health recall | Allergy recall | Health FP items "
-        "| FP emails | Set aside by filter (real) | Invalid JSON (1st try) | Failures "
-        "| Latency p50 / p95 | VRAM | Host: min free RAM / max commit |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| FP emails | Set aside by filter (real) | Quote before value | Invalid JSON (1st try) "
+        "| Failures | Latency p50 / p95 | VRAM | Host: min free RAM / max commit |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for run in runs:
         s = run.summaries[split]
@@ -221,7 +223,7 @@ def _summary_table(runs: Sequence[ModelRun], split: str) -> list[str]:
             f"| `{run.model}` | {_pct(s.field_accuracy)} | {_pct(s.health_recall)} "
             f"| {_pct(s.allergy_recall)} | {s.health_false_positives} "
             f"| {_pct(s.health_fp_emails)} | {s.health_discarded} ({s.health_discarded_gold}) "
-            f"| {_pct(s.invalid_json_rate)} "
+            f"| {_pct(s.quote_first_rate)} | {_pct(s.invalid_json_rate)} "
             f"| {_pct(s.failure_rate)} | {s.latency_p50_ms / 1000:.1f} s / "
             f"{s.latency_p95_ms / 1000:.1f} s | {_vram_text(run.vram)} "
             f"| {_memory_text(run.memory)} |"
@@ -324,6 +326,9 @@ def bench_report(runs: Sequence[ModelRun], winner: str | None, hardware: str) ->
         "- Set aside by filter (real): health items the deterministic post-filter set aside "
         '(quote not in the email, placeholder, "no allergies"); in brackets, those that '
         "overlapped a real item, i.e. recall the filter cost. They stay visible to the reviewer.",
+        "- Quote before value: share of answers where every field's quote came before its value "
+        "(the schema order; the evidence is generated first, ADR 008).",
+        "- VRAM: read after the first email (model loaded with the requests' num_ctx).",
         "- Invalid JSON: the first answer failed schema validation and was re-asked once.",
         "- Numbers are specific to this synthetic data set and this GPU.",
     ]
