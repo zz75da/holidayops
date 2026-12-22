@@ -1,4 +1,20 @@
 {
+  "gemma4:e2b": {
+    "dev": {
+      "live_emails": 10,
+      "memory": {
+        "max_commit_share": 0.34,
+        "min_free_ram_gb": 4.08,
+        "readings": 12
+      },
+      "prompt_version": "2026-12-22.6",
+      "vram": {
+        "gpu_share": 1.0,
+        "size_gb": 0.32,
+        "vram_gb": 0.32
+      }
+    }
+  },
   "phi4-mini:3.8b-q4_K_M": {
     "dev": {
       "live_emails": 10,
@@ -33,11 +49,11 @@
     "adversarial": {
       "live_emails": 14,
       "memory": {
-        "max_commit_share": 0.32,
-        "min_free_ram_gb": 2.65,
+        "max_commit_share": 0.323,
+        "min_free_ram_gb": 4.45,
         "readings": 16
       },
-      "prompt_version": "2026-12-22.5",
+      "prompt_version": "2026-12-22.6",
       "vram": {
         "gpu_share": 0.722,
         "size_gb": 3.23,

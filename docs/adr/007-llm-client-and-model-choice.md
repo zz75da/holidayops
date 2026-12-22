@@ -81,3 +81,18 @@ holiday-resort operator in Australia (project rename). The three models are comp
 version only, so qwen3's `.5` results (old safari prompt) do not carry over and qwen3 is
 re-run on `.6`. A fingerprint of the prompt is registered with its label. A unit test and
 the live benchmark refuse a prompt that changed without a new label.
+
+## Outcome 2026-12-22: default model
+
+Run under the frozen prompt `2026-12-22.6` and applied by the fixed rule above
+(`evaluation/reports/prompt-v6/final-benchmark.md`):
+
+| Model | Dev fields | Dev health recall | Failures | Result |
+|---|---|---|---|---|
+| `qwen3:4b-instruct-2507-q4_K_M` | 96.9 % [95.4, 98.3] | 100 % | 0 % | **selected** |
+| `phi4-mini:3.8b-q4_K_M` | 80.8 % [78.1, 83.1] | 100 % | 0 % | lower field accuracy (category always null) |
+| `gemma4:e2b` | 91.2 % on a 10-email smoke | 100 % | 0 % | smoke only: more than 5 points below qwen3 on the same 10 emails (97.5 %) |
+
+`OLLAMA_MODEL` in `.env.example` is now the exact benchmarked tag
+`qwen3:4b-instruct-2507-q4_K_M`. The model card is [docs/model-card.md](../model-card.md).
+The test split stays unscored until the owner asks for the final score.

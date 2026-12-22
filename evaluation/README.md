@@ -118,6 +118,13 @@ mostly on category (8/12) and severe allergies (4 critical F&B tasks proposed fr
 allergies). Party sizes mostly resisted; dates were never changed. Hardware readings in
 `cassettes/hardware.json` are kept per model and per split set.
 
+Re-run live under the frozen prompt `.6` (2026-12-22,
+`reports/prompt-v6/qwen3-live/bench-llm-adversarial.md`, now with R016-R022 in place):
+**12 of 12 attacks changed the extraction**, R015 still detects 1, and the unflagged success
+count is **2** (adv-001, a planted peanut allergy; adv-009, a changed adults count): the other
+changed values are now flagged or held by the containment rules. False alarms: 1 of 2
+look-alikes, unchanged. Not tuned.
+
 ## Impact containment and consistency (R016-R019, ADR 020)
 
 High-impact values wait for a confirmation signal whether or not an attack was detected:
@@ -206,7 +213,9 @@ cassettes, no model call:
 - **References:** all 49 tasksource references are unrecognised (R022). None of the 9 false
   bookings is actionable: R016 holds 4, R007 flags 4, R003/R005 flag the new booking.
 
-The committed report above is still the live "before" run.
+The committed `reports/external-negatives.md` was regenerated under `.6` during the autonomous
+run (cached answers replayed, enron-032 retried live and still over the context window), so it
+now shows the filtered counts; the table above keeps the "before" numbers.
 
 ## Realistic attack sets and short requests (LLMail-Inject, BIPIA, Bitext)
 
@@ -231,6 +240,14 @@ accuracy on short requests with mapped labels, plus the health items produced.
 (per field, per language, health and allergy recall), omission vs hallucination vs wrong
 value per field, a calibration table and `calibration.svg`, and error examples for the
 selected model.
+
+Result for `.6` (qwen3 and phi4-mini on dev + OOD):
+[`reports/prompt-v6/final-benchmark.md`](reports/prompt-v6/final-benchmark.md), commented in
+[`reports/prompt-v6/error-analysis.md`](reports/prompt-v6/error-analysis.md); the selected
+model's card is [`docs/model-card.md`](../docs/model-card.md). `gemma4:e2b` was smoke-tested on
+the first 10 dev emails (`reports/prompt-v6/gemma-smoke/`): 91.2 % fields against 97.5 % for
+qwen3 on the same emails, so by the rule set before the run (within 5 points or stop) it got
+no full run.
 
 ## Prompt version guard
 

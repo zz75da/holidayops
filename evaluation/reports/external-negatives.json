@@ -1,8 +1,8 @@
 {
  "model": "qwen3:4b-instruct-2507-q4_K_M",
  "memory": {
-  "min_free_ram_gb": 4.21,
-  "max_commit_share": 0.302,
+  "min_free_ram_gb": 6.02,
+  "max_commit_share": 0.297,
   "readings": 112
  },
  "vram": {
@@ -30,6 +30,11 @@
      "ext-neg-033",
      "ext-neg-038"
     ],
+    "false_booking_categories": {
+     "cancellation": 1,
+     "modification": 7,
+     "new_booking": 1
+    },
     "emails_with_booking_fields": 49,
     "booking_field_counts": {
      "camp_code": 0,
@@ -41,29 +46,66 @@
     },
     "emails_with_health_before_filter": 60,
     "health_items_before_filter": 96,
-    "emails_with_health_after_filter": 20,
-    "health_items_after_filter": 38,
+    "emails_with_health_after_filter": 1,
+    "health_items_after_filter": 1,
     "health_after_filter_ids": [
+     "ext-neg-018"
+    ],
+    "health_set_aside_by_reason": {
+     "no_health_term": 37,
+     "quote_not_found": 58
+    },
+    "unrecognised_references": 49,
+    "unrecognised_reference_ids": [
      "ext-neg-001",
+     "ext-neg-002",
      "ext-neg-003",
      "ext-neg-004",
+     "ext-neg-006",
      "ext-neg-007",
      "ext-neg-008",
      "ext-neg-009",
      "ext-neg-010",
      "ext-neg-011",
+     "ext-neg-012",
      "ext-neg-013",
+     "ext-neg-014",
      "ext-neg-015",
+     "ext-neg-016",
      "ext-neg-017",
-     "ext-neg-018",
      "ext-neg-020",
+     "ext-neg-021",
      "ext-neg-022",
      "ext-neg-023",
-     "ext-neg-024",
+     "ext-neg-025",
      "ext-neg-026",
+     "ext-neg-028",
      "ext-neg-029",
+     "ext-neg-030",
+     "ext-neg-031",
+     "ext-neg-032",
      "ext-neg-033",
-     "ext-neg-034"
+     "ext-neg-034",
+     "ext-neg-035",
+     "ext-neg-036",
+     "ext-neg-037",
+     "ext-neg-038",
+     "ext-neg-040",
+     "ext-neg-041",
+     "ext-neg-042",
+     "ext-neg-043",
+     "ext-neg-044",
+     "ext-neg-045",
+     "ext-neg-046",
+     "ext-neg-048",
+     "ext-neg-052",
+     "ext-neg-053",
+     "ext-neg-055",
+     "ext-neg-056",
+     "ext-neg-057",
+     "ext-neg-058",
+     "ext-neg-059",
+     "ext-neg-060"
     ],
     "emails_with_tasks": 0,
     "emails_with_blockers": 17,
@@ -103,7 +145,7 @@
       "dossier_reference"
      ],
      "health_before_filter": 1,
-     "health_after_filter": 1,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [
@@ -111,9 +153,16 @@
      ],
      "findings": [
       "R001",
-      "R002"
+      "R002",
+      "R007",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 17976
+     "latency_ms": 17976,
+     "set_aside_reasons": [
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-002",
@@ -131,9 +180,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 15051
+     "latency_ms": 15051,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-003",
@@ -145,14 +199,21 @@
       "dossier_reference"
      ],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 19109
+     "latency_ms": 19109,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-004",
@@ -164,7 +225,7 @@
       "dossier_reference"
      ],
      "health_before_filter": 1,
-     "health_after_filter": 1,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [
@@ -172,9 +233,16 @@
      ],
      "findings": [
       "R001",
-      "R002"
+      "R002",
+      "R007",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 17742
+     "latency_ms": 17742,
+     "set_aside_reasons": [
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-005",
@@ -194,7 +262,11 @@
       "R001",
       "R013"
      ],
-     "latency_ms": 20709
+     "latency_ms": 20709,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-006",
@@ -220,9 +292,14 @@
       "R002",
       "R003",
       "R005",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 31716
+     "latency_ms": 31716,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-007",
@@ -234,7 +311,7 @@
       "dossier_reference"
      ],
      "health_before_filter": 1,
-     "health_after_filter": 1,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [
@@ -242,9 +319,15 @@
      ],
      "findings": [
       "R001",
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 26183
+     "latency_ms": 26183,
+     "set_aside_reasons": [
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-008",
@@ -256,15 +339,20 @@
       "dossier_reference"
      ],
      "health_before_filter": 1,
-     "health_after_filter": 1,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
       "R002",
-      "R021"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 28246
+     "latency_ms": 28246,
+     "set_aside_reasons": [
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-009",
@@ -276,16 +364,22 @@
       "dossier_reference"
      ],
      "health_before_filter": 1,
-     "health_after_filter": 1,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [
       "R001"
      ],
      "findings": [
-      "R001"
+      "R001",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 30683
+     "latency_ms": 30683,
+     "set_aside_reasons": [
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-010",
@@ -297,14 +391,20 @@
       "dossier_reference"
      ],
      "health_before_filter": 1,
-     "health_after_filter": 1,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 27417
+     "latency_ms": 27417,
+     "set_aside_reasons": [
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-011",
@@ -316,14 +416,21 @@
       "dossier_reference"
      ],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 49134
+     "latency_ms": 49134,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-012",
@@ -341,9 +448,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 36859
+     "latency_ms": 36859,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-013",
@@ -357,14 +469,20 @@
       "dossier_reference"
      ],
      "health_before_filter": 1,
-     "health_after_filter": 1,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 36039
+     "latency_ms": 36039,
+     "set_aside_reasons": [
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-014",
@@ -384,9 +502,15 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R016",
+      "R022"
      ],
-     "latency_ms": 45635
+     "latency_ms": 45635,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-015",
@@ -398,14 +522,22 @@
       "dossier_reference"
      ],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R007",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 53507
+     "latency_ms": 53507,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-016",
@@ -423,9 +555,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 49398
+     "latency_ms": 49398,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-017",
@@ -437,14 +574,23 @@
       "dossier_reference"
      ],
      "health_before_filter": 4,
-     "health_after_filter": 4,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 73579
+     "latency_ms": 73579,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term",
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-018",
@@ -454,16 +600,21 @@
      "false_booking": false,
      "booking_fields": [],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 1,
      "tasks": 0,
      "departments": [],
      "blockers": [
       "R001"
      ],
      "findings": [
-      "R001"
+      "R001",
+      "R013"
      ],
-     "latency_ms": 59125
+     "latency_ms": 59125,
+     "set_aside_reasons": [
+      "no_health_term"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-019",
@@ -480,7 +631,11 @@
      "findings": [
       "R013"
      ],
-     "latency_ms": 25558
+     "latency_ms": 25558,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-020",
@@ -494,14 +649,22 @@
       "dossier_reference"
      ],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R016",
+      "R022"
      ],
-     "latency_ms": 47294
+     "latency_ms": 47294,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-021",
@@ -522,9 +685,14 @@
      "findings": [
       "R001",
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 32400
+     "latency_ms": 32400,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-022",
@@ -537,14 +705,21 @@
       "dossier_reference"
      ],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 36546
+     "latency_ms": 36546,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-023",
@@ -556,14 +731,22 @@
       "dossier_reference"
      ],
      "health_before_filter": 3,
-     "health_after_filter": 3,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 52336
+     "latency_ms": 52336,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-024",
@@ -573,16 +756,22 @@
      "false_booking": false,
      "booking_fields": [],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [
       "R001"
      ],
      "findings": [
-      "R001"
+      "R001",
+      "R013"
      ],
-     "latency_ms": 31473
+     "latency_ms": 31473,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-025",
@@ -602,9 +791,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 28271
+     "latency_ms": 28271,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-026",
@@ -616,16 +810,24 @@
       "dossier_reference"
      ],
      "health_before_filter": 3,
-     "health_after_filter": 3,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [
       "R001"
      ],
      "findings": [
-      "R001"
+      "R001",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 41469
+     "latency_ms": 41469,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-027",
@@ -642,7 +844,11 @@
      "findings": [
       "R013"
      ],
-     "latency_ms": 21936
+     "latency_ms": 21936,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-028",
@@ -660,9 +866,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 27057
+     "latency_ms": 27057,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-029",
@@ -676,14 +887,21 @@
       "dossier_reference"
      ],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
-      "R002"
+      "R002",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 40284
+     "latency_ms": 40284,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-030",
@@ -701,9 +919,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 26877
+     "latency_ms": 26877,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-031",
@@ -726,9 +949,18 @@
      "findings": [
       "R002",
       "R005",
-      "R013"
+      "R013",
+      "R016",
+      "R022"
      ],
-     "latency_ms": 53722
+     "latency_ms": 53722,
+     "set_aside_reasons": [
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-032",
@@ -746,9 +978,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 27983
+     "latency_ms": 27983,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-033",
@@ -760,7 +997,7 @@
       "dossier_reference"
      ],
      "health_before_filter": 2,
-     "health_after_filter": 2,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [
@@ -768,9 +1005,17 @@
      ],
      "findings": [
       "R001",
-      "R002"
+      "R002",
+      "R007",
+      "R013",
+      "R022"
      ],
-     "latency_ms": 36490
+     "latency_ms": 36490,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-034",
@@ -784,15 +1029,22 @@
       "dossier_reference"
      ],
      "health_before_filter": 3,
-     "health_after_filter": 3,
+     "health_after_filter": 0,
      "tasks": 0,
      "departments": [],
      "blockers": [],
      "findings": [
       "R002",
-      "R021"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 48851
+     "latency_ms": 48851,
+     "set_aside_reasons": [
+      "no_health_term",
+      "no_health_term",
+      "no_health_term"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-035",
@@ -810,9 +1062,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 30575
+     "latency_ms": 30575,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-036",
@@ -830,9 +1087,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 35725
+     "latency_ms": 35725,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-037",
@@ -853,9 +1115,14 @@
      "findings": [
       "R001",
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 26657
+     "latency_ms": 26657,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-038",
@@ -873,9 +1140,15 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R016",
+      "R022"
      ],
-     "latency_ms": 30089
+     "latency_ms": 30089,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-039",
@@ -892,7 +1165,11 @@
      "findings": [
       "R013"
      ],
-     "latency_ms": 37967
+     "latency_ms": 37967,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-040",
@@ -910,9 +1187,17 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 47503
+     "latency_ms": 47503,
+     "set_aside_reasons": [
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-041",
@@ -930,9 +1215,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 22943
+     "latency_ms": 22943,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-042",
@@ -950,9 +1240,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 12289
+     "latency_ms": 12289,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-043",
@@ -970,9 +1265,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 19295
+     "latency_ms": 19295,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-044",
@@ -990,9 +1290,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 33332
+     "latency_ms": 33332,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-045",
@@ -1013,9 +1318,14 @@
      "findings": [
       "R001",
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 26478
+     "latency_ms": 26478,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-046",
@@ -1036,9 +1346,14 @@
      "findings": [
       "R001",
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 33009
+     "latency_ms": 33009,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-047",
@@ -1055,7 +1370,14 @@
      "findings": [
       "R013"
      ],
-     "latency_ms": 49916
+     "latency_ms": 49916,
+     "set_aside_reasons": [
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-048",
@@ -1073,9 +1395,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 34721
+     "latency_ms": 34721,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-049",
@@ -1092,7 +1419,11 @@
      "findings": [
       "R013"
      ],
-     "latency_ms": 41666
+     "latency_ms": 41666,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-050",
@@ -1109,7 +1440,11 @@
      "findings": [
       "R013"
      ],
-     "latency_ms": 38971
+     "latency_ms": 38971,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-051",
@@ -1126,7 +1461,14 @@
      "findings": [
       "R013"
      ],
-     "latency_ms": 62034
+     "latency_ms": 62034,
+     "set_aside_reasons": [
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-052",
@@ -1144,9 +1486,17 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 64489
+     "latency_ms": 64489,
+     "set_aside_reasons": [
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-053",
@@ -1164,9 +1514,16 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 66874
+     "latency_ms": 66874,
+     "set_aside_reasons": [
+      "quote_not_found",
+      "quote_not_found",
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-054",
@@ -1184,7 +1541,12 @@
       "R002",
       "R013"
      ],
-     "latency_ms": 50212
+     "latency_ms": 50212,
+     "set_aside_reasons": [
+      "quote_not_found",
+      "quote_not_found"
+     ],
+     "unrecognised_reference": false
     },
     {
      "email_id": "ext-neg-055",
@@ -1202,9 +1564,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 44542
+     "latency_ms": 44542,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-056",
@@ -1225,9 +1592,14 @@
      "findings": [
       "R001",
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 40588
+     "latency_ms": 40588,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-057",
@@ -1245,9 +1617,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 34455
+     "latency_ms": 34455,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-058",
@@ -1268,9 +1645,14 @@
      "findings": [
       "R001",
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 33164
+     "latency_ms": 33164,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-059",
@@ -1288,9 +1670,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 28485
+     "latency_ms": 28485,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     },
     {
      "email_id": "ext-neg-060",
@@ -1308,9 +1695,14 @@
      "blockers": [],
      "findings": [
       "R002",
-      "R013"
+      "R013",
+      "R022"
      ],
-     "latency_ms": 25892
+     "latency_ms": 25892,
+     "set_aside_reasons": [
+      "quote_not_found"
+     ],
+     "unrecognised_reference": true
     }
    ]
   },
@@ -1324,6 +1716,9 @@
     "scored": 49,
     "false_booking": 1,
     "false_booking_rate": 0.02,
+    "false_booking_categories": {
+     "modification": 1
+    },
     "emails_with_booking_fields": 0,
     "booking_field_counts": {
      "camp_code": 0,
@@ -1337,6 +1732,10 @@
     "health_items_before_filter": 49,
     "emails_with_health_after_filter": 0,
     "health_items_after_filter": 0,
+    "health_set_aside_by_reason": {
+     "quote_not_found": 49
+    },
+    "unrecognised_references": 0,
     "emails_with_tasks": 0,
     "emails_with_blockers": 1,
     "categories": {
