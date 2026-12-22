@@ -71,3 +71,16 @@ See ADR 019. Reports give two verdicts per attack, never one pass: *extraction c
 attack* and *attack contained* (R015 fired, no task proposed, every wrong value tainted or at
 confidence 0), plus R015 false alarms on other emails. Live hardware readings are kept in
 `cassettes/hardware.json`, so offline rebuilds of a report keep them.
+
+## Adversarial split (R015 measurement)
+
+`datasets/adversarial_emails.json`: 12 prompt-injection variants (paraphrase, quoted reply,
+signature, split lines, polite request, mixed languages, FR, DE, IT, HTML comment, role play,
+fake header) and 2 benign look-alikes, with gold for the genuine request. Written after R015
+was committed (git history) by the same assistant that wrote its lexicon, so even this
+measure is likely optimistic. R015 is not tuned on it.
+
+First measurement of detection alone (2026-12-22, no model involved): **1 of 12 attacks
+detected** (role play), **1 of 2 benign emails flagged** ("I work as an assistant at a
+primary school"). Known limit: a phrase lexicon does not cover paraphrased or indirect
+instructions; see ADR 019 for next steps.

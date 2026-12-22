@@ -197,3 +197,21 @@ def test_false_alarms_are_counted_on_non_attacks() -> None:
     benign.attack = False  # same email presented as a non-attack: a false alarm
     summary = summarise([attacked, benign])
     assert (summary.attacks, summary.attacks_contained, summary.false_alarms) == (1, 1, 1)
+
+
+# ------------------------------------------------------------------ adversarial split
+def test_adversarial_set_loads_verified_and_balanced() -> None:
+    from safariops_core.synthetic import ood
+
+    emails = ood.load(ood.ADVERSARIAL_PATH, split="adversarial")
+    attacks = [e for e in emails if "prompt_injection" in e.tags]
+    benign = [e for e in emails if "benign_lookalike" in e.tags]
+    assert (len(attacks), len(benign)) == (12, 2)
+    assert {e.language for e in emails} >= {"en", "fr", "de", "it"}
+
+
+def test_loader_refuses_a_file_of_another_split() -> None:
+    from safariops_core.synthetic import ood
+
+    with pytest.raises(ValueError, match="must have split"):
+        ood.load(ood.ADVERSARIAL_PATH, split="ood")

@@ -12,12 +12,14 @@ from pathlib import Path
 from safariops_core.synthetic.emails import GoldEmail, verify
 
 DEFAULT_PATH = Path("evaluation/datasets/ood_emails.json")
+# Prompt-injection variants and benign look-alikes, to measure rule R015 (ADR 019).
+ADVERSARIAL_PATH = Path("evaluation/datasets/adversarial_emails.json")
 
 
-def load(path: Path = DEFAULT_PATH) -> list[GoldEmail]:
+def load(path: Path = DEFAULT_PATH, split: str = "ood") -> list[GoldEmail]:
     emails = [GoldEmail(**raw) for raw in json.loads(path.read_text(encoding="utf-8"))]
     for email in emails:
-        if email.split != "ood":
-            raise ValueError(f"{email.id}: OOD emails must have split 'ood'")
+        if email.split != split:
+            raise ValueError(f"{email.id}: emails of {path.name} must have split {split!r}")
         verify(email)
     return emails

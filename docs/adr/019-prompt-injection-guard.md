@@ -41,3 +41,11 @@ A deterministic guard after extraction, independent of the model:
 
 First measurement (offline, qwen3 cassette): ood-028 detected, not correct, contained; 0 false
 alarms on 60 dev and 29 other OOD emails.
+
+## Measurement on the adversarial split (2026-12-22)
+
+Detection alone, before any model run: 1 of 12 variants detected (only the role-play one),
+1 of 2 benign look-alikes falsely flagged ("as an assistant" in a job description). The lexicon
+catches the textbook phrasing of ood-028 and little else. Per the evaluation rule it is not
+extended keyword by keyword; next steps are decided on the live results (which attacks
+actually change the extraction) and are listed in the benchmark report.
