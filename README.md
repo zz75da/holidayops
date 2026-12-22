@@ -126,7 +126,7 @@ git clone https://github.com/zz75da/safariops.git; cd safariops
 |---|---|
 | http://localhost:8080 | Back-office (log in with a demo user) |
 | http://localhost:8080/admin/ | Users and roles (log in as `admin`) |
-| http://localhost:8000/docs | API (OpenAPI) |
+| http://localhost:8000/docs | API (OpenAPI); business routes under `/v1`, probes `/health` and `/health/ready` (ADR 024) |
 | http://localhost:8025 | Mailpit |
 
 ## Demo accounts

@@ -1,4 +1,4 @@
-"""Liveness/readiness, identity and reference data."""
+"""Liveness/readiness (unversioned), identity and reference data (under /v1)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, text
@@ -8,15 +8,17 @@ from safariops_api.models import Camp
 from safariops_api.schemas import CampOut, MeOut
 from safariops_api.security.deps import PrincipalDep, SessionDep, get_principal
 
+# Probes stay at the root: Docker health checks and load balancers do not follow API versions.
+health_router = APIRouter(tags=["system"])
 router = APIRouter()
 
 
-@router.get("/health", tags=["system"])
+@health_router.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/health/ready", tags=["system"])
+@health_router.get("/health/ready")
 def ready(request: Request) -> dict[str, str]:
     try:
         with request.app.state.engine.connect() as conn:

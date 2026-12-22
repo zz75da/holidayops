@@ -1,11 +1,15 @@
 """FastAPI application factory."""
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from sqlalchemy import Engine
 
 from safariops_api.config import Settings, get_settings
 from safariops_api.db import make_engine, make_session_factory
 from safariops_api.routers import dossiers, purchasing, requests, stats, system, tasks
+
+# Every business route is versioned (ADR 024); only the health probes and the OpenAPI pages
+# (/docs, /redoc, /openapi.json) stay at the root.
+API_V1 = "/v1"
 
 
 def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:
@@ -20,8 +24,11 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.state.session_factory = make_session_factory(app.state.engine)
     app.state.jwt_public_key = settings.jwt_public_key()
 
+    app.include_router(system.health_router)
+    v1 = APIRouter(prefix=API_V1)
     for module in (system, requests, dossiers, tasks, stats, purchasing):
-        app.include_router(module.router)
+        v1.include_router(module.router)
+    app.include_router(v1)
     return app
 
 

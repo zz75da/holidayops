@@ -78,7 +78,7 @@ class TestMatrixEnforcement:
         self, client: TestClient, auth_headers: TokenFactory, ids: Ids, role: Role, scope: str
     ) -> None:
         expected = is_allowed(_principal(role, scope), Action.REQUEST_VIEW, camp=CAMP)
-        r = client.get(f"/requests/{ids.request}", headers=auth_headers(role, SCOPES[scope]))
+        r = client.get(f"/v1/requests/{ids.request}", headers=auth_headers(role, SCOPES[scope]))
         assert r.status_code == _status(expected)
 
     def test_request_validate(
@@ -86,7 +86,9 @@ class TestMatrixEnforcement:
     ) -> None:
         expected = is_allowed(_principal(role, scope), Action.REQUEST_VALIDATE, camp=CAMP)
         r = client.post(
-            f"/requests/{ids.request}/validate", json={}, headers=auth_headers(role, SCOPES[scope])
+            f"/v1/requests/{ids.request}/validate",
+            json={},
+            headers=auth_headers(role, SCOPES[scope]),
         )
         assert r.status_code == _status(expected)
 
@@ -94,7 +96,7 @@ class TestMatrixEnforcement:
         self, client: TestClient, auth_headers: TokenFactory, ids: Ids, role: Role, scope: str
     ) -> None:
         expected = is_allowed(_principal(role, scope), Action.DOSSIER_VIEW, camp=CAMP)
-        r = client.get(f"/dossiers/{ids.dossier}", headers=auth_headers(role, SCOPES[scope]))
+        r = client.get(f"/v1/dossiers/{ids.dossier}", headers=auth_headers(role, SCOPES[scope]))
         assert r.status_code == _status(expected)
 
     @pytest.mark.parametrize("department", [Department.FNB, Department.HOUSEKEEPING])
@@ -112,7 +114,7 @@ class TestMatrixEnforcement:
             _principal(role, scope), Action.TASK_UPDATE, camp=CAMP, department=department
         )
         r = client.patch(
-            f"/tasks/{task_id}",
+            f"/v1/tasks/{task_id}",
             json={"status": "in_progress"},
             headers=auth_headers(role, SCOPES[scope]),
         )
@@ -122,7 +124,7 @@ class TestMatrixEnforcement:
         self, client: TestClient, auth_headers: TokenFactory, role: Role, scope: str
     ) -> None:
         principal = _principal(role, scope)
-        r = client.get("/tasks", headers=auth_headers(role, SCOPES[scope]))
+        r = client.get("/v1/tasks", headers=auth_headers(role, SCOPES[scope]))
         assert r.status_code == _status(can(principal, Action.TASK_VIEW))
         for task in r.json() if r.status_code == 200 else []:
             assert is_allowed(
@@ -138,7 +140,7 @@ class TestMatrixEnforcement:
         principal = _principal(role, scope)
         today = date.today()
         r = client.get(
-            "/stats/headcounts",
+            "/v1/stats/headcounts",
             params={
                 "date_from": today.isoformat(),
                 "date_to": (today + timedelta(days=90)).isoformat(),
@@ -163,7 +165,9 @@ class TestMatrixEnforcement:
                 stay_end=ids.dossier_end,
                 today=date.today(),
             )
-        r = client.get(f"/dossiers/{ids.dossier}/health", headers=auth_headers(role, SCOPES[scope]))
+        r = client.get(
+            f"/v1/dossiers/{ids.dossier}/health", headers=auth_headers(role, SCOPES[scope])
+        )
         if view is HealthView.NONE:
             assert r.status_code == 403
             return

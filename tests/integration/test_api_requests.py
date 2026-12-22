@@ -47,7 +47,7 @@ def payload(message_id: str = "<new-1@example.org>", camp: str | None = "KOP") -
 def test_worker_creates_request_needing_review(
     client: TestClient, service_key: str, db: Session
 ) -> None:
-    r = client.post("/requests", json=payload(), headers={"X-API-Key": service_key})
+    r = client.post("/v1/requests", json=payload(), headers={"X-API-Key": service_key})
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["status"] == "needs_review"  # never auto-validated
@@ -70,7 +70,7 @@ def test_items_set_aside_by_the_filter_are_health_data_too(
     body["extraction"]["discarded_health"] = [
         {"kind": "allergy", "label": "nuts", "quote": "no nuts", "reason": "quote_not_found"}
     ]
-    r = client.post("/requests", json=body, headers={"X-API-Key": service_key})
+    r = client.post("/v1/requests", json=body, headers={"X-API-Key": service_key})
     assert r.status_code == 201, r.text
     stored = db.get(Request, r.json()["id"])
     assert stored is not None and "discarded_health" not in stored.extraction
@@ -81,12 +81,12 @@ def test_items_set_aside_by_the_filter_are_health_data_too(
 
 def test_duplicate_email_is_409(client: TestClient, service_key: str) -> None:
     headers = {"X-API-Key": service_key}
-    assert client.post("/requests", json=payload(), headers=headers).status_code == 201
-    assert client.post("/requests", json=payload(), headers=headers).status_code == 409
+    assert client.post("/v1/requests", json=payload(), headers=headers).status_code == 201
+    assert client.post("/v1/requests", json=payload(), headers=headers).status_code == 409
 
 
 def test_unknown_camp_is_422(client: TestClient, service_key: str) -> None:
-    r = client.post("/requests", json=payload(camp="XXX"), headers={"X-API-Key": service_key})
+    r = client.post("/v1/requests", json=payload(camp="XXX"), headers={"X-API-Key": service_key})
     assert r.status_code == 422
 
 
@@ -110,8 +110,8 @@ def test_health_and_body_visibility(
     sees_body: bool,
     health_view: str,
 ) -> None:
-    created = client.post("/requests", json=payload(), headers={"X-API-Key": service_key}).json()
-    r = client.get(f"/requests/{created['id']}", headers=auth_headers(role, camps))
+    created = client.post("/v1/requests", json=payload(), headers={"X-API-Key": service_key}).json()
+    r = client.get(f"/v1/requests/{created['id']}", headers=auth_headers(role, camps))
     assert r.status_code == 200
     body = r.json()
     assert body["health_view"] == health_view
@@ -132,24 +132,24 @@ def test_health_and_body_visibility(
 def test_list_is_scoped_by_camp(
     client: TestClient, service_key: str, auth_headers: TokenFactory
 ) -> None:
-    client.post("/requests", json=payload("<a@x>", "CRT"), headers={"X-API-Key": service_key})
-    client.post("/requests", json=payload("<b@x>", None), headers={"X-API-Key": service_key})
-    kop = client.get("/requests", headers=auth_headers(Role.FNB, ["KOP"])).json()
+    client.post("/v1/requests", json=payload("<a@x>", "CRT"), headers={"X-API-Key": service_key})
+    client.post("/v1/requests", json=payload("<b@x>", None), headers={"X-API-Key": service_key})
+    kop = client.get("/v1/requests", headers=auth_headers(Role.FNB, ["KOP"])).json()
     assert {r["camp_code"] for r in kop} == {"KOP"}  # no CRT, no unassigned
-    everything = client.get("/requests", headers=auth_headers(Role.RESERVATIONS)).json()
+    everything = client.get("/v1/requests", headers=auth_headers(Role.RESERVATIONS)).json()
     assert {"KOP", "CRT", None} <= {r["camp_code"] for r in everything}
 
 
 def test_validate_then_cannot_validate_twice(
     client: TestClient, service_key: str, db: Session, auth_headers: TokenFactory
 ) -> None:
-    created = client.post("/requests", json=payload(), headers={"X-API-Key": service_key}).json()
+    created = client.post("/v1/requests", json=payload(), headers={"X-API-Key": service_key}).json()
     headers = auth_headers(Role.RESERVATIONS, subject="resa")
-    r = client.post(f"/requests/{created['id']}/validate", json={"note": "ok"}, headers=headers)
+    r = client.post(f"/v1/requests/{created['id']}/validate", json={"note": "ok"}, headers=headers)
     assert r.status_code == 200
     assert r.json()["status"] == "validated"
     assert r.json()["reviewed_by"] == "resa"
-    again = client.post(f"/requests/{created['id']}/reject", json={}, headers=headers)
+    again = client.post(f"/v1/requests/{created['id']}/reject", json={}, headers=headers)
     assert again.status_code == 409
     events = [e for e in audit_events(db, "request.validated") if e.entity_id == created["id"]]
     assert len(events) == 1 and events[0].actor == "resa"
@@ -157,7 +157,7 @@ def test_validate_then_cannot_validate_twice(
 
 def test_status_filter(client: TestClient, auth_headers: TokenFactory, db: Session) -> None:
     r = client.get(
-        "/requests", params={"status": "needs_review"}, headers=auth_headers(Role.RESERVATIONS)
+        "/v1/requests", params={"status": "needs_review"}, headers=auth_headers(Role.RESERVATIONS)
     )
     assert r.status_code == 200
     ids = {row["id"] for row in r.json()}
@@ -169,6 +169,6 @@ def test_status_filter(client: TestClient, auth_headers: TokenFactory, db: Sessi
 
 def test_unknown_request_is_404(client: TestClient, auth_headers: TokenFactory) -> None:
     r = client.get(
-        "/requests/00000000-0000-0000-0000-000000000000", headers=auth_headers(Role.RESERVATIONS)
+        "/v1/requests/00000000-0000-0000-0000-000000000000", headers=auth_headers(Role.RESERVATIONS)
     )
     assert r.status_code == 404

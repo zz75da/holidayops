@@ -34,7 +34,7 @@ from safariops_core.domain.diet_counts import (
 from safariops_core.domain.enums import DietCode, DossierStatus, SegmentKind
 from safariops_core.permissions.actions import Action
 
-router = APIRouter(prefix="/v1/purchasing", tags=["purchasing"])
+router = APIRouter(prefix="/purchasing", tags=["purchasing"])
 
 _DIET_COUNT_PARAMS = {"camp_code", "week", "weeks"}
 

@@ -25,3 +25,4 @@
 | 021 | [Allergen and diet enrichment after extraction (R020, R021)](021-allergen-and-diet-enrichment.md) | Accepted (phase 2) |
 | 022 | [Retention of health and diet data (storage limitation)](022-health-data-retention.md) | Accepted (phase 2) |
 | 023 | [Column-level encryption of health and diet data at rest](023-health-data-encryption-at-rest.md) | **Proposed**: awaiting the owner's decision |
+| 024 | [URL versioning of the business API (`/v1`)](024-api-versioning.md) | Accepted (phase 2) |

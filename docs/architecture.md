@@ -55,7 +55,7 @@ sequenceDiagram
   participant P as PostgreSQL
   U->>D: POST /tasks/{id}/advance (session + CSRF, HTMX)
   D->>D: require_action(task.update)
-  D->>A: PATCH /tasks/{id} Authorization: Bearer <RS256 JWT, 10 min>
+  D->>A: PATCH /v1/tasks/{id} Authorization: Bearer <RS256 JWT, 10 min>
   A->>A: verify JWT (public key) -> Principal(role, camps)
   A->>P: load task (api_owner)
   A->>A: is_allowed(task.update, camp=KOP, department=housekeeping)

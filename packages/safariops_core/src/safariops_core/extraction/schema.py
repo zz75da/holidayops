@@ -164,7 +164,7 @@ class ExtractionResult(BaseModel):
         return min(scores)
 
     def to_payload(self) -> dict[str, Any]:
-        """Payload for ``POST /requests``: health stays under its own key (split by the API)."""
+        """Payload for ``POST /v1/requests``: health stays under its own key (split by the API)."""
         return {
             "fields": {k: v.model_dump(mode="json") for k, v in self.fields.items()},
             "health": [h.model_dump(mode="json") for h in self.health],

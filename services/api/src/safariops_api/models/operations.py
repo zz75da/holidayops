@@ -166,7 +166,7 @@ class ServiceTask(UUIDPk, Timestamps, Base):
     description: Mapped[str | None] = mapped_column(Text)
     priority: Mapped[TaskPriority] = mapped_column(str_enum(TaskPriority, "task_priority"))
     status: Mapped[TaskStatus] = mapped_column(str_enum(TaskStatus, "task_status"), index=True)
-    # True when the task relates to health data: details are only in /dossiers/{id}/health.
+    # True when the task relates to health data: details are only in /v1/dossiers/{id}/health.
     contains_health_ref: Mapped[bool] = mapped_column(Boolean, default=False)
     due_date: Mapped[date | None] = mapped_column(Date)
     assignee: Mapped[str | None] = mapped_column(String(150))

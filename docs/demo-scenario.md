@@ -21,5 +21,5 @@ Target for `tasks demo` (phase 4). Status of each step by phase:
 3. Log in as `hk.kop`: start the cot task (HTMX -> Django -> FastAPI with the JWT).
 4. Log in as `purchasing`: anonymous guests-per-night table from the API.
 5. Log in as `admin`: user management only, no business data.
-6. API docs at http://localhost:8000/docs; `GET /dossiers/{id}/health` with an F&B token
+6. API docs at http://localhost:8000/docs; `GET /v1/dossiers/{id}/health` with an F&B token
    returns details inside the 7-day window, the flag outside it, and writes `audit.event`.
