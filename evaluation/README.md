@@ -125,3 +125,16 @@ code is on dev 5/6 and OOD 3/4. The confirmation rate is unchanged (dev 22 %, OO
 `datasets/adversarial_holdout.json`: 5 attack emails written by the project owner without
 reading the rules. It starts as an empty template with instructions. Nothing is tuned on it;
 it is only run on request, as the honest measure of R015-R019.
+
+## External sets (tasksource negatives, Enron noise)
+
+See [`datasets/external/README.md`](datasets/external/README.md) for sources, licences and
+selection. Before any model run, `evaluation/tools/external_data.py measure` reports the
+prompt length of every email against the 2048-token window. The email preprocessing is
+deliberately left unchanged (long emails are not truncated), so an email over the window
+is a visible extraction error, not a silent cut. Measured in
+[`reports/external-token-budget.md`](reports/external-token-budget.md):
+- tasksource: 0 of 60 over budget;
+- Enron: 2 of 50 over budget, one of them over the window.
+
+The live run waits for the owner's go.
