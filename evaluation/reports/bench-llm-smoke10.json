@@ -1,0 +1,51 @@
+{
+  "prompt_version": "2026-12-21.3",
+  "winner": "qwen3:4b-instruct-2507-q4_K_M",
+  "models": {
+    "qwen3:4b-instruct-2507-q4_K_M": {
+      "vram": {
+        "size_gb": 3.54,
+        "vram_gb": 2.35,
+        "gpu_share": 0.662
+      },
+      "memory": {
+        "min_free_ram_gb": 3.35,
+        "max_commit_share": 0.302,
+        "readings": 12
+      },
+      "summaries": {
+        "dev": {
+          "emails": 10,
+          "field_accuracy": 0.9125,
+          "per_field": {
+            "category": 0.7,
+            "client_name": 1.0,
+            "camp_code": 0.9,
+            "check_in": 1.0,
+            "check_out": 0.8,
+            "adults": 0.9,
+            "children": 1.0,
+            "dossier_reference": 1.0
+          },
+          "health_recall": 1.0,
+          "allergy_recall": 1.0,
+          "health_false_positives": 7,
+          "health_fp_emails": 1.0,
+          "grounding": {
+            "exact": 50,
+            "none": 6,
+            "fuzzy": 1,
+            "normalized": 2
+          },
+          "invalid_json_rate": 0.0,
+          "failure_rate": 0.0,
+          "latency_p50_ms": 22564,
+          "latency_p95_ms": 29422,
+          "per_language": {
+            "en": 0.9125
+          }
+        }
+      }
+    }
+  }
+}
