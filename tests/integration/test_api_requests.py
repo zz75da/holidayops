@@ -172,3 +172,18 @@ def test_unknown_request_is_404(client: TestClient, auth_headers: TokenFactory) 
         "/v1/requests/00000000-0000-0000-0000-000000000000", headers=auth_headers(Role.RESERVATIONS)
     )
     assert r.status_code == 404
+
+
+def test_oversized_email_body_is_refused(client: TestClient, service_key: str) -> None:
+    body = payload()
+    body["email"]["body_text"] = "x" * 100_001
+    r = client.post("/v1/requests", json=body, headers={"X-API-Key": service_key})
+    assert r.status_code == 422  # schema cap
+    huge = "x" * (1024 * 1024 + 1)
+    r = client.post(
+        "/v1/requests",
+        content=huge,
+        headers={"X-API-Key": service_key, "content-type": "application/json"},
+    )
+    assert r.status_code == 413  # size limit, before any parsing
+    assert r.headers["cache-control"] == "no-store"

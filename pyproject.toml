@@ -87,6 +87,16 @@ filterwarnings = [
     "ignore:No directory at:UserWarning",
 ]
 
+[tool.bandit]
+# Tests use assert and dummy passwords by design.
+exclude_dirs = ["tests", "services/backoffice/backoffice_tests"]
+# B311: random.Random is used only with fixed seeds, to generate synthetic emails and draw
+#       reproducible evaluation samples (synthetic.emails, synthetic.review_sheet,
+#       evaluation.external). Keys and tokens use the secrets module.
+# B101: the remaining asserts are invariants of the offline email generator (already marked
+#       with a reason for ruff S101); none is in the API or back-office.
+skips = ["B311", "B101"]
+
 [tool.coverage.run]
 branch = true
 source = ["holidayops_core", "holidayops_api", "holidayops_bo"]

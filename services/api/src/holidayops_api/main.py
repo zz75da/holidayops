@@ -6,6 +6,7 @@ from sqlalchemy import Engine
 from holidayops_api.config import Settings, get_settings
 from holidayops_api.db import make_engine, make_session_factory
 from holidayops_api.routers import dossiers, purchasing, requests, stats, system, tasks
+from holidayops_api.security.http import RequestSizeLimit, SecurityHeaders
 from holidayops_core.domain.config import current
 
 # Every business route is versioned (ADR 024); only the health probes and the OpenAPI pages
@@ -34,6 +35,10 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     for module in (system, requests, dossiers, tasks, stats, purchasing):
         v1.include_router(module.router)
     app.include_router(v1)
+    # The last one added runs first: headers wrap every answer, the 413 included; the size
+    # limit runs before any route reads the body.
+    app.add_middleware(RequestSizeLimit)
+    app.add_middleware(SecurityHeaders)
     return app
 
 

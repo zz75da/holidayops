@@ -51,7 +51,8 @@ class InboundEmailIn(BaseModel):
     mailpit_id: str | None = Field(default=None, max_length=64)
     from_address: EmailStr
     subject: str = Field(max_length=400)
-    body_text: str
+    # Longer bodies are cut by the mail worker; the API refuses them (see security.http).
+    body_text: str = Field(max_length=100_000)
     language: str | None = Field(default=None, min_length=2, max_length=2)
     received_at: datetime
 

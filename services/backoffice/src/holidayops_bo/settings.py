@@ -101,6 +101,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MIGRATION_MODULES = {"ops": None}
 
 AUTH_USER_MODEL = "accounts.User"
+# Locks a (username, address) pair after 5 failed logins in 15 minutes (accounts.throttle).
+AUTHENTICATION_BACKENDS = ["holidayops_bo.accounts.throttle.ThrottledModelBackend"]
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {
