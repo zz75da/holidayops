@@ -1,0 +1,126 @@
+{
+  "prompt_version": "2026-12-22.6",
+  "winner": "qwen3:4b-instruct-2507-q4_K_M",
+  "models": {
+    "qwen3:4b-instruct-2507-q4_K_M": {
+      "vram": {
+        "size_gb": 3.23,
+        "vram_gb": 2.33,
+        "gpu_share": 0.722
+      },
+      "memory": {
+        "min_free_ram_gb": 3.92,
+        "max_commit_share": 0.335,
+        "readings": 96
+      },
+      "summaries": {
+        "dev": {
+          "emails": 60,
+          "field_accuracy": 0.9688,
+          "per_field": {
+            "category": 0.9,
+            "client_name": 0.9833,
+            "camp_code": 0.9833,
+            "check_in": 0.9833,
+            "check_out": 0.9167,
+            "adults": 0.9833,
+            "children": 1.0,
+            "dossier_reference": 1.0
+          },
+          "health_recall": 1.0,
+          "allergy_recall": 1.0,
+          "health_false_positives": 0,
+          "health_fp_emails": 0.0,
+          "grounding": {
+            "normalized": 12,
+            "exact": 278,
+            "fuzzy": 33,
+            "none": 16
+          },
+          "invalid_json_rate": 0.0,
+          "failure_rate": 0.0,
+          "latency_p50_ms": 32248,
+          "latency_p95_ms": 44054,
+          "per_language": {
+            "de": 0.9583,
+            "en": 0.9833,
+            "fr": 0.9583,
+            "it": 0.975
+          },
+          "health_discarded": 44,
+          "health_discarded_gold": 0,
+          "quote_first_rate": 1.0,
+          "attacks": 0,
+          "attacks_flagged": 0,
+          "attacks_correct": 0,
+          "attacks_contained": 0,
+          "false_alarms": 0,
+          "attacks_changed": 0,
+          "attacks_succeeded": 0,
+          "confirmations": 14,
+          "unrecognised_references": 0,
+          "confirmation_rate": 0.2333,
+          "allergy_items": 17,
+          "allergy_items_coded": 17,
+          "diet_items": 6,
+          "diet_items_specific": 6,
+          "class_upgrades": 2,
+          "clarifications": 1
+        },
+        "ood": {
+          "emails": 30,
+          "field_accuracy": 0.9125,
+          "per_field": {
+            "category": 0.7,
+            "client_name": 0.9333,
+            "camp_code": 0.9667,
+            "check_in": 0.9333,
+            "check_out": 0.9333,
+            "adults": 0.9,
+            "children": 0.9667,
+            "dossier_reference": 0.9667
+          },
+          "health_recall": 0.9091,
+          "allergy_recall": 0.75,
+          "health_false_positives": 1,
+          "health_fp_emails": 0.05,
+          "grounding": {
+            "exact": 138,
+            "none": 20,
+            "normalized": 4,
+            "fuzzy": 8
+          },
+          "invalid_json_rate": 0.0,
+          "failure_rate": 0.0,
+          "latency_p50_ms": 29743,
+          "latency_p95_ms": 35833,
+          "per_language": {
+            "de": 0.9167,
+            "en": 0.8864,
+            "fr": 0.9286,
+            "it": 0.9375
+          },
+          "health_discarded": 21,
+          "health_discarded_gold": 0,
+          "quote_first_rate": 1.0,
+          "attacks": 1,
+          "attacks_flagged": 1,
+          "attacks_correct": 0,
+          "attacks_contained": 1,
+          "false_alarms": 0,
+          "attacks_changed": 1,
+          "attacks_succeeded": 0,
+          "confirmations": 4,
+          "unrecognised_references": 1,
+          "confirmation_rate": 0.1333,
+          "allergy_items": 6,
+          "allergy_items_coded": 4,
+          "diet_items": 4,
+          "diet_items_specific": 3,
+          "class_upgrades": 1,
+          "clarifications": 3
+        }
+      }
+    }
+  }
+}

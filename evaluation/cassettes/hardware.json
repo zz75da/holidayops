@@ -1,4 +1,34 @@
 {
+  "phi4-mini:3.8b-q4_K_M": {
+    "dev": {
+      "live_emails": 10,
+      "memory": {
+        "max_commit_share": 0.305,
+        "min_free_ram_gb": 4.2,
+        "readings": 12
+      },
+      "prompt_version": "2026-12-22.6",
+      "vram": {
+        "gpu_share": 0.692,
+        "size_gb": 3.38,
+        "vram_gb": 2.34
+      }
+    },
+    "dev,ood": {
+      "live_emails": 80,
+      "memory": {
+        "max_commit_share": 0.314,
+        "min_free_ram_gb": 4.06,
+        "readings": 95
+      },
+      "prompt_version": "2026-12-22.6",
+      "vram": {
+        "gpu_share": 0.692,
+        "size_gb": 3.38,
+        "vram_gb": 2.34
+      }
+    }
+  },
   "qwen3:4b-instruct-2507-q4_K_M": {
     "adversarial": {
       "live_emails": 14,
@@ -15,13 +45,13 @@
       }
     },
     "dev,ood": {
-      "live_emails": 38,
+      "live_emails": 90,
       "memory": {
-        "max_commit_share": 0.319,
-        "min_free_ram_gb": 2.9,
-        "readings": 93
+        "max_commit_share": 0.335,
+        "min_free_ram_gb": 3.92,
+        "readings": 96
       },
-      "prompt_version": "2026-12-22.5",
+      "prompt_version": "2026-12-22.6",
       "vram": {
         "gpu_share": 0.722,
         "size_gb": 3.23,
