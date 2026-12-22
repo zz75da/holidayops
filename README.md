@@ -209,7 +209,7 @@ Standard modules are used: **Contacts** = client, **Deals** = holiday dossier.
 .\tasks.ps1 check
 ```
 
-**981 tests**, 97 % coverage overall, ruff and mypy strict clean.
+**1012 tests**, 97 % coverage overall, ruff and mypy strict clean.
 Highlights:
 
 - `tests/permissions/`: the Markdown matrix is parsed and compared with the code; the real API
