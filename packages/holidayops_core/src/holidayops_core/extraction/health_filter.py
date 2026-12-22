@@ -7,24 +7,41 @@ without deleting them: each one keeps its data and a reason, and the review scre
 
 Recall comes first for health data, so the filter is conservative:
 
-- it only sets aside a quote that is not in the email, a bare placeholder, or a sentence that
+- it only sets aside a quote that is not in the email, a bare placeholder, a sentence that
   says there is **no** health need at all ("no allergies", "aucune allergie", "keine
-  Allergien", "nessuna allergia");
+  Allergien", "nessuna allergia"), or a quote with no health or diet term (below);
 - a quote naming a specific food or diet is always kept: "no nuts please", "sans gluten",
   "keine Nüsse", "senza lattosio" are requirements, and "no allergies, but Tom is vegetarian"
   still carries a need.
 
 It also corrects one kind error: an item filed as ``mobility`` whose quote names a food is an
 allergy or an intolerance (the original kind is kept in ``corrected_from`` for the reviewer).
+
+Last check (log #52): a quote that contains no health or diet term at all is set aside
+(``no_health_term``). Real emails showed the model filing room complaints as health items
+("bathroom floor wet near shower" as an allergy), quoted exactly, so the quote check keeps
+them. The lexicon is broad on purpose: foods and allergens (the enrichment lexicon), diets,
+medical conditions, symptoms and mobility aids in 4 languages, so a need named without the
+word "allergy" ("sesame", "Atemnot", "hives", "gonfiore") is kept.
 """
 
 import re
 from collections.abc import Sequence
 from enum import StrEnum
 
+from holidayops_core.domain.allergens import (
+    ALLERGENS,
+    ALLERGY_WORDS,
+    ANAPHYLAXIS_WORDS,
+    CROSS_CONTAMINATION_WORDS,
+    DIETS,
+    INTOLERANCE_WORDS,
+    MEDICAL_WORDS,
+)
 from holidayops_core.domain.enums import HealthKind
 from holidayops_core.extraction.alignment import MatchKind
-from holidayops_core.extraction.lexicon import fold, food_terms, strip_accents
+from holidayops_core.extraction.enrichment import compile_terms, normalise_text
+from holidayops_core.extraction.lexicon import FOOD_TERMS, fold, food_terms, strip_accents
 from holidayops_core.extraction.schema import DiscardedHealthItem, HealthItemResult
 
 
@@ -32,6 +49,104 @@ class DiscardReason(StrEnum):
     QUOTE_NOT_FOUND = "quote_not_found"
     PLACEHOLDER = "placeholder"
     STATES_ABSENCE = "states_absence"
+    NO_HEALTH_TERM = "no_health_term"
+
+
+# Terms of the health lexicon (accent-free, lower case; "*" = stem, "!" = exact word, otherwise
+# an optional plural ending). Words that also describe rooms are left out or narrowed:
+# "pressione" (water pressure), "faint" (a faint smell), "herz" (herzlich), "lift", "stairs",
+# "air conditioning", "paint", "breathtaking", "cramped", a window "blind", "gonflable" and
+# "gonfiabile" (inflatable), "marcher"/"gehen" (to work / to go), "cane" (Italian: dog), "food".
+_DIET_WORDS = (
+    "diet*", "dietary", "regime alimentaire", "regime!", "diat*", "ernahrung*", "dieta",
+    "dietetic*", "food allerg*", "food intoleran*", "food poisoning",
+    "can't eat", "cannot eat", "can not eat", "doesn't eat", "does not eat", "don't eat",
+    "do not eat", "ne mange", "ne peut pas manger", "isst kein*", "darf kein*", "non mangia",
+    "non puo mangiare", "sugar free", "sugar-free", "sans sucre", "zuckerfrei", "senza zucchero",
+)  # fmt: skip
+_CONDITION_WORDS = (
+    # en
+    "asthma*", "epilep*", "seizure*", "heart condition", "heart problem*", "cardiac",
+    "pacemaker", "pregnan*", "insulin", "blood pressure", "hypertension", "migraine*",
+    "medical", "medication*", "medicine*", "inhaler", "oxygen", "dialysis", "disabilit*",
+    "disabled", "deaf*", "visually impaired", "hearing aid", "autis*", "dementia", "alzheimer*",
+    "arthritis", "injur*", "injured", "surgery", "physician", "doctor", "hospital*", "ill!",
+    "illness*", "sick*", "health*", "condition!", "conditions!", "chronic", "pain!", "pains!",
+    "painful",
+    # fr
+    "asthme", "epilepsi*", "cardiaque", "enceinte", "grossesse", "insuline",
+    "tension arterielle", "medicament*", "medical*", "handicap*", "sourd*", "aveugle", "malad*",
+    "medecin*", "hopital", "blessure*", "blesse*", "sante", "douleur*", "malvoyant*",
+    # de
+    "asthma", "epilepsi*", "herzkrank*", "herzerkrank*", "herzschrittmacher", "schwanger*",
+    "blutdruck", "migrane", "medikament*", "medizin*", "behinder*", "gehorlos*", "krank*",
+    "arzt", "arztin", "verletz*", "gesundheit*", "schmerz*", "chronisch*",
+    # it
+    "asma", "epiless*", "cardiopat*", "incinta", "gravidanza", "insulina", "emicrania",
+    "farmac*", "medicin*", "medic*", "disabil*", "sordo", "sorda", "cieco", "cieca", "malat*",
+    "ospedal*", "ferit*", "salute", "dolor*", "cronic*", "ipovedent*",
+)  # fmt: skip
+_SYMPTOM_WORDS = (
+    # en
+    "breath!", "breathe*", "breathing", "breathless*", "wheez*", "hives", "rash*", "itch*",
+    "swell*", "swollen", "vomit*", "nause*",
+    "diarrh*", "dizz*", "fainted", "fainting", "headache*", "stomach ache", "stomach pain",
+    "cramp!", "cramps!", "fever*", "bleed*", "unconscious", "reaction*", "throat",
+    # fr
+    "respir*", "essouffl*", "urticaire", "eruption*", "demangeaison*", "gonfle!", "gonflee*",
+    "gonflement*",
+    "oedeme", "vomi*", "nausee*", "diarrhee*", "vertige*", "evanoui*", "mal de tete",
+    "maux de tete", "mal au ventre", "fievre", "saign*", "reaction*", "mal de gorge",
+    "mal a la gorge",
+    # de
+    "atem*", "kurzatmig*", "nesselsucht", "quaddel*", "ausschlag", "juck*", "schwellung*",
+    "geschwollen", "anschwell*", "erbrech*", "ubelkeit", "durchfall", "schwindel*",
+    "ohnmacht*", "kopfschmerz*", "bauchschmerz*", "fieber", "blut*", "reaktion*", "hals",
+    # it
+    "respir*", "fiato", "orticaria", "eruzion*", "prurit*", "gonfior*", "gonfio!", "gonfia!",
+    "gonfie!", "gonfiat*", "vomit*",
+    "nausea", "diarrea", "vertigin*", "svenim*", "mal di testa", "mal di pancia", "febbre",
+    "sangu*", "reazion*", "gola",
+)  # fmt: skip
+_MOBILITY_WORDS = (
+    # en
+    "wheelchair*", "mobility", "walker", "walking frame", "walking stick", "crutch*",
+    "rollator", "step-free", "step free", "accessible", "accessibility", "ramp", "can't walk",
+    "cannot walk", "difficulty walking", "limp*", "knee*", "hip!", "hips", "leg!", "legs",
+    "ankle*", "back problem*", "frail", "elderly",
+    # fr
+    "fauteuil roulant", "mobilite", "pmr", "deambulateur", "canne", "bequille*",
+    "plain-pied", "plain pied", "sans marche*", "genou*", "hanche*", "cheville*",
+    "mal a marcher", "difficulte a marcher", "difficultes a marcher",
+    # de
+    "rollstuhl*", "gehbehinder*", "gehhilfe", "krucke*", "gehstock", "barrierefrei*",
+    "stufenlos*", "knie", "hufte*", "knochel*", "schlecht gehen", "nicht gut gehen",
+    # it
+    "sedia a rotelle", "carrozzina", "mobilita", "deambulatore", "stampell*", "bastone",
+    "senza barriere", "accessibil*", "ginocchi*", "anca", "caviglia", "camminare",
+)  # fmt: skip
+
+_HEALTH_TERMS_RE = compile_terms(
+    (
+        *ALLERGY_WORDS,
+        *INTOLERANCE_WORDS,
+        *MEDICAL_WORDS,
+        *ANAPHYLAXIS_WORDS,
+        *CROSS_CONTAMINATION_WORDS,
+        *(s for a in ALLERGENS for s in a.synonyms),
+        *(s for d in DIETS for s in d.synonyms),
+        *FOOD_TERMS,
+        *_DIET_WORDS,
+        *_CONDITION_WORDS,
+        *_SYMPTOM_WORDS,
+        *_MOBILITY_WORDS,
+    )
+)
+
+
+def health_terms(text: str) -> list[str]:
+    """Health or diet terms in the text (any of the 4 languages, accents and case ignored)."""
+    return sorted({m.group(0) for m in _HEALTH_TERMS_RE.finditer(normalise_text(text))})
 
 
 # A quote made only of one of these says nothing about the traveller.
@@ -112,6 +227,8 @@ def filter_health(
             discarded.append(_discard(item, DiscardReason.PLACEHOLDER))
         elif states_absence(quote):
             discarded.append(_discard(item, DiscardReason.STATES_ABSENCE))
+        elif not health_terms(quote):
+            discarded.append(_discard(item, DiscardReason.NO_HEALTH_TERM))
         else:
             kind = _food_kind(item)
             if kind is None:

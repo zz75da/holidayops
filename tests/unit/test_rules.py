@@ -108,7 +108,7 @@ def test_cancellation_or_date_change_without_reference_is_an_inquiry(category: s
 
 def test_cancellation_is_high_priority() -> None:
     result = _result(category="cancellation", dossier_reference="SO-2027-00042")
-    out = evaluate(result, CLEAN_SOURCE, CAMP_INFO, TODAY)
+    out = evaluate(result, CLEAN_SOURCE, CAMP_INFO, TODAY, references={"SO-2027-00042"})
     assert out.priority is TaskPriority.HIGH
     assert "R007" not in out.codes()
 

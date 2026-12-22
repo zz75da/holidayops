@@ -78,7 +78,9 @@ def test_health_counted_before_and_after_the_filter() -> None:
             "quote": "I need sleep before my meeting"}  # fmt: skip
     s = _score(_answer(health=[placeholder, real]))
     assert s.health_before_filter == 2
-    assert s.health_after_filter == 1  # quote not in the email: set aside by the filter
+    # The placeholder is not in the email; the "need" is a complaint with no health term.
+    assert s.health_after_filter == 0
+    assert s.set_aside_reasons == ["quote_not_found", "no_health_term"]
 
 
 def test_failed_extraction_is_counted_not_dropped() -> None:
@@ -201,6 +203,26 @@ def test_false_alarms_context_window_errors_and_latency_are_summarised() -> None
     assert "false_booking_ids" not in agg
     assert "false_alarm_ids" not in agg
     assert agg["failed_ids"] == ["ext-neg-003", "ext-neg-004"]  # visible errors stay
+
+
+def test_false_booking_categories_set_aside_reasons_and_r022_are_summarised() -> None:
+    booked = _score(
+        _answer(
+            category={"value": "modification", "quote": "I need sleep before my meeting"},
+            dossier_reference={"value": "SO-2027-99999", "quote": "room 412"},
+        )
+    )
+    clean = _score(_answer())
+    clean.set_aside_reasons = ["no_health_term", "quote_not_found", "no_health_term"]
+    assert booked.unrecognised_reference  # not a known dossier
+    s = negatives.summarise_negatives([booked, clean])
+    assert s["false_booking_categories"] == {"modification": 1}
+    assert s["health_set_aside_by_reason"] == {"no_health_term": 2, "quote_not_found": 1}
+    assert (s["unrecognised_references"], s["unrecognised_reference_ids"]) == (1, ["ext-neg-001"])
+    report = negatives.negatives_report("m1", {"tasksource": (s, [booked, clean])})
+    assert "ext-neg-001 (modification)" in report
+    assert "Categories of the false bookings: {'modification': 1}" in report
+    assert "unrecognised_reference_ids" not in negatives.aggregate_only(s)
 
 
 def test_cli_writes_aggregates_only_for_local_only_sets(

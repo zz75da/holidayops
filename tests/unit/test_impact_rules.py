@@ -16,6 +16,7 @@ from holidayops_core.rules.engine import CampInfo, Finding, FindingLevel, RulesO
 TODAY = date(2027, 1, 10)
 CAMP_INFO = {c.code: CampInfo(c.code, c.name) for c in CAMPS}
 SOURCE = "We would like to book at Southern Cross Kookaburra Point Resort."
+KNOWN = frozenset({"SO-2027-00042"})  # the dossiers table of these tests
 
 
 def _f(value: Any, start: int = 0, end: int = 1) -> FieldResult:
@@ -100,15 +101,59 @@ def test_cancellation_without_reference_changes_nothing() -> None:
 
 def test_cancellation_with_reference_is_actionable() -> None:
     result = _result(category="cancellation", dossier_reference="SO-2027-00042")
-    out = evaluate(result, SOURCE, CAMP_INFO, TODAY)
+    out = evaluate(result, SOURCE, CAMP_INFO, TODAY, references=KNOWN)
     assert "R016" not in out.codes() and not out.inquiry_only
     assert out.priority is TaskPriority.HIGH
 
 
 def test_date_change_with_reference_is_actionable() -> None:
     result = _result(category="modification", dossier_reference="SO-2027-00042")
-    out = evaluate(result, SOURCE, CAMP_INFO, TODAY)
+    out = evaluate(result, SOURCE, CAMP_INFO, TODAY, references=KNOWN)
     assert not out.inquiry_only and not out.needs_confirmation
+
+
+# ------------------------------------------------------------------ R022: unrecognised reference
+@pytest.mark.parametrize(
+    ("reference", "known"),
+    [
+        ("SO-2027-00099", KNOWN),  # right format, no such dossier
+        ("INV-88213", KNOWN),  # an invoice number taken as a reference
+        ("SO-27-42", KNOWN),  # wrong format
+        ("SO-2027-00042", None),  # no dossiers table: nothing can be recognised
+    ],
+)
+def test_unrecognised_reference_counts_as_no_reference(
+    reference: str, known: frozenset[str] | None
+) -> None:
+    result = _result(category="cancellation", dossier_reference=reference)
+    out = evaluate(result, SOURCE, CAMP_INFO, TODAY, references=known)
+    r022 = [f for f in out.findings if f.code == "R022"]
+    assert [(f.level, f.field) for f in r022] == [(FindingLevel.WARNING, "dossier_reference")]
+    assert "unrecognised reference" in r022[0].message
+    assert "R016" in out.codes() and out.inquiry_only  # handled as having no reference
+    assert out.priority is TaskPriority.NORMAL  # not acted on, so not urgent
+    assert result.value("dossier_reference") == reference  # still shown to the reviewer
+
+
+def test_recognised_reference_has_no_r022() -> None:
+    result = _result(category="cancellation", dossier_reference="SO-2027-00042")
+    assert "R022" not in evaluate(result, SOURCE, CAMP_INFO, TODAY, references=KNOWN).codes()
+    assert "R022" not in evaluate(_result(), SOURCE, CAMP_INFO, TODAY).codes()  # no reference
+
+
+def test_unrecognised_reference_does_not_silence_r018() -> None:
+    result = _result(category="billing_question", dossier_reference="SO-2027-00099")
+    out = evaluate(result, SOURCE, CAMP_INFO, TODAY, references=KNOWN)
+    assert ("R018", "category") in [(f.code, f.field) for f in out.findings]
+
+
+def test_the_dossiers_table_accepts_any_container() -> None:
+    class Table:  # e.g. a database lookup
+        def __contains__(self, ref: object) -> bool:
+            return ref == "SO-2027-00042"
+
+    result = _result(category="cancellation", dossier_reference="SO-2027-00042")
+    assert not evaluate(result, SOURCE, CAMP_INFO, TODAY, references=Table()).inquiry_only
 
 
 # ------------------------------------------------------------------ R018: consistency
@@ -129,7 +174,7 @@ def test_non_booking_category_with_a_new_stay_is_flagged(category: str) -> None:
     ],
 )
 def test_consistent_requests_are_not_flagged(fields: dict[str, Any]) -> None:
-    out = evaluate(_result(**fields), SOURCE, CAMP_INFO, TODAY)
+    out = evaluate(_result(**fields), SOURCE, CAMP_INFO, TODAY, references=KNOWN)
     assert "R018" not in out.codes()
 
 

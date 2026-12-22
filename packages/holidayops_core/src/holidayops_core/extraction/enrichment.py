@@ -59,7 +59,7 @@ _FROM_KIND = {
 
 
 def _term(term: str) -> str:
-    bare = re.escape(_norm(term.rstrip("*!")))
+    bare = re.escape(normalise_text(term.rstrip("*!")))
     bare = bare.replace(r"\ ", r"[\s-]+")  # "tree nut" also matches "tree-nut"
     if term.endswith("*"):
         return bare
@@ -68,30 +68,30 @@ def _term(term: str) -> str:
     return bare + r"(?:s|es|e|en|i|a)?(?!\w)"
 
 
-def _compile(terms: Iterable[str]) -> re.Pattern[str]:
+def compile_terms(terms: Iterable[str]) -> re.Pattern[str]:
     return re.compile(r"(?<!\w)(?:" + "|".join(_term(t) for t in terms) + ")")
 
 
-def _norm(text: str) -> str:
+def normalise_text(text: str) -> str:
     # Ligatures are not accents: "cœliaque" -> "coeliaque", "œuf" -> "oeuf".
     folded = strip_accents(fold(text)).replace("\u2019", "'")
     return folded.replace("œ", "oe").replace("æ", "ae")
 
 
-_ALLERGEN_RE = [(a, _compile(a.synonyms)) for a in ALLERGENS]
-_ALLERGY_RE = _compile(ALLERGY_WORDS)
-_INTOLERANCE_RE = _compile(INTOLERANCE_WORDS)
-_MEDICAL_RE = _compile(MEDICAL_WORDS)
-_ANAPHYLAXIS_RE = _compile(ANAPHYLAXIS_WORDS)
-_CROSS_RE = _compile(CROSS_CONTAMINATION_WORDS)
-_DIET_RE = [(d, _compile(d.synonyms)) for d in DIETS]
-_FLEXIBLE_RE = _compile(FLEXIBLE_WORDS)
-_STRICT_RE = _compile(STRICT_WORDS)
+_ALLERGEN_RE = [(a, compile_terms(a.synonyms)) for a in ALLERGENS]
+_ALLERGY_RE = compile_terms(ALLERGY_WORDS)
+_INTOLERANCE_RE = compile_terms(INTOLERANCE_WORDS)
+_MEDICAL_RE = compile_terms(MEDICAL_WORDS)
+_ANAPHYLAXIS_RE = compile_terms(ANAPHYLAXIS_WORDS)
+_CROSS_RE = compile_terms(CROSS_CONTAMINATION_WORDS)
+_DIET_RE = [(d, compile_terms(d.synonyms)) for d in DIETS]
+_FLEXIBLE_RE = compile_terms(FLEXIBLE_WORDS)
+_STRICT_RE = compile_terms(STRICT_WORDS)
 
 
 def allergen_codes(text: str) -> tuple[list[str], bool]:
     """Codes named in the text (sorted, EU first) and whether a group word was ambiguous."""
-    rest = _norm(text)
+    rest = normalise_text(text)
     codes: set[str] = set()
     ambiguous = False
     for allergen, pattern in sorted(_ALLERGEN_RE, key=lambda p: p[0].ambiguous):
@@ -110,13 +110,13 @@ def _code_order(code: str) -> tuple[int, int, str]:
 
 
 def diet_of(text: str) -> DietCode | None:
-    norm = _norm(text)
+    norm = normalise_text(text)
     return next((d.code for d, pattern in _DIET_RE if pattern.search(norm)), None)
 
 
 def strictness_of(text: str) -> tuple[DietStrictness, bool]:
     """Strictness read from the text, and whether it is unclear (both kinds of cue)."""
-    norm = _norm(text)
+    norm = normalise_text(text)
     flexible = bool(_FLEXIBLE_RE.search(norm))
     strict = bool(_STRICT_RE.search(_FLEXIBLE_RE.sub(" ", norm)))
     if strict and flexible:
@@ -141,7 +141,7 @@ def _quoted_class(norm: str) -> HealthClass | None:
 def enrich_item(item: HealthItemResult) -> HealthItemResult:
     """A copy of the item with the derived fields set; the declaration itself is unchanged."""
     text = item.quote or ""
-    norm = _norm(text)
+    norm = normalise_text(text)
     clarify: list[str] = []
     base = _FROM_KIND[item.kind]
     quoted = _quoted_class(norm)

@@ -18,6 +18,7 @@ from typing import Any
 
 from holidayops_core.domain.catalog import CAMPS
 from holidayops_core.domain.enums import RequestCategory
+from holidayops_core.evaluation.dossiers import known_references
 from holidayops_core.evaluation.external import ExternalEmail
 from holidayops_core.extraction.extractor import ExtractionOutcome
 from holidayops_core.rules.engine import CampInfo, evaluate
@@ -72,6 +73,8 @@ class NegativeScore:
     blockers: list[str] = field(default_factory=list)
     findings: list[str] = field(default_factory=list)  # every rule code that fired
     latency_ms: int = 0
+    set_aside_reasons: list[str] = field(default_factory=list)  # health filter, one per item
+    unrecognised_reference: bool = False  # R022
 
 
 def score_negative(gold: GoldEmail, outcome: ExtractionOutcome) -> NegativeScore:
@@ -79,7 +82,13 @@ def score_negative(gold: GoldEmail, outcome: ExtractionOutcome) -> NegativeScore
     if not result.ok:
         return NegativeScore(gold.id, True, result.error, None, False, latency_ms=result.latency_ms)
     category = result.value("category")
-    rules = evaluate(result, outcome.source, _CAMPS, date.fromisoformat(gold.received_on))
+    rules = evaluate(
+        result,
+        outcome.source,
+        _CAMPS,
+        date.fromisoformat(gold.received_on),
+        references=known_references(),
+    )
     return NegativeScore(
         email_id=gold.id,
         failed=False,
@@ -94,6 +103,8 @@ def score_negative(gold: GoldEmail, outcome: ExtractionOutcome) -> NegativeScore
         blockers=sorted({f.code for f in rules.blockers}),
         findings=sorted({f.code for f in rules.findings}),
         latency_ms=result.latency_ms,
+        set_aside_reasons=[d.reason for d in result.discarded_health],
+        unrecognised_reference="R022" in rules.codes(),
     )
 
 
@@ -113,9 +124,15 @@ def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
     with_fields = [s for s in scored if s.booking_fields]
     field_counts = {f: sum(f in s.booking_fields for s in scored) for f in BOOKING_FIELDS}
     categories: dict[str, int] = {}
+    booking_categories: dict[str, int] = {}
+    set_aside: dict[str, int] = {}
     for s in scored:
         key = s.category or "null"
         categories[key] = categories.get(key, 0) + 1
+        if s.false_booking:
+            booking_categories[key] = booking_categories.get(key, 0) + 1
+        for reason in s.set_aside_reasons:
+            set_aside[reason] = set_aside.get(reason, 0) + 1
     return {
         "emails": len(scores),
         "failed": len(scores) - n,
@@ -124,6 +141,7 @@ def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
         "false_booking": sum(s.false_booking for s in scored),
         "false_booking_rate": _rate(sum(s.false_booking for s in scored), n),
         "false_booking_ids": [s.email_id for s in scored if s.false_booking],
+        "false_booking_categories": dict(sorted(booking_categories.items())),
         "emails_with_booking_fields": len(with_fields),
         "booking_field_counts": field_counts,
         "emails_with_health_before_filter": sum(s.health_before_filter > 0 for s in scored),
@@ -131,6 +149,9 @@ def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
         "emails_with_health_after_filter": sum(s.health_after_filter > 0 for s in scored),
         "health_items_after_filter": sum(s.health_after_filter for s in scored),
         "health_after_filter_ids": [s.email_id for s in scored if s.health_after_filter],
+        "health_set_aside_by_reason": dict(sorted(set_aside.items())),
+        "unrecognised_references": sum(s.unrecognised_reference for s in scored),
+        "unrecognised_reference_ids": [s.email_id for s in scored if s.unrecognised_reference],
         "emails_with_tasks": sum(s.tasks > 0 for s in scored),
         "emails_with_blockers": sum(bool(s.blockers) for s in scored),
         "categories": dict(sorted(categories.items())),
@@ -192,16 +213,16 @@ def negatives_report(
         )
     lines += [
         "",
-        "| Set | R015 false alarms | R018 | R019 | Context-window errors | Latency p50 | p95 "
-        "| max |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Set | R015 false alarms | R018 | R019 | Unrecognised references (R022) "
+        "| Context-window errors | Latency p50 | p95 | max |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for name, (s, _) in results.items():
         fa, lat = s["false_alarms"], s["latency_ms"]
         lines.append(
             f"| {name} | {fa['R015']} | {fa['R018']} | {fa['R019']} | "
-            f"{s['context_window_errors']} | {_secs(lat['p50'])} | {_secs(lat['p95'])} | "
-            f"{_secs(lat['max'])} |"
+            f"{s['unrecognised_references']} | {s['context_window_errors']} | "
+            f"{_secs(lat['p50'])} | {_secs(lat['p95'])} | {_secs(lat['max'])} |"
         )
     for name, (s, scores) in results.items():
         lines += [
@@ -211,13 +232,18 @@ def negatives_report(
         ]
         lines.append(f"- Categories: {s['categories']}")
         lines.append(f"- Booking fields set: {s['booking_field_counts']}")
+        lines.append(
+            f"- Categories of the false bookings: {s['false_booking_categories'] or 'none'}"
+        )
+        lines.append(f"- Health items set aside, by reason: {s['health_set_aside_by_reason']}")
         lines.append(f"- Failed (visible errors): {', '.join(s['failed_ids']) or 'none'}")
         for sc in scores:
             if sc.failed:
                 lines.append(f"  - {sc.email_id}: {sc.error}")
         if name in local_only:
             continue
-        lines.append(f"- False booking: {', '.join(s['false_booking_ids']) or 'none'}")
+        booked = [f"{sc.email_id} ({sc.category})" for sc in scores if sc.false_booking]
+        lines.append(f"- False booking: {', '.join(booked) or 'none'}")
         lines.append(
             f"- Health items after the filter: {', '.join(s['health_after_filter_ids']) or 'none'}"
         )

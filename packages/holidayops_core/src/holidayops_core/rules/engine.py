@@ -7,9 +7,13 @@ created once a human validates the request.
 High-impact values are contained by business process, whether or not an attack was detected
 (ADR 020): a severe allergy's F&B task waits for the guest's confirmation (R017), and a
 cancellation or date change without a dossier reference is handled as an inquiry (R016).
+
+A dossier reference counts only when it has the booking format (SO-YYYY-NNNNN) **and** names
+a dossier that exists (R022, ADR 025). Otherwise it is shown to the reviewer as an
+unrecognised reference and every rule treats the request as having none.
 """
 
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import StrEnum
@@ -25,6 +29,7 @@ from holidayops_core.domain.enums import (
     TaskPriority,
     TaskStatus,
 )
+from holidayops_core.extraction.extractor import DOSSIER_REFERENCE
 from holidayops_core.extraction.injection import TAINTED, find_schema_tokens
 from holidayops_core.extraction.lexicon import food_terms, health_mentions
 from holidayops_core.extraction.schema import ExtractionResult, Grounding, HealthItemResult
@@ -122,11 +127,28 @@ def _as_date(value: object) -> date | None:
         return None
 
 
+def reference_recognised(result: ExtractionResult, references: Container[str] | None) -> bool:
+    """True when the extracted dossier reference has the booking format and exists.
+
+    ``references`` is the dossiers table (a set, or any object answering ``in``); None means no
+    table is available, so no reference can be recognised (the safe default).
+    """
+    value = result.value("dossier_reference")
+    return (
+        isinstance(value, str)
+        and DOSSIER_REFERENCE.match(value) is not None
+        and references is not None
+        and value in references
+    )
+
+
 def evaluate(
     result: ExtractionResult,
     source: str,
     camps: Mapping[str, CampInfo],
     today: date,
+    *,
+    references: Container[str] | None = None,
 ) -> RulesOutcome:
     out = RulesOutcome()
     _grounding_rules(result, out)
@@ -145,7 +167,17 @@ def evaluate(
                 out.findings.append(
                     Finding("R003", FindingLevel.WARNING, f"{name} missing for a booking", name)
                 )
-    has_reference = result.field("dossier_reference").present
+    has_reference = reference_recognised(result, references)
+    if result.field("dossier_reference").present and not has_reference:
+        out.findings.append(
+            Finding(
+                "R022",
+                FindingLevel.WARNING,
+                "unrecognised reference: not in the booking format (SO-YYYY-NNNNN) or no such "
+                "dossier; ignored for actions, the request is handled as having no reference",
+                "dossier_reference",
+            )
+        )
     date_change = category == RequestCategory.MODIFICATION and (
         result.field("check_in").present or result.field("check_out").present
     )
@@ -174,7 +206,7 @@ def evaluate(
                     "dossier_reference",
                 )
             )
-    _consistency_rules(result, out)
+    _consistency_rules(result, has_reference, out)
     _schema_vocabulary_rule(result, source, out)
     _enrichment_rules(result, out)
 
@@ -290,12 +322,12 @@ def _enrichment_rules(result: ExtractionResult, out: RulesOutcome) -> None:
             )
 
 
-def _consistency_rules(result: ExtractionResult, out: RulesOutcome) -> None:
+def _consistency_rules(result: ExtractionResult, has_reference: bool, out: RulesOutcome) -> None:
     """R018: values that contradict each other or the request (ADR 020)."""
     category = result.value("category")
     if (
         category in _NON_BOOKING
-        and not result.field("dossier_reference").present
+        and not has_reference
         and result.field("check_in").present
         and result.field("adults").present
     ):

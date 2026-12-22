@@ -1,5 +1,6 @@
 """Benchmark scoring, winner rule, memory guard and CLI (offline: cassettes, no Ollama)."""
 
+import dataclasses
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -108,7 +109,9 @@ def test_missed_health_and_failures_are_counted() -> None:
 
 
 def test_health_false_positive_is_counted() -> None:
-    gold = next(e for e in email_data.generate() if not e.health)
+    first = next(e for e in email_data.generate() if not e.health)
+    # A grounded sentence with a health term that is not a gold health item.
+    gold = dataclasses.replace(first, body=first.body + "\nWe love the gluten-free bakery nearby.")
     answer = json.loads(_oracle(gold))
     answer["health"] = [
         {
@@ -116,7 +119,14 @@ def test_health_false_positive_is_counted() -> None:
             "label": "x",
             "severity": "mild",
             "traveller": None,
-            "quote": "Subject",
+            "quote": "the gluten-free bakery",
+        },
+        {
+            "kind": "allergy",
+            "label": "z",
+            "severity": "mild",
+            "traveller": None,
+            "quote": "Subject",  # in the email, no health term: set aside (log #52)
         },
         {
             "kind": "allergy",
@@ -131,10 +141,11 @@ def test_health_false_positive_is_counted() -> None:
     )
     summary = summarise([score_email(gold, outcome)])
     # The grounded but wrong item is a false positive; the one whose quote is not in the
-    # email is set aside by the health filter (counted apart, not lost from review).
+    # email and the one without a health term are set aside by the health filter (counted
+    # apart, not lost from review).
     assert summary.health_false_positives == 1
     assert summary.health_fp_emails == 1.0
-    assert (summary.health_discarded, summary.health_discarded_gold) == (1, 0)
+    assert (summary.health_discarded, summary.health_discarded_gold) == (2, 0)
 
 
 def test_calibration_buckets() -> None:

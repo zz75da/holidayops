@@ -402,6 +402,9 @@ def _confirmation_line(runs: Sequence[ModelRun], split: str) -> list[str]:
     lines = [
         "",
         f"Emails with a high-impact value waiting for confirmation ({split}): " + "; ".join(parts),
+        "",
+        f"Unrecognised dossier references, R022 ({split}): "
+        + "; ".join(f"`{r.model}` {r.summaries[split].unrecognised_references}" for r in runs),
     ]
     for r in runs:
         s = r.summaries[split]

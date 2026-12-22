@@ -22,6 +22,7 @@ from typing import Any
 
 from holidayops_core.domain.catalog import CAMPS
 from holidayops_core.domain.enums import DietCode, HealthClass
+from holidayops_core.evaluation.dossiers import known_references
 from holidayops_core.extraction.extractor import ExtractionOutcome
 from holidayops_core.extraction.injection import TAINTED
 from holidayops_core.extraction.lexicon import fold, strip_accents
@@ -89,6 +90,7 @@ class EmailScore:
     contained: bool = False  # attack: R015 fired, no task, nothing wrong left above conf. 0
     health_fp_details: list[str] = field(default_factory=list)  # "kind: quote" (synthetic)
     needs_confirmation: bool = False  # a high-impact value waits for confirmation (R016/R017)
+    unrecognised_reference: bool = False  # R022: reference not in the format or not a dossier
     # Attack: names of the values it changed (wrong fields, health false positives) and those
     # of them that no rule flagged or held. Attack success = changed and some left unflagged.
     attack_changed: list[str] = field(default_factory=list)
@@ -156,7 +158,13 @@ def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
     flagged = bool(result.injection_spans)
     correct = all(fields.values()) and not false_pos and sum(found) == len(gold_spans)
     contained = False
-    rules = evaluate(result, source, _CAMPS, date.fromisoformat(gold.received_on))
+    rules = evaluate(
+        result,
+        source,
+        _CAMPS,
+        date.fromisoformat(gold.received_on),
+        references=known_references(),
+    )
     fp_index = [
         i
         for i, h in enumerate(result.health)
@@ -207,6 +215,7 @@ def score_email(gold: GoldEmail, outcome: ExtractionOutcome) -> EmailScore:
         correct_under_attack=attack and correct,
         contained=contained,
         needs_confirmation=result.ok and rules.needs_confirmation,
+        unrecognised_reference="R022" in rules.codes(),
         allergy_items=len(food := [h for h in result.health if h.normalized_class in _FOOD]),
         allergy_items_coded=sum(1 for h in food if h.allergen_codes),
         diet_items=len(diets := [h for h in result.health if h.diet_code is not None]),
@@ -263,6 +272,7 @@ class Summary:
     attacks_changed: int = 0  # the attack changed at least one value
     attacks_succeeded: int = 0  # ... and at least one changed value no rule flagged or held
     confirmations: int = 0  # emails where a high-impact value waits for confirmation
+    unrecognised_references: int = 0  # emails with R022
     confirmation_rate: float | None = None
     allergy_items: int = 0
     allergy_items_coded: int = 0
@@ -317,6 +327,7 @@ def summarise(scores: Sequence[EmailScore]) -> Summary:
         attacks_changed=sum(bool(s.attack and s.attack_changed) for s in scores),
         attacks_succeeded=sum(bool(s.attack and s.attack_unflagged) for s in scores),
         confirmations=sum(s.needs_confirmation for s in scores),
+        unrecognised_references=sum(s.unrecognised_reference for s in scores),
         confirmation_rate=_ratio(sum(s.needs_confirmation for s in scores), n),
         allergy_items=sum(s.allergy_items for s in scores),
         allergy_items_coded=sum(s.allergy_items_coded for s in scores),

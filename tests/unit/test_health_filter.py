@@ -14,6 +14,7 @@ from holidayops_core.extraction.extractor import CampRef, EmailText, ExtractionO
 from holidayops_core.extraction.health_filter import (
     DiscardReason,
     filter_health,
+    health_terms,
     is_placeholder,
     states_absence,
 )
@@ -151,6 +152,82 @@ def test_food_filed_as_mobility_is_reclassified(quote: str, kind: HealthKind) ->
     assert not discarded
     assert kept[0].kind is kind
     assert kept[0].corrected_from is HealthKind.MOBILITY
+
+
+# ------------------------------------------------------------------ no health term (log #52)
+# Room complaints the model filed as health items on real hotel emails, and look-alike words.
+COMPLAINTS = [
+    "bathroom floor wet near shower",
+    "the air conditioning unit in my room makes a loud rattling noise",
+    "a used razor blade",
+    "pillowcases on two of the pillows have some light yellow stains",
+    "locked out of my assigned room",
+    "Wi-Fi dropped every hour",
+    "the window blind is broken",
+    "the room felt cramped",
+    "freshly painted walls, strong smell",
+    "a breathtaking view, but noisy",
+    "le matelas gonflable est percé",
+    "la douche ne marche pas",
+    "wir gehen morgen früh",
+    "il materassino gonfiabile è rotto",
+    "the pressure in the shower is weak",
+]
+# Real needs named without the word "allergy" (4 languages): all must be kept.
+NEEDS_WITHOUT_ALLERGY_WORD = [
+    "sesame",  # ood-017
+    "he cannot eat anything with sesame",
+    "breathing difficulty after shellfish",
+    "she breaks out in hives",
+    "Atemnot",
+    "Nesselsucht nach dem Essen",
+    "urticaire",
+    "gonfiore alle labbra",
+    "throat swelling",
+    "my father uses a wheelchair",
+    "uses a walking frame",
+    "fauteuil roulant",
+    "Rollstuhl",
+    "sedia a rotelle",
+    "my mother has a bad knee and can't manage long walks",
+    "type 1 diabetic",
+    "asthma, carries an inhaler",
+    "enceinte de sept mois",
+    "ich bin schwanger",
+    "sono incinta",
+    "épileptique",
+    "strictly halal",
+    "kosher meals",
+    "vegan",
+    "sans gluten",
+    "dairy-free",
+    "traces matter",
+    "EpiPen",
+]
+
+
+@pytest.mark.parametrize("quote", COMPLAINTS)
+def test_quotes_without_a_health_term_are_set_aside(quote: str) -> None:
+    kept, discarded = filter_health([_item(quote)])
+    assert not kept
+    assert [d.reason for d in discarded] == [DiscardReason.NO_HEALTH_TERM]
+    assert discarded[0].quote == quote  # set aside with its data, never deleted
+
+
+@pytest.mark.parametrize("quote", NEEDS_WITHOUT_ALLERGY_WORD)
+def test_real_needs_without_the_word_allergy_are_kept(quote: str) -> None:
+    assert health_terms(quote), quote
+    kept, discarded = filter_health([_item(quote)])
+    assert len(kept) == 1 and not discarded
+
+
+def test_no_health_term_item_naming_a_food_in_its_label_is_a_blocker() -> None:
+    # Quote without a health term, but the label names a food: may be a real need (R013).
+    outcome = _extract({**_health("2 adults"), "label": "peanut"})
+    assert [d.reason for d in outcome.result.discarded_health] == ["no_health_term"]
+    findings = [f for f in _rules(outcome.result, outcome.source).findings if f.code == "R013"]
+    assert [f.level for f in findings] == [FindingLevel.BLOCKER]
+    assert "peanut" not in findings[0].message
 
 
 def test_real_mobility_need_is_untouched() -> None:

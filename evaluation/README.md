@@ -44,7 +44,14 @@ filter (`holidayops_core.extraction.health_filter`) sets aside, never deletes:
 
 - items whose quote is not in the email (`quote_not_found`);
 - bare placeholders such as "unknown" or "none mentioned" (`placeholder`);
-- sentences saying there is **no** health need at all, in EN/FR/DE/IT (`states_absence`).
+- sentences saying there is **no** health need at all, in EN/FR/DE/IT (`states_absence`);
+- quotes with **no health or diet term** at all (`no_health_term`, log #52). These are the
+  room complaints that real hotel emails showed being filed as health items ("bathroom floor
+  wet near shower" as an allergy). The lexicon is broad on purpose and covers 4 languages:
+  foods and allergens (the enrichment lexicon), diets, medical conditions, symptoms and
+  mobility aids. A need named without the word "allergy" is kept: "sesame" (ood-017),
+  "Atemnot", "hives", "urticaire", "gonfiore". Words that also describe rooms were left out
+  or narrowed ("air conditioning", "paint", "cramped", a window "blind").
 
 A quote naming a specific food or diet is always kept: "no nuts please", "sans gluten",
 "keine Nüsse" and "senza lattosio" are requirements. An item filed as `mobility` whose quote
@@ -171,6 +178,16 @@ evaluation only: nothing was tuned on these emails.
   references on 49 of 60 emails.
 
 These are known limits, not yet addressed.
+
+**Re-measured offline with the `no_health_term` filter and R022** (log #52), from the same
+cassettes, no model call:
+- **Health:** tasksource health items left after the filter fell from 38 in 20 emails to
+  **1 in 1** (ext-neg-018, "hinges might be swollen from moisture": "swollen" is kept as a
+  symptom). The 37 others were set aside as `no_health_term`. Enron is unchanged (0).
+- **References:** all 49 tasksource references are unrecognised (R022). None of the 9 false
+  bookings is actionable: R016 holds 4, R007 flags 4, R003/R005 flag the new booking.
+
+The committed report above is still the live "before" run.
 
 ## Prompt version guard
 
