@@ -10,6 +10,7 @@ Everything that talks to a model goes through :class:`LLMClient`:
 
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -51,6 +52,9 @@ class LLMClient(Protocol):
 
 # Bump when the key layout changes: every older cassette entry then becomes a miss.
 CASSETTE_FORMAT = "2"
+# Ollama's HTTP 400 for a prompt longer than num_ctx, e.g. "request (4104 tokens) exceeds the
+# available context size (2048 tokens), try increasing it".
+_CONTEXT_REJECTED = re.compile(r"request \((\d+) tokens\) exceeds the available context size")
 
 
 def request_key(model: str, request: LLMRequest, digest: str | None = None) -> str:
@@ -228,6 +232,14 @@ class OllamaClient:
         response = self._post(self._payload(request, think=False))
         if response.status_code == 400 and "think" in response.text.lower():
             response = self._post(self._payload(request, think=None))
+        too_long = _CONTEXT_REJECTED.search(response.text) if response.status_code == 400 else None
+        if too_long:
+            # Recent Ollama versions refuse an over-long prompt instead of truncating it: same
+            # outcome for the pipeline, so the same error label (the benchmark counts it).
+            raise LLMError(
+                f"context window full ({too_long.group(1)} >= num_ctx {self._options.num_ctx}): "
+                "request refused by Ollama"
+            )
         if response.status_code != 200:
             raise LLMError(f"Ollama returned HTTP {response.status_code}: {response.text[:200]}")
         try:

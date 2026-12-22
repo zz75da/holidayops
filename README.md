@@ -75,6 +75,12 @@ PostgreSQL roles enforce this split. Details: [docs/architecture.md](docs/archit
    The heavy tasks (`up`, `test-db`, `test`, `check`, `bench-llm`) run this check themselves
    before starting anything and abort with exit code 2 on a STOP reading. Never start every
    profile at once.
+
+   **Quitting Docker Desktop does not stop the WSL VM.** `vmmemWSL` keeps its RAM (4.9 GB was
+   seen) until you run `wsl --shutdown`. Do that before a step that needs no Docker, such as a
+   `bench-llm` run against native Ollama. `.\tasks.ps1 mem [next-task]` prints this hint when
+   `vmmemWSL` holds more than 1 GB, unless `next-task` needs Docker (`up`, `test-db`, `test`,
+   `check`).
 4. **LLM: native Windows Ollama** ([ADR 018](docs/adr/018-native-windows-ollama.md)). Install
    it from ollama.com, then set its limits once (user environment) and restart the Ollama app:
 

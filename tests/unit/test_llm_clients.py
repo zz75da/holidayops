@@ -217,3 +217,17 @@ def test_full_context_window_is_an_error_not_an_answer() -> None:
 
     with pytest.raises(LLMError, match="context window full"):
         _ollama(handler).complete_json(REQUEST)
+
+
+def test_prompt_refused_as_too_long_is_a_context_window_error() -> None:
+    # Newer Ollama refuses an over-long prompt with HTTP 400 (seen live on enron-032).
+    error = (
+        '{"error":"request (4104 tokens) exceeds the available context size (2048 tokens), '
+        'try increasing it"}'
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, text=error)
+
+    with pytest.raises(LLMError, match=r"context window full \(4104 >= num_ctx \d+\)"):
+        _ollama(handler).complete_json(REQUEST)

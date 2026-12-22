@@ -150,11 +150,24 @@ $script:MemoryStop = $false
 $MemMaxCommitShare = 0.80
 $MemMaxRundll32 = 20
 $MemMaxServiceShellMb = 500
+# Quitting Docker Desktop leaves the WSL VM (vmmemWSL) running and holding its RAM: on
+# 2026-12-22 it kept 4.9 GB and the memory guard stopped a benchmark that needs no Docker.
+$MemMaxWslGb = 1.0
+$DockerTasks = @('up', 'test-db', 'test', 'check')
 $script:ExitCode = 0
 
-function Invoke-Mem {
+function Get-WslHint([double]$WslGb, [string]$NextStep = '') {
+    # Hint to free the WSL VM, or $null when it is small or the next step needs Docker.
+    if ($WslGb -le $MemMaxWslGb -or $DockerTasks -contains $NextStep) { return $null }
+    $hint = 'vmmemWSL holds {0:N1} GB: run `wsl --shutdown` to free the WSL VM' -f $WslGb
+    if (-not $NextStep) { $hint += ' (only if the next step does not need Docker)' }
+    return $hint + '.'
+}
+
+function Invoke-Mem([string]$NextStep = '') {
     # Read-only snapshot of host memory. Exit code 2 when a safety limit is crossed, so the
     # person running a heavy step (or a script) stops before Windows runs out of commit.
+    # NextStep (optional) is the task about to run: it decides whether the WSL hint applies.
     $os = Get-CimInstance Win32_OperatingSystem
     $totalGb = $os.TotalVisibleMemorySize / 1MB
     $freeGb = $os.FreePhysicalMemory / 1MB
@@ -198,6 +211,11 @@ function Invoke-Mem {
         Write-Warning ("ServiceShell uses {0:N0} MB (> $MemMaxServiceShellMb MB): likely leaking. " -f $shellMb +
             'Restart the Dell service (services.msc) to free it.')
     }
+    $wsl = @(Get-Process -Name vmmemWSL, vmmem -ErrorAction SilentlyContinue)
+    $wslGb = 0
+    foreach ($p in $wsl) { $wslGb += $p.PrivateMemorySize64 / 1GB }
+    $wslHint = Get-WslHint $wslGb $NextStep
+    if ($wslHint) { Write-Host "Hint: $wslHint" -ForegroundColor Yellow }
     if ($freeGb -lt $MemMinFreeGb) { $alerts += ('free RAM below {0} GB' -f $MemMinFreeGb) }
     if ($share -gt $MemMaxCommitShare) { $alerts += ('commit above {0:P0} of the limit' -f $MemMaxCommitShare) }
     if ($alerts) {
@@ -211,7 +229,7 @@ function Invoke-Mem {
 function Assert-MemoryForHeavyStep([string]$Step) {
     Write-Step "Memory before $Step"
     $script:ExitCode = 0
-    Invoke-Mem
+    Invoke-Mem $Step
     if ($script:ExitCode -eq 2) {
         $script:MemoryStop = $true
         throw "STOP reading: '$Step' was not started. Free memory, then run it again."
@@ -276,7 +294,8 @@ HolidayOps tasks (.\tasks.ps1 <task>):
   Maintenance
     clean                 remove HolidayOps containers, volumes, images and caches (this repo only)
     disk                  show Docker disk usage
-    mem                   RAM, commit, free disk C: and top 15 processes (before/after heavy steps)
+    mem [next-task]       RAM, commit, free disk C: and top 15 processes (before/after heavy steps);
+                          hints `wsl --shutdown` when vmmemWSL > 1 GB and next-task needs no Docker
 
   Later: demo (phase 4)
 '@ | Write-Host
@@ -499,7 +518,7 @@ function Invoke-Task {
             'zoho-check' { Invoke-ZohoCheck }
             'clean' { Invoke-Clean }
             'disk' { Invoke-Native docker @('system', 'df') }
-            'mem' { Invoke-Mem }
+            'mem' { Invoke-Mem $(if ($Rest) { $Rest[0] } else { '' }) }
             'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'emails') }
             'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'review-sheet') }
             'bench-llm' { Invoke-BenchLlm $Rest }

@@ -153,7 +153,24 @@ emails. The two samples are local only as well, and each is skipped with a messa
 absent. The tasksource sample is gitignored while the repository is public and the owner
 has not reviewed it; it is rebuilt byte for byte by `external_data.py fetch`.
 
-The live run waits for the owner's go.
+**First live run** (qwen3:4b-instruct-2507, frozen prompt `.6`, 2026-12-22; log #51). This is
+evaluation only: nothing was tuned on these emails.
+
+| Set | False booking | Health items left after the filter | R015 / R018 / R019 false alarms | Context-window errors | Latency p50 / p95 |
+|---|---|---|---|---|---|
+| tasksource (60) | 9 (15 %) | 38 items in 20 emails | 0 / 0 / 0 | 0 | 34.5 s / 62.0 s |
+| Enron (50, aggregates) | 1 (2 %) | 0 | 0 / 0 / 0 | 1 (enron-032, visible failure) | 18.5 s / 27.3 s |
+
+- **Enron:** the model added a placeholder "no allergies" item to 49 of the 49 emails it
+  answered. The quote check set all 49 aside, so none was left.
+- **tasksource:** the hotel complaints are the weak spot. The model files room-maintenance
+  issues as health items (stains, drain smells, broken locks, A/C noise, filed as "allergy",
+  "intolerance" or "mobility"). Each item quotes the email exactly, so the quote check keeps
+  it. The other 58 items were set aside because their quotes do not appear in the email.
+- **Dossier references:** the model also takes invoice or reservation numbers as dossier
+  references on 49 of 60 emails.
+
+These are known limits, not yet addressed.
 
 ## Prompt version guard
 

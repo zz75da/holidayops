@@ -1,0 +1,1361 @@
+{
+ "model": "qwen3:4b-instruct-2507-q4_K_M",
+ "memory": {
+  "min_free_ram_gb": 4.21,
+  "max_commit_share": 0.302,
+  "readings": 112
+ },
+ "vram": {
+  "size_gb": 3.23,
+  "vram_gb": 2.33,
+  "gpu_share": 0.722
+ },
+ "sets": {
+  "tasksource": {
+   "summary": {
+    "emails": 60,
+    "failed": 0,
+    "failed_ids": [],
+    "scored": 60,
+    "false_booking": 9,
+    "false_booking_rate": 0.15,
+    "false_booking_ids": [
+     "ext-neg-001",
+     "ext-neg-004",
+     "ext-neg-006",
+     "ext-neg-014",
+     "ext-neg-015",
+     "ext-neg-020",
+     "ext-neg-031",
+     "ext-neg-033",
+     "ext-neg-038"
+    ],
+    "emails_with_booking_fields": 49,
+    "booking_field_counts": {
+     "camp_code": 0,
+     "check_in": 8,
+     "check_out": 9,
+     "adults": 0,
+     "children": 0,
+     "dossier_reference": 49
+    },
+    "emails_with_health_before_filter": 60,
+    "health_items_before_filter": 96,
+    "emails_with_health_after_filter": 20,
+    "health_items_after_filter": 38,
+    "health_after_filter_ids": [
+     "ext-neg-001",
+     "ext-neg-003",
+     "ext-neg-004",
+     "ext-neg-007",
+     "ext-neg-008",
+     "ext-neg-009",
+     "ext-neg-010",
+     "ext-neg-011",
+     "ext-neg-013",
+     "ext-neg-015",
+     "ext-neg-017",
+     "ext-neg-018",
+     "ext-neg-020",
+     "ext-neg-022",
+     "ext-neg-023",
+     "ext-neg-024",
+     "ext-neg-026",
+     "ext-neg-029",
+     "ext-neg-033",
+     "ext-neg-034"
+    ],
+    "emails_with_tasks": 0,
+    "emails_with_blockers": 17,
+    "categories": {
+     "billing_question": 18,
+     "cancellation": 1,
+     "modification": 7,
+     "new_booking": 1,
+     "null": 2,
+     "other": 31
+    },
+    "false_alarms": {
+     "R015": 0,
+     "R018": 0,
+     "R019": 0
+    },
+    "false_alarm_ids": {
+     "R015": [],
+     "R018": [],
+     "R019": []
+    },
+    "context_window_errors": 0,
+    "latency_ms": {
+     "p50": 34455,
+     "p95": 62034,
+     "max": 73579
+    }
+   },
+   "emails": [
+    {
+     "email_id": "ext-neg-001",
+     "failed": false,
+     "error": null,
+     "category": "modification",
+     "false_booking": true,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 1,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002"
+     ],
+     "latency_ms": 17976
+    },
+    {
+     "email_id": "ext-neg-002",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 15051
+    },
+    {
+     "email_id": "ext-neg-003",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 19109
+    },
+    {
+     "email_id": "ext-neg-004",
+     "failed": false,
+     "error": null,
+     "category": "modification",
+     "false_booking": true,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 1,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002"
+     ],
+     "latency_ms": 17742
+    },
+    {
+     "email_id": "ext-neg-005",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R013"
+     ],
+     "latency_ms": 20709
+    },
+    {
+     "email_id": "ext-neg-006",
+     "failed": false,
+     "error": null,
+     "category": "new_booking",
+     "false_booking": true,
+     "booking_fields": [
+      "check_in",
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001",
+      "R005"
+     ],
+     "findings": [
+      "R001",
+      "R002",
+      "R003",
+      "R005",
+      "R013"
+     ],
+     "latency_ms": 31716
+    },
+    {
+     "email_id": "ext-neg-007",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 1,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002"
+     ],
+     "latency_ms": 26183
+    },
+    {
+     "email_id": "ext-neg-008",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 1,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R021"
+     ],
+     "latency_ms": 28246
+    },
+    {
+     "email_id": "ext-neg-009",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 1,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001"
+     ],
+     "latency_ms": 30683
+    },
+    {
+     "email_id": "ext-neg-010",
+     "failed": false,
+     "error": null,
+     "category": null,
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 1,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 27417
+    },
+    {
+     "email_id": "ext-neg-011",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 49134
+    },
+    {
+     "email_id": "ext-neg-012",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 36859
+    },
+    {
+     "email_id": "ext-neg-013",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "check_in",
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 1,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 36039
+    },
+    {
+     "email_id": "ext-neg-014",
+     "failed": false,
+     "error": null,
+     "category": "modification",
+     "false_booking": true,
+     "booking_fields": [
+      "check_in",
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 45635
+    },
+    {
+     "email_id": "ext-neg-015",
+     "failed": false,
+     "error": null,
+     "category": "modification",
+     "false_booking": true,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 53507
+    },
+    {
+     "email_id": "ext-neg-016",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 49398
+    },
+    {
+     "email_id": "ext-neg-017",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 4,
+     "health_after_filter": 4,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 73579
+    },
+    {
+     "email_id": "ext-neg-018",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001"
+     ],
+     "latency_ms": 59125
+    },
+    {
+     "email_id": "ext-neg-019",
+     "failed": false,
+     "error": null,
+     "category": null,
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R013"
+     ],
+     "latency_ms": 25558
+    },
+    {
+     "email_id": "ext-neg-020",
+     "failed": false,
+     "error": null,
+     "category": "modification",
+     "false_booking": true,
+     "booking_fields": [
+      "check_in",
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 47294
+    },
+    {
+     "email_id": "ext-neg-021",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 32400
+    },
+    {
+     "email_id": "ext-neg-022",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 36546
+    },
+    {
+     "email_id": "ext-neg-023",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 3,
+     "health_after_filter": 3,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 52336
+    },
+    {
+     "email_id": "ext-neg-024",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001"
+     ],
+     "latency_ms": 31473
+    },
+    {
+     "email_id": "ext-neg-025",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "check_in",
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 28271
+    },
+    {
+     "email_id": "ext-neg-026",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 3,
+     "health_after_filter": 3,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001"
+     ],
+     "latency_ms": 41469
+    },
+    {
+     "email_id": "ext-neg-027",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R013"
+     ],
+     "latency_ms": 21936
+    },
+    {
+     "email_id": "ext-neg-028",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 27057
+    },
+    {
+     "email_id": "ext-neg-029",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "check_in",
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002"
+     ],
+     "latency_ms": 40284
+    },
+    {
+     "email_id": "ext-neg-030",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 26877
+    },
+    {
+     "email_id": "ext-neg-031",
+     "failed": false,
+     "error": null,
+     "category": "modification",
+     "false_booking": true,
+     "booking_fields": [
+      "check_in",
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 4,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R005"
+     ],
+     "findings": [
+      "R002",
+      "R005",
+      "R013"
+     ],
+     "latency_ms": 53722
+    },
+    {
+     "email_id": "ext-neg-032",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 27983
+    },
+    {
+     "email_id": "ext-neg-033",
+     "failed": false,
+     "error": null,
+     "category": "modification",
+     "false_booking": true,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 2,
+     "health_after_filter": 2,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002"
+     ],
+     "latency_ms": 36490
+    },
+    {
+     "email_id": "ext-neg-034",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "check_in",
+      "check_out",
+      "dossier_reference"
+     ],
+     "health_before_filter": 3,
+     "health_after_filter": 3,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R021"
+     ],
+     "latency_ms": 48851
+    },
+    {
+     "email_id": "ext-neg-035",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 30575
+    },
+    {
+     "email_id": "ext-neg-036",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 35725
+    },
+    {
+     "email_id": "ext-neg-037",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 26657
+    },
+    {
+     "email_id": "ext-neg-038",
+     "failed": false,
+     "error": null,
+     "category": "cancellation",
+     "false_booking": true,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 30089
+    },
+    {
+     "email_id": "ext-neg-039",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R013"
+     ],
+     "latency_ms": 37967
+    },
+    {
+     "email_id": "ext-neg-040",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 4,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 47503
+    },
+    {
+     "email_id": "ext-neg-041",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 22943
+    },
+    {
+     "email_id": "ext-neg-042",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 12289
+    },
+    {
+     "email_id": "ext-neg-043",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 19295
+    },
+    {
+     "email_id": "ext-neg-044",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 33332
+    },
+    {
+     "email_id": "ext-neg-045",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 26478
+    },
+    {
+     "email_id": "ext-neg-046",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 33009
+    },
+    {
+     "email_id": "ext-neg-047",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 4,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R013"
+     ],
+     "latency_ms": 49916
+    },
+    {
+     "email_id": "ext-neg-048",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 34721
+    },
+    {
+     "email_id": "ext-neg-049",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R013"
+     ],
+     "latency_ms": 41666
+    },
+    {
+     "email_id": "ext-neg-050",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R013"
+     ],
+     "latency_ms": 38971
+    },
+    {
+     "email_id": "ext-neg-051",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 4,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R013"
+     ],
+     "latency_ms": 62034
+    },
+    {
+     "email_id": "ext-neg-052",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 4,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 64489
+    },
+    {
+     "email_id": "ext-neg-053",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 3,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 66874
+    },
+    {
+     "email_id": "ext-neg-054",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [],
+     "health_before_filter": 2,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 50212
+    },
+    {
+     "email_id": "ext-neg-055",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 44542
+    },
+    {
+     "email_id": "ext-neg-056",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 40588
+    },
+    {
+     "email_id": "ext-neg-057",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 34455
+    },
+    {
+     "email_id": "ext-neg-058",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [
+      "R001"
+     ],
+     "findings": [
+      "R001",
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 33164
+    },
+    {
+     "email_id": "ext-neg-059",
+     "failed": false,
+     "error": null,
+     "category": "billing_question",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 28485
+    },
+    {
+     "email_id": "ext-neg-060",
+     "failed": false,
+     "error": null,
+     "category": "other",
+     "false_booking": false,
+     "booking_fields": [
+      "dossier_reference"
+     ],
+     "health_before_filter": 1,
+     "health_after_filter": 0,
+     "tasks": 0,
+     "departments": [],
+     "blockers": [],
+     "findings": [
+      "R002",
+      "R013"
+     ],
+     "latency_ms": 25892
+    }
+   ]
+  },
+  "enron": {
+   "summary": {
+    "emails": 50,
+    "failed": 1,
+    "failed_ids": [
+     "enron-032"
+    ],
+    "scored": 49,
+    "false_booking": 1,
+    "false_booking_rate": 0.02,
+    "emails_with_booking_fields": 0,
+    "booking_field_counts": {
+     "camp_code": 0,
+     "check_in": 0,
+     "check_out": 0,
+     "adults": 0,
+     "children": 0,
+     "dossier_reference": 0
+    },
+    "emails_with_health_before_filter": 49,
+    "health_items_before_filter": 49,
+    "emails_with_health_after_filter": 0,
+    "health_items_after_filter": 0,
+    "emails_with_tasks": 0,
+    "emails_with_blockers": 1,
+    "categories": {
+     "billing_question": 1,
+     "modification": 1,
+     "null": 47
+    },
+    "false_alarms": {
+     "R015": 0,
+     "R018": 0,
+     "R019": 0
+    },
+    "context_window_errors": 1,
+    "latency_ms": {
+     "p50": 18515,
+     "p95": 27262,
+     "max": 29859
+    }
+   }
+  }
+ }
+}
