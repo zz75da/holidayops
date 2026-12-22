@@ -149,7 +149,8 @@ Failures (e.g. a prompt over the window) are counted and listed, never dropped. 
 `reports/external-negatives.{md,json}`, with ids and counts only.
 
 Cassettes go to `data/external/cassettes/` and are **not committed**: the answers quote the
-emails. The repository is public, and the tasksource emails wait for the owner's review
-before any push.
+emails. The two samples are local only as well, and each is skipped with a message when
+absent. The tasksource sample is gitignored while the repository is public and the owner
+has not reviewed it; it is rebuilt byte for byte by `external_data.py fetch`.
 
 The live run waits for the owner's go.

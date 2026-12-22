@@ -6,8 +6,9 @@ Run from the repository root (the extra packages are a temporary overlay, not pr
     uv run --with "tokenizers<1" python evaluation/tools/external_data.py measure
 
 ``fetch``   tasksource parquet -> data/external/tasksource/ (local), the 60-email negative
-            sample -> evaluation/datasets/external/tasksource_negatives.json (committed, with
-            attribution); 50 Enron emails at seeded offsets through the Hugging Face rows API
+            sample -> evaluation/datasets/external/tasksource_negatives.json (with attribution;
+            gitignored while the repository is public and the owner has not reviewed it);
+            50 Enron emails at seeded offsets through the Hugging Face rows API
             -> data/external/enron/enron_sample.json (LOCAL ONLY, gitignored).
 ``measure`` exact prompt token counts with the Qwen3 tokenizer, calibrated on the token counts
             Ollama recorded in the cassettes; writes aggregates only to
@@ -208,10 +209,15 @@ def measure() -> None:
     mean_ms = statistics.mean(e["latency_ms"] for e in recorded)
 
     # 2. External sets.
+    # Both samples are local only: a missing one is skipped (run fetch to rebuild it).
+    sources = {"tasksource negatives": NEGATIVES, "enron (local only)": ENRON_SAMPLE}
     sets = {
-        "tasksource negatives": json.loads(NEGATIVES.read_text("utf-8"))["emails"],
-        "enron (local only)": json.loads(ENRON_SAMPLE.read_text("utf-8"))["emails"],
+        name: json.loads(path.read_text("utf-8"))["emails"]
+        for name, path in sources.items()
+        if path.exists()
     }
+    for name in sources.keys() - sets.keys():
+        print(f"skipped {name}: {sources[name]} absent (run fetch)")
     result: dict[str, Any] = {
         "window": window,
         "calibration": {

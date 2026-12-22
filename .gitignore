@@ -48,5 +48,7 @@ evaluation/cassettes/archive/
 docs/private/
 
 # External datasets: raw downloads and the Enron sample stay local (never committed).
-# Only the curated tasksource sample in evaluation/datasets/external/ is committed.
 data/external/
+# The tasksource sample is rebuilt by evaluation/tools/external_data.py fetch (deterministic).
+# Local only while the repository is public and the owner has not reviewed the 60 emails.
+evaluation/datasets/external/tasksource_negatives.json

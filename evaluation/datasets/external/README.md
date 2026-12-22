@@ -3,7 +3,7 @@
 Evaluation only: never used for prompt work or rule tuning, and reported separately from
 the synthetic splits.
 
-## `tasksource_negatives.json` (committed)
+## `tasksource_negatives.json` (local only for now, gitignored)
 
 - Source: [tasksource/synthetic-typed-decisions](https://huggingface.co/datasets/tasksource/synthetic-typed-decisions),
   licence **Apache-2.0** (dataset card). Synthetic emails; each item keeps its dataset id
@@ -15,7 +15,15 @@ the synthetic splits.
 - Gold by construction: category not in {new_booking, modification, cancellation}; booking
   fields null; no health items. Metrics: false booking rate, false booking fields, false
   health items before and after the health filter.
-- Rebuild: `uv run --with pyarrow python evaluation/tools/external_data.py fetch`.
+- **Not committed.** The repository is public and the owner has not reviewed the 60 emails
+  yet, so the file is gitignored and has never been in a commit. Its content can still be
+  redistributed under Apache-2.0 with attribution, so it may be committed after that review.
+- Rebuild, byte for byte (fixed seed, stable order):
+  `uv run --with pyarrow python evaluation/tools/external_data.py fetch`.
+  The expected SHA-256 is
+  `eb2a809c9dffde68592ac94b73b30e868431a5bdb4203762cd13fc7888fdf9b1`.
+- Without the file, the scoring CLI and the token measurement skip this set with a
+  message. No test needs it.
 
 ## Enron noise set (local only, never committed)
 

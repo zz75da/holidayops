@@ -159,5 +159,24 @@ def test_cli_external_rejects_unknown_or_missing_sets(
     with pytest.raises(SystemExit, match="unknown set"):
         cli.main(["--offline", "external", "--sets", "nope"])
     monkeypatch.setitem(cli.EXTERNAL_SETS, "enron", tmp_path / "absent.json")
-    with pytest.raises(SystemExit, match="fetch"):
-        cli.main(["--offline", "external", "--sets", "enron"])
+    monkeypatch.setitem(cli.EXTERNAL_SETS, "tasksource", tmp_path / "absent-too.json")
+    with pytest.raises(SystemExit, match="no external set on disk"):
+        cli.main(["--offline", "external", "--sets", "tasksource,enron"])
+
+
+def test_cli_external_skips_a_missing_local_sample(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = tmp_path / "enron.json"
+    data.write_text(json.dumps({"emails": [EMAIL.to_dict()]}), encoding="utf-8")
+    monkeypatch.setitem(cli.EXTERNAL_SETS, "enron", data)
+    monkeypatch.setitem(cli.EXTERNAL_SETS, "tasksource", tmp_path / "absent.json")
+    cassettes = tmp_path / "cassettes"
+    _record(cassettes, "m1", [negatives.as_gold(EMAIL, "enron")], _answer())
+    reports = tmp_path / "reports"
+    args = ["--offline", "--reports", str(reports), "external", "--model", "m1"]
+    assert cli.main([*args, "--external-cassettes", str(cassettes)]) == 0
+    assert "skipped tasksource" in capsys.readouterr().out
+    md = (reports / "external-negatives.md").read_text(encoding="utf-8")
+    assert "| enron | 1 |" in md
+    assert "| tasksource |" not in md

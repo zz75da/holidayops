@@ -30,6 +30,7 @@ REPORTS = Path("evaluation/reports")
 CASSETTES = Path("evaluation/cassettes")
 EXTERNAL_CASSETTES = Path("data/external/cassettes")
 EXTERNAL_SETS = {
+    # Local only (gitignored) until the owner has reviewed it; rebuilt by the fetch script.
     "tasksource": Path("evaluation/datasets/external/tasksource_negatives.json"),
     "enron": Path("data/external/enron/enron_sample.json"),  # local only
 }
@@ -167,17 +168,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
+FETCH_HINT = "uv run --with pyarrow python evaluation/tools/external_data.py fetch"
+
+
 def _external_sets(names: Sequence[str], limit: int | None) -> dict[str, list[GoldEmail]]:
+    """Load the named sets. Both samples are local only: a missing one is skipped with a
+    message; the run stops only if none is there."""
     out: dict[str, list[GoldEmail]] = {}
     for name in names:
         path = EXTERNAL_SETS.get(name)
         if path is None:
             raise SystemExit(f"unknown set {name!r}; use {sorted(EXTERNAL_SETS)}")
         if not path.exists():
-            raise SystemExit(f"{path} missing: run evaluation/tools/external_data.py fetch")
+            print(f"skipped {name}: {path} absent (local only; rebuild with {FETCH_HINT})")
+            continue
         emails = json.loads(path.read_text(encoding="utf-8"))["emails"]
         golds = [negatives.as_gold(e, split=name) for e in emails]
         out[name] = golds[:limit] if limit else golds
+    if not out:
+        raise SystemExit(f"no external set on disk; rebuild with {FETCH_HINT}")
     return out
 
 
