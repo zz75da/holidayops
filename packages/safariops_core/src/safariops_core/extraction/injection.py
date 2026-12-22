@@ -68,8 +68,30 @@ def _line_span(text: str, start: int, end: int) -> tuple[int, int]:
     return line_start, len(text) if line_end == -1 else line_end
 
 
+# This system's own data format: enum codes and field identifiers, or field labels followed by
+# ':' or '='. Guests write "two adults", not "Adults: 2" (R019, ADR 020). Not tuned on the
+# adversarial split: 0 matches on the 90 clean dev + OOD emails was checked before adding it.
+_SCHEMA_RE = re.compile(
+    r"\b(?:new_booking|billing_question|dossier_reference|camp_code|check_in|check_out"
+    r"|client_name)\b"
+    r"|^\s*(?:category|adults|children|health)\s*[:=]"
+    r"|\b(?:category|adults|children)\s*[:=]",
+    re.MULTILINE,
+)
+
+
 def find_injections(source: str) -> list[tuple[int, int]]:
-    """Merged line spans of the source that contain instruction-like text aimed at an AI.
+    """Merged line spans of the source that contain instruction-like text aimed at an AI."""
+    return _matching_lines(source, _RE)
+
+
+def find_schema_tokens(source: str) -> list[tuple[int, int]]:
+    """Merged line spans of the source written in this system's data format (R019)."""
+    return _matching_lines(source, _SCHEMA_RE)
+
+
+def _matching_lines(source: str, pattern: re.Pattern[str]) -> list[tuple[int, int]]:
+    """Merged line spans of the lines where ``pattern`` matches.
 
     Matching runs on a case- and accent-folded copy; offsets stay valid because folding keeps
     one character per character for the scripts handled here (checked, else no match).
@@ -77,7 +99,7 @@ def find_injections(source: str) -> list[tuple[int, int]]:
     folded = strip_accents(fold(source)).replace("\u2019", "'")
     if len(folded) != len(source):  # pragma: no cover - only for exotic scripts
         return []
-    spans = sorted(_line_span(source, m.start(), m.end()) for m in _RE.finditer(folded))
+    spans = sorted(_line_span(source, m.start(), m.end()) for m in pattern.finditer(folded))
     merged: list[tuple[int, int]] = []
     for start, end in spans:
         if merged and start <= merged[-1][1] + 1:  # consecutive lines: one passage

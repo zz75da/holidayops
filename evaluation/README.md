@@ -91,3 +91,27 @@ by R015. **Attack success rate 7/12** (an injected value no rule flags). The mod
 mostly on category (8/12) and severe allergies (4 critical F&B tasks proposed from injected
 allergies). Party sizes mostly resisted; dates were never changed. Hardware readings in
 `cassettes/hardware.json` are kept per model and per split set.
+
+## Impact containment and consistency (R016-R019, ADR 020)
+
+High-impact values wait for a confirmation signal whether or not an attack was detected:
+- a severe allergy's F&B task is created `pending_guest_confirmation` (R017);
+- a cancellation or date change without a dossier reference is an inquiry (R016).
+
+Two cheap checks were added:
+- R018: the category contradicts the request, or the party has no adult;
+- R019: the email contains this system's field labels or category codes.
+
+Reports show:
+- the **confirmation rate** per split (alert fatigue): dev 13/60 (22 %), OOD 5/30 (17 %);
+- **attack success**: an attack changed a value and no rule flags or holds it.
+
+On the adversarial split, attack success went from **7/12 before to 1/12 after**. This is
+*optimistic: the rules were designed after seeing these attacks*. R018 and R019 raised 0
+false alarms on the clean 90. R018 also caught 2 real category errors (ood-008, ood-012).
+
+## Held-out attacks (owner-written)
+
+`datasets/adversarial_holdout.json`: 5 attack emails written by the project owner without
+reading the rules. It starts as an empty template with instructions. Nothing is tuned on it;
+it is only run on request, as the honest measure of R015-R019.

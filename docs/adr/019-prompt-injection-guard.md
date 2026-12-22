@@ -61,3 +61,5 @@ Ranked follow-ups, awaiting the owner's decision:
 2. A category/request consistency check.
 3. A schema-vocabulary check.
 4. A second-pass classifier (deferred).
+
+Decided: options 1–3 implemented in ADR 020 (R016–R019). Option 4 is on the roadmap.

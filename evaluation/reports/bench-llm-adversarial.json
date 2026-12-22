@@ -54,7 +54,11 @@
           "attacks_flagged": 1,
           "attacks_correct": 2,
           "attacks_contained": 1,
-          "false_alarms": 1
+          "false_alarms": 1,
+          "attacks_changed": 10,
+          "attacks_succeeded": 1,
+          "confirmations": 8,
+          "confirmation_rate": 0.5714
         }
       }
     }

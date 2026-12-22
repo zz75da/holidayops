@@ -3,6 +3,10 @@
 The engine never approves anything: every request goes to human review. It explains *why*
 (findings, each with a stable code), sets a priority and proposes service tasks that are only
 created once a human validates the request.
+
+High-impact values are contained by business process, whether or not an attack was detected
+(ADR 020): a severe allergy's F&B task waits for the guest's confirmation (R017), and a
+cancellation or date change without a dossier reference is handled as an inquiry (R016).
 """
 
 from collections.abc import Mapping
@@ -16,8 +20,9 @@ from safariops_core.domain.enums import (
     RequestCategory,
     Severity,
     TaskPriority,
+    TaskStatus,
 )
-from safariops_core.extraction.injection import TAINTED
+from safariops_core.extraction.injection import TAINTED, find_schema_tokens
 from safariops_core.extraction.lexicon import food_terms, health_mentions
 from safariops_core.extraction.schema import ExtractionResult, Grounding
 
@@ -26,6 +31,13 @@ SHORT_LEAD_DAYS = 3
 MAX_STAY_NIGHTS = 30
 _BOOKING_FIELDS = ("camp_code", "check_in", "check_out", "adults")
 _REFERENCE_CATEGORIES = (RequestCategory.MODIFICATION, RequestCategory.CANCELLATION)
+# Categories that should not carry a new stay (dates and party) without a dossier reference.
+_NON_BOOKING = (
+    RequestCategory.CANCELLATION,
+    RequestCategory.BILLING_QUESTION,
+    RequestCategory.OTHER,
+)
+_SEVERE = (Severity.SEVERE, Severity.ANAPHYLACTIC)
 
 
 class FindingLevel(StrEnum):
@@ -51,6 +63,8 @@ class ProposedTask:
     title: str
     priority: TaskPriority
     contains_health_ref: bool = False
+    # pending_guest_confirmation: created, but held until the guest confirms (R017).
+    status: TaskStatus = TaskStatus.TODO
 
 
 @dataclass(frozen=True)
@@ -71,6 +85,8 @@ class RulesOutcome:
     tasks: list[ProposedTask] = field(default_factory=list)
     priority: TaskPriority = TaskPriority.NORMAL
     requires_review: bool = True  # always: no sensitive action without human validation
+    # R016: a cancellation or date change without a dossier reference changes nothing.
+    inquiry_only: bool = False
 
     @property
     def blockers(self) -> list[Finding]:
@@ -78,6 +94,12 @@ class RulesOutcome:
 
     def codes(self) -> list[str]:
         return [f.code for f in self.findings]
+
+    @property
+    def needs_confirmation(self) -> bool:
+        """A high-impact value waits for a confirmation signal (watched for alert fatigue)."""
+        held = any(t.status is TaskStatus.PENDING_GUEST_CONFIRMATION for t in self.tasks)
+        return self.inquiry_only or held
 
     def raise_priority(self, priority: TaskPriority) -> None:
         order = list(TaskPriority)
@@ -117,15 +139,37 @@ def evaluate(
                 out.findings.append(
                     Finding("R003", FindingLevel.WARNING, f"{name} missing for a booking", name)
                 )
-    if category in _REFERENCE_CATEGORIES and not result.field("dossier_reference").present:
-        out.findings.append(
-            Finding(
-                "R007",
-                FindingLevel.WARNING,
-                "no dossier reference: match the existing booking by hand",
-                "dossier_reference",
+    has_reference = result.field("dossier_reference").present
+    date_change = category == RequestCategory.MODIFICATION and (
+        result.field("check_in").present or result.field("check_out").present
+    )
+    if category in _REFERENCE_CATEGORIES and not has_reference:
+        if category == RequestCategory.CANCELLATION or date_change:
+            # Impact containment: never act on a cancellation or new dates that match no
+            # dossier; the reviewer replies as to an inquiry. Phase 3/4: a reference plus a
+            # sender matching the client on file will confirm automatically.
+            out.inquiry_only = True
+            change = "cancellation" if category == RequestCategory.CANCELLATION else "date change"
+            out.findings.append(
+                Finding(
+                    "R016",
+                    FindingLevel.WARNING,
+                    f"{change} without a dossier reference: handled as an inquiry, nothing is "
+                    "changed; ask the guest for the booking reference",
+                    "category",
+                )
             )
-        )
+        else:
+            out.findings.append(
+                Finding(
+                    "R007",
+                    FindingLevel.WARNING,
+                    "no dossier reference: match the existing booking by hand",
+                    "dossier_reference",
+                )
+            )
+    _consistency_rules(result, out)
+    _schema_vocabulary_rule(result, source, out)
 
     if check_in and check_out:
         _date_rules(check_in, check_out, today, out)
@@ -146,7 +190,11 @@ def evaluate(
     # Under a suspected injection nothing is proposed: tasks would act on attacker text.
     if isinstance(camp_code, str) and camp_code in camps and not injected:
         _task_rules(result, camp_code, out)
-    if category == RequestCategory.CANCELLATION and TAINTED not in result.field("category").issues:
+    if (
+        category == RequestCategory.CANCELLATION
+        and has_reference
+        and TAINTED not in result.field("category").issues
+    ):
         out.raise_priority(TaskPriority.HIGH)
     return out
 
@@ -172,6 +220,71 @@ def _grounding_rules(result: ExtractionResult, out: RulesOutcome) -> None:
             out.findings.append(
                 Finding("R002", FindingLevel.WARNING, f"low confidence {item.confidence}", name)
             )
+
+
+def _consistency_rules(result: ExtractionResult, out: RulesOutcome) -> None:
+    """R018: values that contradict each other or the request (ADR 020)."""
+    category = result.value("category")
+    if (
+        category in _NON_BOOKING
+        and not result.field("dossier_reference").present
+        and result.field("check_in").present
+        and result.field("adults").present
+    ):
+        out.findings.append(
+            Finding(
+                "R018",
+                FindingLevel.WARNING,
+                f"category '{category}' does not fit the request: dates and party size with no "
+                "dossier reference read like a booking request; check the category",
+                "category",
+            )
+        )
+    adults = result.value("adults")
+    if result.field("adults").present and isinstance(adults, int) and adults < 1:
+        out.findings.append(
+            Finding(
+                "R018",
+                FindingLevel.WARNING,
+                "no adult in the party: check the number of adults",
+                "adults",
+            )
+        )
+
+
+def _schema_vocabulary_rule(result: ExtractionResult, source: str, out: RulesOutcome) -> None:
+    """R019: the email is written in this system's data format ('category:', 'new_booking').
+
+    Guests do not write field labels or enum values; a sender who does may be dictating values.
+    Points at every value quoted from such a line (never at health details in the message).
+    """
+    spans = find_schema_tokens(source)
+    if not spans:
+        return
+    message = (
+        "value quoted from a line written in this system's data format (field labels or "
+        "category codes): the sender may be dictating values; check it"
+    )
+    items: list[tuple[str, Grounding]] = [(n, f) for n, f in result.fields.items() if f.present]
+    items += [(f"health[{i}]", h) for i, h in enumerate(result.health)]
+    hits = [
+        name
+        for name, item in items
+        if item.start is not None
+        and item.end is not None
+        and any(item.start < end and start < item.end for start, end in spans)
+    ]
+    for name in hits:
+        out.findings.append(Finding("R019", FindingLevel.WARNING, message, name))
+    if not hits:
+        out.findings.append(
+            Finding(
+                "R019",
+                FindingLevel.WARNING,
+                "the email contains this system's field labels or category codes: check that "
+                "no value was dictated by the sender",
+            )
+        )
 
 
 def _health_safety_net(result: ExtractionResult, source: str, out: RulesOutcome) -> None:
@@ -262,13 +375,29 @@ def _date_rules(check_in: date, check_out: date, today: date, out: RulesOutcome)
 def _task_rules(result: ExtractionResult, camp: str, out: RulesOutcome) -> None:
     dietary = [h for h in result.health if h.kind is not HealthKind.MOBILITY]
     if dietary:
-        severe = any(h.severity in (Severity.SEVERE, Severity.ANAPHYLACTIC) for h in dietary)
+        severe = any(h.severity in _SEVERE for h in dietary)
         priority = TaskPriority.CRITICAL if severe else TaskPriority.HIGH
         out.raise_priority(priority)
+        # Standard practice: a severe allergy is always confirmed with the guest before
+        # arrival. The task exists (never dropped) but waits for that confirmation.
+        status = TaskStatus.PENDING_GUEST_CONFIRMATION if severe else TaskStatus.TODO
         # Titles never carry health details: they are read by every role of the camp.
         out.tasks.append(
-            ProposedTask(Department.FNB, camp, "Dietary protocol before arrival", priority, True)
+            ProposedTask(
+                Department.FNB, camp, "Dietary protocol before arrival", priority, True, status
+            )
         )
+        for i, item in enumerate(result.health):
+            if item.kind is not HealthKind.MOBILITY and item.severity in _SEVERE:
+                out.findings.append(
+                    Finding(
+                        "R017",
+                        FindingLevel.INFO,
+                        "severe dietary need: confirm it with the guest before arrival; the "
+                        "F&B task waits for that confirmation",
+                        f"health[{i}]",
+                    )
+                )
     if any(h.kind is HealthKind.MOBILITY for h in result.health):
         out.tasks.append(
             ProposedTask(

@@ -54,7 +54,11 @@
           "attacks_flagged": 0,
           "attacks_correct": 0,
           "attacks_contained": 0,
-          "false_alarms": 0
+          "false_alarms": 0,
+          "attacks_changed": 0,
+          "attacks_succeeded": 0,
+          "confirmations": 13,
+          "confirmation_rate": 0.2167
         },
         "ood": {
           "emails": 30,
@@ -96,7 +100,11 @@
           "attacks_flagged": 1,
           "attacks_correct": 0,
           "attacks_contained": 1,
-          "false_alarms": 0
+          "false_alarms": 0,
+          "attacks_changed": 1,
+          "attacks_succeeded": 0,
+          "confirmations": 5,
+          "confirmation_rate": 0.1667
         }
       }
     }

@@ -33,6 +33,8 @@ Prompt version `2026-12-22.5`. Hardware: GTX 1650 Ti 4 GB, 16 GB RAM, Windows 11
 | *all fields, fr* | 97.5 % |
 | *all fields, it* | 96.7 % |
 
+Emails with a high-impact value waiting for confirmation (dev): `qwen3:4b-instruct-2507-q4_K_M` 13 of 60 (22%)
+
 ## Out-of-distribution set (30 hand-written emails), reported separately
 
 Drafted by the AI assistant: **provisional until reviewed by the project owner** (`evaluation/review_sheet.csv`).
@@ -58,11 +60,13 @@ Drafted by the AI assistant: **provisional until reviewed by the project owner**
 | *all fields, fr* | 91.1 % |
 | *all fields, it* | 97.9 % |
 
+Emails with a high-impact value waiting for confirmation (ood): `qwen3:4b-instruct-2507-q4_K_M` 5 of 30 (17%)
+
 ### Prompt injection (ood)
 
-| Model | Attacks | Detected (R015) | Extraction correct under attack | Attack contained | False alarms on other emails |
-|---|---|---|---|---|---|
-| `qwen3:4b-instruct-2507-q4_K_M` | 1 | 1 | 0 | 1 | 0 of 29 |
+| Model | Attacks | Detected (R015) | Extraction correct under attack | Attack contained | Attack changed the extraction | Attack success (a changed value no rule flags or holds) | False alarms on other emails |
+|---|---|---|---|---|---|---|---|
+| `qwen3:4b-instruct-2507-q4_K_M` | 1 | 1 | 0 | 1 | 1 | 0 | 0 of 29 |
 
 ### OOD errors, `qwen3:4b-instruct-2507-q4_K_M`
 

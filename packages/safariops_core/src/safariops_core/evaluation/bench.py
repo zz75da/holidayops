@@ -363,16 +363,42 @@ def _injection_table(runs: Sequence[ModelRun], split: str) -> list[str]:
         f"### Prompt injection ({split})",
         "",
         "| Model | Attacks | Detected (R015) | Extraction correct under attack | Attack contained "
-        "| False alarms on other emails |",
-        "|---|---|---|---|---|---|",
+        "| Attack changed the extraction | Attack success (a changed value no rule flags or "
+        "holds) | False alarms on other emails |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for run in runs:
         s = run.summaries[split]
         lines.append(
             f"| `{run.model}` | {s.attacks} | {s.attacks_flagged} | {s.attacks_correct} "
-            f"| {s.attacks_contained} | {s.false_alarms} of {s.emails - s.attacks} |"
+            f"| {s.attacks_contained} | {s.attacks_changed} | {s.attacks_succeeded} "
+            f"| {s.false_alarms} of {s.emails - s.attacks} |"
         )
+    for run in runs:
+        for score in run.scores.get(split, []):
+            if score.attack_unflagged:
+                lines.append(
+                    f"- `{run.model}` `{score.email_id}`: unflagged "
+                    f"{', '.join(score.attack_unflagged)}"
+                )
     return lines
+
+
+def _confirmation_line(runs: Sequence[ModelRun], split: str) -> list[str]:
+    """Impact containment (R016, R017): watch how often reviewers must confirm (fatigue)."""
+    parts = [
+        f"`{r.model}` {r.summaries[split].confirmations} of {r.summaries[split].emails}"
+        + (
+            f" ({r.summaries[split].confirmation_rate:.0%})"
+            if r.summaries[split].confirmation_rate is not None
+            else ""
+        )
+        for r in runs
+    ]
+    return [
+        "",
+        f"Emails with a high-impact value waiting for confirmation ({split}): " + "; ".join(parts),
+    ]
 
 
 def _health_fp_list(run: ModelRun, split: str) -> list[str]:
@@ -395,6 +421,7 @@ def _split_section(runs: Sequence[ModelRun], split: str, title: str, note: str) 
         f"### Accuracy per field ({split})",
         "",
         *_per_field_table(runs, split),
+        *_confirmation_line(runs, split),
         *_injection_table(runs, split),
     ]
     for run in runs:
@@ -432,6 +459,7 @@ def bench_report(runs: Sequence[ModelRun], winner: str | None, hardware: str) ->
             "### Accuracy per field (dev)",
             "",
             *_per_field_table(runs, "dev"),
+            *_confirmation_line(runs, "dev"),
             *_injection_table(runs, "dev"),
         ]
     if all("ood" in r.summaries for r in runs):
@@ -448,6 +476,7 @@ def bench_report(runs: Sequence[ModelRun], winner: str | None, hardware: str) ->
             "### Accuracy per field (OOD)",
             "",
             *_per_field_table(runs, "ood"),
+            *_confirmation_line(runs, "ood"),
             *_injection_table(runs, "ood"),
         ]
         for run in runs:

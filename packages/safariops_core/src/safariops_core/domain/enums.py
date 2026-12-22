@@ -79,6 +79,8 @@ class SegmentKind(StrEnum):
 
 
 class TaskStatus(StrEnum):
+    # Created but held: a severe allergy is confirmed with the guest before arrival (R017).
+    PENDING_GUEST_CONFIRMATION = "pending_guest_confirmation"
     TODO = "todo"
     IN_PROGRESS = "in_progress"
     DONE = "done"

@@ -92,10 +92,18 @@ def test_missing_booking_fields_are_warned() -> None:
     ]
 
 
-@pytest.mark.parametrize("category", ["modification", "cancellation"])
-def test_changes_without_reference_are_warned(category: str) -> None:
-    out = evaluate(_result(category=category), CLEAN_SOURCE, CAMP_INFO, TODAY)
+def test_change_without_reference_or_dates_is_warned() -> None:
+    result = _result(category="modification", check_in=None, check_out=None)
+    out = evaluate(result, CLEAN_SOURCE, CAMP_INFO, TODAY)
     assert "R007" in out.codes()
+    assert not out.inquiry_only
+
+
+@pytest.mark.parametrize("category", ["modification", "cancellation"])
+def test_cancellation_or_date_change_without_reference_is_an_inquiry(category: str) -> None:
+    out = evaluate(_result(category=category), CLEAN_SOURCE, CAMP_INFO, TODAY)
+    assert "R016" in out.codes() and "R007" not in out.codes()
+    assert out.inquiry_only and out.needs_confirmation
 
 
 def test_cancellation_is_high_priority() -> None:
