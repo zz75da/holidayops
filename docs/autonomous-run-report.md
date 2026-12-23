@@ -1,3 +1,95 @@
+# Autonomous run report (2026-12-23 05:03 → 07:33, 2.5 h)
+
+Branch `phase-2/emails-ai`, pushed (no merge, nothing pushed to `main`, no repository setting
+changed). Decisions are in [autonomous-run-log.md](autonomous-run-log.md) (section "Run
+2026-12-23"); corrections of my own work are entries #59 and #60 of
+[ai-validation-log.md](ai-validation-log.md).
+
+## Summary
+
+| Package | Commit(s) | State |
+|---|---|---|
+| 0. Pending decisions | 8d2b541 | done |
+| 1. Demo data and E2E suite | 1bbb207, 0e3b246 | done (scope notes below) |
+| 2. Merge-readiness gate | — | **not started**: the brief is cut off mid-sentence; the migrations round trip + `alembic check` it asks for already runs in the required tests job |
+
+The three packages were budgeted at 7.5 h for a 2.5 h run; Package 0 and 1 were done in full
+first rather than spreading the time thin.
+
+## Package 0
+
+- **ood-009 (missed tree-nut allergy): R009 did fire.** The model translated the quote into
+  English, so the item was set aside (`quote_not_found`); R009 and R013 both blocked the
+  request. My 22 December error analysis, model card and run report said "no rule can flag
+  it": wrong, corrected (validation log #59).
+- **R009 is now sentence-level** with the enriched lexicon (allergen synonyms incl. Open Food
+  Facts, need words, diets): a sentence naming a need that no kept item covers blocks; an
+  allergen named alone warns. This closes the real gap: a second need missed next to an
+  extracted one used to pass silently. Dev: same 5 emails flagged as before (0 new). OOD
+  (measured once): unchanged. Clean sets: tasksource 2 of 60 gain a **warning** ("rotten
+  eggs", the surname "Fischer"), Enron 0. Not tuned on.
+- **Category is advisory**: prefilled when the model gave one; otherwise the API refuses to
+  validate until the reviewer chooses, and records the choice as a correction. No migration
+  (`ops.request.category` is NOT NULL and held a `new_booking` placeholder; the clean fix is in
+  the proposal).
+- [docs/proposals/schema-v6.md](proposals/schema-v6.md): category never null (`unknown`),
+  previous dates for modifications, `normalized_class` from the model, evidence-first health
+  items (an `evidence` key that sorts before `kind`, plus "never translate a quote"), with a
+  re-benchmark plan and acceptance criteria fixed in advance.
+- Butter and "Fischer" documented as known lexicon limits (model card).
+- `tasks.ps1 drop-docker-cache`: the Docker VM page-cache drop used on 22 December, now an
+  explicit, documented task (never automatic). Used once this run after a guard trip.
+
+## Package 1
+
+- **Demo data:** `tasks.ps1 demo-requests` (and `make demo-requests`) loads 8 requests built
+  from the recorded qwen3 answers (no model run), idempotent: severe allergy pending guest
+  confirmation (KOP), cancellation without reference, R015, modification, set-aside health items
+  + R009, clean booking, a second resort (SWP), no category.
+- **E2E suite** (`tasks.ps1 e2e`, `make e2e`, CI job `e2e`): Playwright on the Django live
+  server, API in-process, fresh test PostgreSQL. **44 checks**: 21 role scenarios, 19 API checks
+  (UI and `/v1` agree on allow/deny for 9 roles; no health keys or values, email text or
+  set-aside items for roles without the full view; no email body or health text in logs),
+  axe-core on 4 pages (no serious or critical violation). Report:
+  [e2e-report.md](e2e-report.md), screenshots in the README.
+- **Suite quality:** mutation checks on the R015 block, housekeeping masking and admin no-data
+  (and a removed label for axe): each test fails without its protection and passes once it is
+  restored. Three runs in a row: 40/40 each. No sleeps.
+- **Found by the suite and fixed:** my Requests screen showed R017's message ("severe dietary
+  need … anaphylaxis risk") to roles with only the flag view. The API now hides the message of
+  findings about a health item from those roles (code and level kept).
+- **Scope notes:**
+  - The rules create no baby-cot task, and a request has no confirmed stay, so F&B always gets
+    the flag on requests (the 7-day window applies to dossiers). These parts are tested on the
+    seeded dossiers and tasks; I did not invent a feature to match the brief.
+  - Browser: Playwright's CDN is outside the allowed hosts. Playwright is pinned to 1.62, whose
+    Chromium headless shell was already cached locally; CI uses the runner's Chrome.
+  - The E2E suite runs against the Django live server, not the Compose core stack: with a
+    browser and Docker's VM it would not fit the memory guard.
+  - Making `e2e` a *required* check is a branch-protection setting, which I may not change.
+    The job exists; the owner decides.
+
+## Checks
+
+- Full suite on PostgreSQL 16: **1178 passed**, 97 % overall, core 98 %; ruff, format and mypy
+  strict clean. E2E via `tasks.ps1 e2e`: **45 passed** (44 checks + screenshot capture).
+- Memory guard: tripped once (`test`, 0.8 GB free with Docker's VM at 4.9 GB); 2 min wait +
+  `drop-docker-cache`, retry passed. No other trip.
+- CI: see the last line of this section (filled at the end of the run).
+
+## Open questions for the owner
+
+1. **Schema v6**: approve the proposal (and the relabelling of modification emails) before
+   any `.7` work?
+2. **`body_text` contract**: quote offsets refer to the composed text ("Subject:" line +
+   body). The demo stores that text; the extraction worker must do the same. Agreed?
+3. **Required checks**: add `E2E` to the branch protection's required checks?
+4. **Package 2**: please resend the cut-off part (Schemathesis checks and the rest).
+5. Still open from 22 December: R015 recall (second-pass classifier?), the owner review of the
+   OOD set and review sheet, scoring the test split once.
+
+---
+
 # Autonomous run report (2026-12-22 22:16 → 2026-12-23 02:30)
 
 Branch `phase-2/emails-ai`, pushed (no merge, nothing pushed to `main`). Decisions with

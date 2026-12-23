@@ -154,3 +154,7 @@ at least every hour.
   45 passed, test DB stopped. **Package 2 not started**: its brief is cut off mid-sentence
   ("all checks (no 5xx, schema-conformant responses, documented status codes),") and the
   remaining time (~1 h 45) is better spent on a clean finish than on half-built gates.
+- 06:00 — CI on 0e3b246: `e2e` job **green**, `tests` job **red**: my opt-in guard ignored the
+  e2e files but not the folder, so its conftest (Playwright import) loaded where Playwright is
+  not installed. Fixed (`collect_ignore = ["e2e"]`), verified with Playwright imports forced to
+  fail. Run report written.
