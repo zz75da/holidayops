@@ -18,7 +18,7 @@
     {% for r in rows %}
       <tr><td><a href="{% url 'requests:detail' r.id %}">{{ r.created_at|slice:":16"|cut:"T"|default:"–" }}</a></td>
         <td>{{ r.subject|default:"(no subject)" }}</td><td>{{ r.camp_code|default:"unassigned" }}</td>
-        <td>{{ r.category }}</td><td>{{ r.min_confidence|default:"–" }}</td><td>{{ r.status }}</td></tr>
+        <td>{% if r.category_missing %}<span class="badge warn">to choose</span>{% else %}{{ r.category }}{% endif %}</td><td>{{ r.min_confidence|default:"–" }}</td><td>{{ r.status }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

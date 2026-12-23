@@ -6,6 +6,7 @@ from holidayops_core.domain.enums import Department, HealthKind, Severity, TaskP
 from holidayops_core.extraction.injection import TAINTED
 from holidayops_core.extraction.payload import (
     PAYLOAD_VERSION,
+    missing_category,
     request_payload,
     tainted_fields,
     uncleared_blockers,
@@ -94,3 +95,13 @@ def test_blockers_clearances_and_taint() -> None:
     assert uncleared_blockers({"findings": [{"level": "blocker"}, 3]}) == []
     assert tainted_fields(payload) == ["category"]
     assert tainted_fields({"fields": []}) == []
+
+
+def test_missing_category_only_when_no_value_and_no_choice() -> None:
+    assert missing_category(_payload()) is False  # the model gave one
+    empty = {"fields": {"category": {"value": None, "quote": None}}}
+    assert missing_category(empty) is True
+    assert missing_category({"fields": {}}) is True
+    assert missing_category({**empty, "corrections": {"category": {"to": "other"}}}) is False
+    assert missing_category({}) is False  # no extraction payload: explicit category
+    assert missing_category({"fields": "bad"}) is False

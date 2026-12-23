@@ -17,11 +17,12 @@ from holidayops_api.schemas import (
     RequestDetail,
     RequestOut,
     ReviewIn,
+    ValidateIn,
 )
 from holidayops_api.security.deps import SessionDep, deny, require
 from holidayops_core.auth.principal import Principal
 from holidayops_core.domain.enums import RequestCategory, RequestStatus
-from holidayops_core.extraction.payload import blockers, uncleared_blockers
+from holidayops_core.extraction.payload import blockers, missing_category, uncleared_blockers
 from holidayops_core.extraction.schema import FIELD_NAMES
 from holidayops_core.permissions.actions import Action, HealthView
 from holidayops_core.permissions.policy import is_allowed, request_health_view, visible_camps
@@ -46,6 +47,7 @@ def _summary(req: Request) -> RequestOut:
         id=req.id,
         camp_code=_camp_code(req),
         category=req.category,
+        category_missing=missing_category(req.extraction or {}),
         status=req.status,
         min_confidence=req.min_confidence,
         model=req.model,
@@ -226,6 +228,11 @@ def _review(
             raise HTTPException(
                 status.HTTP_409_CONFLICT, f"blockers not cleared: {', '.join(pending)}"
             )
+        if missing_category(req.extraction or {}):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "no category: the model gave none; choose one before validating",
+            )
     req.status = new_status
     req.review_note = body.note
     req.reviewed_by = principal.subject
@@ -246,11 +253,21 @@ def _review(
 @router.post("/{request_id}/validate", response_model=RequestDetail)
 def validate_request(
     request_id: uuid.UUID,
-    body: ReviewIn,
+    body: ValidateIn,
     session: SessionDep,
     principal: Annotated[Principal, Depends(require(Action.REQUEST_VALIDATE))],
 ) -> RequestDetail:
-    return _review(session, principal, request_id, body, RequestStatus.VALIDATED)
+    """Validate. A category chosen by the reviewer that differs from the current one (or that
+    fills a category the model left empty) is recorded as a correction."""
+    req = _reviewable(session, principal, request_id)
+    if body.category is not None and (
+        body.category is not req.category or missing_category(req.extraction or {})
+    ):
+        req.category = body.category
+        _record_corrections(session, principal, req, {"category": body.category.value})
+    return _review(
+        session, principal, request_id, ReviewIn(note=body.note), RequestStatus.VALIDATED, req
+    )
 
 
 @router.post("/{request_id}/reject", response_model=RequestDetail)
@@ -261,6 +278,34 @@ def reject_request(
     principal: Annotated[Principal, Depends(require(Action.REQUEST_VALIDATE))],
 ) -> RequestDetail:
     return _review(session, principal, request_id, body, RequestStatus.REJECTED)
+
+
+def _record_corrections(
+    session: Session, principal: Principal, req: Request, fields: dict[str, Any]
+) -> None:
+    """Record each corrected value next to the model's (kept in ``fields``), with the previous
+    value, the reviewer and the time, and audit it (field names only, never values)."""
+    extraction = dict(req.extraction or {})
+    raw_fields = extraction.get("fields")
+    stored: dict[str, Any] = raw_fields if isinstance(raw_fields, dict) else {}
+    now = datetime.now(UTC).isoformat()
+    corrections = dict(extraction.get("corrections") or {})
+    for name, value in fields.items():
+        entry = stored.get(name)
+        previous = entry.get("value") if isinstance(entry, dict) else None
+        corrections[name] = {"from": previous, "to": value, "by": principal.subject, "at": now}
+    extraction["corrections"] = corrections
+    req.extraction = extraction
+    record_event(
+        session,
+        principal,
+        action="request.corrected",
+        entity_type="request",
+        entity_id=str(req.id),
+        camp_code=_camp_code(req),
+        outcome="granted",
+        payload={"fields": sorted(fields)},
+    )
 
 
 @router.post("/{request_id}/correct", response_model=RequestDetail)
@@ -278,9 +323,6 @@ def correct_request(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown fields: {', '.join(unknown)}"
         )
-    extraction = dict(req.extraction or {})
-    raw_fields = extraction.get("fields")
-    stored: dict[str, Any] = raw_fields if isinstance(raw_fields, dict) else {}
     if "category" in body.fields:
         try:
             req.category = RequestCategory(body.fields["category"])
@@ -301,24 +343,7 @@ def correct_request(
                 camp_code=code,
             )
         req.camp = camp
-    now = datetime.now(UTC).isoformat()
-    corrections = dict(extraction.get("corrections") or {})
-    for name, value in body.fields.items():
-        entry = stored.get(name)
-        previous = entry.get("value") if isinstance(entry, dict) else None
-        corrections[name] = {"from": previous, "to": value, "by": principal.subject, "at": now}
-    extraction["corrections"] = corrections
-    req.extraction = extraction
-    record_event(
-        session,
-        principal,
-        action="request.corrected",
-        entity_type="request",
-        entity_id=str(req.id),
-        camp_code=_camp_code(req),
-        outcome="granted",
-        payload={"fields": sorted(body.fields)},
-    )
+    _record_corrections(session, principal, req, body.fields)
     return _review(
         session, principal, request_id, ReviewIn(note=body.note), RequestStatus.VALIDATED, req
     )

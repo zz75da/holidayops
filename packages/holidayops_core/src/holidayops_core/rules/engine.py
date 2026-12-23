@@ -31,8 +31,9 @@ from holidayops_core.domain.enums import (
     TaskStatus,
 )
 from holidayops_core.extraction.extractor import DOSSIER_REFERENCE
+from holidayops_core.extraction.health_cues import health_cues, uncovered
 from holidayops_core.extraction.injection import TAINTED, find_schema_tokens
-from holidayops_core.extraction.lexicon import food_terms, health_mentions
+from holidayops_core.extraction.lexicon import food_terms
 from holidayops_core.extraction.schema import ExtractionResult, Grounding, HealthItemResult
 
 LOW_CONFIDENCE = 0.8
@@ -390,14 +391,35 @@ def _schema_vocabulary_rule(result: ExtractionResult, source: str, out: RulesOut
 
 
 def _health_safety_net(result: ExtractionResult, source: str, out: RulesOutcome) -> None:
-    mentions = health_mentions(source)
-    if mentions and not result.health:
+    """R009: a sentence names a health need or an allergen and no kept health item covers it.
+
+    Sentence by sentence with the enriched multilingual lexicon (``health_cues``), so a second,
+    missed need is flagged even when another item was extracted. A sentence with a word stating
+    a need blocks; one naming only an allergen ("fish", "noci") warns. Counts only, never the
+    health details themselves.
+    """
+    covered = [(h.start, h.end) for h in result.health if h.start is not None and h.end is not None]
+    missing = uncovered(health_cues(source), covered)
+    if not missing:
+        return
+    needs = sum(c.need for c in missing)
+    if needs:
         out.findings.append(
             Finding(
                 "R009",
                 FindingLevel.BLOCKER,
                 "the email may contain health or dietary information that was not extracted "
-                f"({len(mentions)} keyword(s))",
+                f"({needs} sentence(s) naming a need that no health item covers)",
+                "health",
+            )
+        )
+    else:
+        out.findings.append(
+            Finding(
+                "R009",
+                FindingLevel.WARNING,
+                f"{len(missing)} sentence(s) name a food allergen that no health item covers: "
+                "check whether it is a need",
                 "health",
             )
         )

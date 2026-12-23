@@ -67,8 +67,17 @@ null), `gemma4:e2b` 91.2 % on a 10-email smoke against 97.5 % for qwen3 on the s
 ## Known limitations
 
 - **Missed allergies.** OOD ood-009, a severe tree-nut allergy in a chatty Italian email, was
-  missed by every model. No rule can flag an omission: the reviewer must read the email, which
-  the split view keeps next to the fields.
+  not kept by any model: each translated the quote, so the quote check set the item aside. R009
+  and R013 block the request for the reviewer, who must add the item by hand. R009 checks each
+  sentence against the allergen and diet lexicon (EN/FR/DE/IT, with Open Food Facts terms), so it
+  flags a sentence naming a need that no kept item covers; a need worded in a way the lexicon
+  does not know would still pass, so the reviewer reads the email, which the split view keeps
+  next to the fields.
+- **Lexicon false positives.** Food words are matched as words, so some benign text is flagged:
+  "a bit of butter is fine" is kept as an intolerance (OOD ood-023, since the Open Food Facts
+  terms), and R009 warns on a German surname such as "Fischer" (prefix `fisch*`) or on "rotten
+  eggs" (2 of 60 tasksource clean emails, warnings only). Accepted: recall over precision for
+  health data, and the words were not removed after seeing evaluation results.
 - **Prompt injection.** The model follows instructions hidden in emails most of the time. R015
   (a lexicon) detected 1 of 12 attacks on the adversarial split; containment relies on taint, the
   high-impact hold (R016/R017) and human validation, not on the model resisting.

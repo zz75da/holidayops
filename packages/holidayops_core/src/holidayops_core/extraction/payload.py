@@ -71,6 +71,23 @@ def uncleared_blockers(extraction: Mapping[str, Any]) -> list[str]:
     return sorted({str(f["code"]) for f in blockers(extraction)} - done)
 
 
+def missing_category(extraction: Mapping[str, Any]) -> bool:
+    """True when the model gave no category and no reviewer has chosen one yet.
+
+    Category is advisory: prefilled when the model gave one, otherwise the reviewer must choose
+    before validating. ``ops.request.category`` is NOT NULL, so the column alone cannot tell; a
+    request created without an extraction payload (no ``fields``) carries an explicit category.
+    """
+    fields = extraction.get("fields")
+    if not isinstance(fields, dict):
+        return False
+    entry = fields.get("category")
+    given = isinstance(entry, dict) and entry.get("value") not in (None, "")
+    corrections = extraction.get("corrections")
+    chosen = isinstance(corrections, dict) and "category" in corrections
+    return not given and not chosen
+
+
 def tainted_fields(extraction: Mapping[str, Any]) -> list[str]:
     fields = extraction.get("fields")
     if not isinstance(fields, dict):

@@ -71,6 +71,9 @@ class RequestOut(ORM):
     id: uuid.UUID
     camp_code: str | None
     category: RequestCategory
+    # True when the model gave no category and no reviewer chose one: ``category`` then holds
+    # the column's placeholder and validation is refused until the reviewer chooses.
+    category_missing: bool = False
     status: RequestStatus
     min_confidence: Decimal | None
     model: str | None
@@ -93,6 +96,13 @@ class RequestDetail(RequestOut):
 
 class ReviewIn(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
+
+
+class ValidateIn(ReviewIn):
+    """Validation, optionally with the category the reviewer chose. Category is advisory in
+    the screen: prefilled when the model gave one, otherwise the reviewer must choose."""
+
+    category: RequestCategory | None = None
 
 
 class CorrectionIn(BaseModel):

@@ -192,6 +192,7 @@ def test_oversized_email_body_is_refused(client: TestClient, service_key: str) -
 def _with_r015(message_id: str) -> dict[str, Any]:
     body = payload(message_id)
     body["extraction"]["fields"] = {
+        "category": {"value": "new_booking", "quote": "Holiday in July", "confidence": 1.0},
         "adults": {
             "value": 2,
             "quote": "2 adults",
@@ -307,3 +308,44 @@ def test_correct_to_a_camp_outside_scope_is_denied(
         headers=auth_headers(Role.CAMP_MANAGER, ["KOP"]),
     )
     assert r.status_code == 403
+
+
+def test_validation_needs_a_category_when_the_model_gave_none(
+    client: TestClient, service_key: str, db: Session, auth_headers: TokenFactory
+) -> None:
+    body = payload("<no-category-1@x>")
+    body["extraction"]["fields"] = {"category": {"value": None, "quote": None}}
+    rid = client.post("/v1/requests", json=body, headers={"X-API-Key": service_key}).json()["id"]
+    headers = auth_headers(Role.RESERVATIONS, subject="resa")
+    listed = client.get("/v1/requests", headers=headers).json()
+    assert next(r for r in listed if r["id"] == rid)["category_missing"] is True
+    r = client.post(f"/v1/requests/{rid}/validate", json={"note": None}, headers=headers)
+    assert r.status_code == 409 and "choose one before validating" in r.json()["detail"]
+    bad = client.post(f"/v1/requests/{rid}/validate", json={"category": "holiday"}, headers=headers)
+    assert bad.status_code == 422
+    r = client.post(
+        f"/v1/requests/{rid}/validate", json={"category": "billing_question"}, headers=headers
+    )
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["status"] == "validated" and out["category"] == "billing_question"
+    assert out["category_missing"] is False
+    fix = out["extraction"]["corrections"]["category"]
+    assert (fix["from"], fix["to"], fix["by"]) == (None, "billing_question", "resa")
+    events = [e for e in audit_events(db, "request.corrected") if e.entity_id == rid]
+    assert events[0].payload == {"fields": ["category"]}
+
+
+def test_validating_with_the_suggested_category_records_no_correction(
+    client: TestClient, service_key: str, auth_headers: TokenFactory
+) -> None:
+    body = payload("<category-kept-1@x>")
+    body["extraction"]["fields"] = {"category": {"value": "new_booking", "quote": "Holiday"}}
+    rid = client.post("/v1/requests", json=body, headers={"X-API-Key": service_key}).json()["id"]
+    r = client.post(
+        f"/v1/requests/{rid}/validate",
+        json={"category": "new_booking"},
+        headers=auth_headers(Role.RESERVATIONS),
+    )
+    assert r.status_code == 200, r.text
+    assert "corrections" not in r.json()["extraction"]

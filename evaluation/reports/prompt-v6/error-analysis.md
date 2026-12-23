@@ -38,11 +38,15 @@ year without saying so. Year inference is a known weak point of small models (se
 [state of the art](../../../docs/state-of-the-art.md), pitfalls).
 
 **ood-009, missed severe tree-nut allergy.** "Lui ha una forte allergia alle noci" in a long,
-chatty Italian email. Neither qwen3 nor phi4-mini extracted it. This is the costliest error in
-the whole benchmark: no rule can flag an item that is not there, so the safety net is the human
-reading the email, which is why the Requests screen puts the full email next to the fields and
-why allergy recall on OOD (75 %, 3 of 4, interval [25, 100]) is reported as a limitation in the
-[model card](../../../docs/model-card.md).
+chatty Italian email. Neither qwen3 nor phi4-mini kept it. This is the costliest error in the
+whole benchmark. Both models did produce the item but translated its quote into English (qwen3:
+"he has a strong nut allergy"), so the quote check set it aside as not found. It is **not**
+silent: two blockers hold the email for the reviewer, R013 (a set-aside item names a food) and
+R009 (a sentence names a need that no kept item covers). An earlier version of this page said no
+rule could flag it; that was wrong (validation log #59). Since 23 December R009 checks every
+sentence with the enriched lexicon, so a missed need is also flagged when another item *was*
+extracted. Allergy recall on OOD (75 %, 3 of 4, interval [25, 100]) stays a limitation in the
+[model card](../../../docs/model-card.md): the reviewer still has to add the item by hand.
 
 **ood-012 and ood-021, invented dates.** "February 2028, five nights" and "Easter 2028" have no
 exact day. The model produced 2028-02-01 to 2028-02-06 and 2028-04-07 to 2028-04-10. The

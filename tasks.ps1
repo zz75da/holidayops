@@ -236,6 +236,23 @@ function Assert-MemoryForHeavyStep([string]$Step) {
     }
 }
 
+function Invoke-DropDockerCache {
+    # Explicit only, never run by the memory guard. Asks the Linux kernel of Docker Desktop's
+    # WSL VM to drop its clean page cache (file data it can re-read from disk): the VM keeps
+    # that cache as "used" RAM on the Windows side, which can trip the guard (exit 2) while the
+    # test database runs. Changes no setting and stops no container; dirty pages are written
+    # first (sync). Run log 2026-12-22 02:18: it let `check` pass the guard twice.
+    $running = @(wsl.exe --list --running --quiet 2>$null) -replace "`0", '' | Where-Object { $_ -match '^docker-desktop$' }
+    if (-not $running) {
+        Write-Warning 'The docker-desktop WSL distro is not running: nothing to drop.'
+        return
+    }
+    $before = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+    Invoke-Native wsl.exe @('-d', 'docker-desktop', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches')
+    $after = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+    Write-Host ('Free RAM {0:N1} GB -> {1:N1} GB (the VM may take a few seconds to give pages back).' -f $before, $after)
+}
+
 function Invoke-BenchLlm([string[]]$Arguments) {
     # Heavy step: the dispatcher checked memory before; read it again at the end.
     if (-not $Arguments) { $Arguments = @('bench') }
@@ -296,6 +313,8 @@ HolidayOps tasks (.\tasks.ps1 <task>):
     disk                  show Docker disk usage
     mem [next-task]       RAM, commit, free disk C: and top 15 processes (before/after heavy steps);
                           hints `wsl --shutdown` when vmmemWSL > 1 GB and next-task needs no Docker
+    drop-docker-cache     drop the page cache of Docker Desktop's WSL VM (explicit; when the guard
+                          trips while the test DB runs); prints free RAM before and after
 
   Later: demo (phase 4)
 '@ | Write-Host
@@ -519,6 +538,7 @@ function Invoke-Task {
             'clean' { Invoke-Clean }
             'disk' { Invoke-Native docker @('system', 'df') }
             'mem' { Invoke-Mem $(if ($Rest) { $Rest[0] } else { '' }) }
+            'drop-docker-cache' { Invoke-DropDockerCache }
             'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'emails') }
             'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'review-sheet') }
             'bench-llm' { Invoke-BenchLlm $Rest }

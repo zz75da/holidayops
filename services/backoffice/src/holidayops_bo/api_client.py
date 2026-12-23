@@ -72,10 +72,14 @@ class ApiClient:
         result: dict[str, Any] = self._request("GET", f"/requests/{request_id}")
         return result
 
-    def review_request(self, request_id: uuid.UUID, verdict: str, note: str) -> dict[str, Any]:
+    def review_request(
+        self, request_id: uuid.UUID, verdict: str, note: str, category: str | None = None
+    ) -> dict[str, Any]:
         if verdict not in ("validate", "reject"):
             raise ValueError(verdict)
-        body = {"note": note or None}
+        body: dict[str, Any] = {"note": note or None}
+        if verdict == "validate" and category:
+            body["category"] = category
         result: dict[str, Any] = self._request(
             "POST", f"/requests/{request_id}/{verdict}", json=body
         )

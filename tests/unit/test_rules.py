@@ -50,9 +50,19 @@ def _result(health: list[HealthItemResult] | None = None, **fields: Any) -> Extr
     )
 
 
-def _health(kind: HealthKind, severity: Severity) -> HealthItemResult:
+def _health(
+    kind: HealthKind, severity: Severity, span: tuple[int, int] | None = None
+) -> HealthItemResult:
+    start, end = span if span is not None else (None, None)
     return HealthItemResult(
-        kind=kind, label="x", severity=severity, quote="x", match=MatchKind.EXACT, confidence=1.0
+        kind=kind,
+        label="x",
+        severity=severity,
+        quote="x",
+        match=MatchKind.EXACT,
+        confidence=1.0,
+        start=start,
+        end=end,
     )
 
 
@@ -158,8 +168,10 @@ def test_health_mention_without_extracted_item_is_a_blocker() -> None:
 
 
 def test_severe_allergy_creates_a_critical_fnb_task_without_details() -> None:
-    result = _result(health=[_health(HealthKind.ALLERGY, Severity.ANAPHYLACTIC)], children=1)
-    out = evaluate(result, "peanut allergy", CAMP_INFO, TODAY)
+    source = "peanut allergy"
+    item = _health(HealthKind.ALLERGY, Severity.ANAPHYLACTIC, span=(0, len(source)))
+    result = _result(health=[item], children=1)
+    out = evaluate(result, source, CAMP_INFO, TODAY)
     assert out.priority is TaskPriority.CRITICAL
     fnb = [t for t in out.tasks if t.department is Department.FNB]
     assert len(fnb) == 1

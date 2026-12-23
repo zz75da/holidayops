@@ -86,3 +86,45 @@ at least every hour.
 - 02:03 — Attacks run done (01:58, exit 0, no guard trip, no model left loaded). LLMail 150: 8 changed, 4 unflagged (2.7 %); BIPIA 75: 18 changed, 3 unflagged (4.0 %); 0 tasks or high-impact values; Bitext category accuracy 16.2 % (category null on 125 of 154 one-line requests). Reported, not tuned (evaluation only).
 - 02:18 — Package 6 checked: memory guard tripped three times on the test DB/check (free RAM < 2 GB once Docker's VM grew to ~4.9 GB); third start worked; dropping the Docker VM page cache (`drop_caches` in the docker-desktop distro, a WSL control) let lint, typecheck and then the test step pass the guard. 1159 tests pass, 97 %, core 98 %. **Decision: no README screenshots** (the core stack needs more memory than the guard allows now).
 - 02:19 — End of run: report written (`docs/autonomous-run-report.md`), test DB down, Docker quit, WSL shut down, no model loaded; final memory 5.9 GB free.
+
+## Run 2026-12-23 (2.5 h, 05:03 → 07:33)
+
+- 05:03 — Start. Budget: the brief's packages add up to about 7.5 h for a 2.5 h run, and the
+  Package 2 text is cut off mid-sentence. **Decision:** Package 0 in full, then as much of
+  Package 1 as is solid; Package 2 not started (its scope is incomplete). Alternatives: spread
+  the time over all three (rejected: half-built gates and E2E are worse than none).
+- 05:07 — **ood-009 root cause.** R009 *did* fire on ood-009 (blocker), and so did R013: the
+  model translated the quote into English ("he has a strong nut allergy"), so the filter set the
+  item aside (`quote_not_found`). Validation-log #52 had recorded this; my error analysis and run
+  report of 22 December said "no rule can flag it", which was wrong; corrected (log #59).
+  The real gap R009 had: it fired only when *no* health item was kept, so a second, missed need
+  next to an extracted one went unflagged, and food-only wording ("niente noci") was not seen.
+- 05:07 — **R009 rewritten** (deterministic): sentence by sentence with the enriched lexicon
+  (allergen synonyms incl. Open Food Facts, allergy/intolerance/medical/anaphylaxis words, diets,
+  the old stems); any cue sentence no kept item covers is reported. Need word → blocker; allergen
+  name only → warning. Alternatives: a second LLM pass (excluded by the brief); food-only as
+  blocker (rejected: food words appear in benign hotel email). Designed on dev: fires on exactly
+  the same 5 emails as before (all "no allergies or special diets"), 0 new. Measured once on OOD:
+  unchanged (1 email, ood-009, flagged before and after). Clean sets (offline): tasksource 2 of 60
+  gain an R009 **warning** (no blocker): "rotten eggs" and the surname "Fischer" (German prefix
+  `fisch*`); Enron 0 of 50. Not tuned on (external set); "Fischer" is logged as a known limit.
+  The regenerated external report was **not** committed: an offline replay rewrites enron-032's
+  live error ("context window full") as "no recorded answer" and reorders keys.
+- 05:12 — **Category advisory, no migration.** `ops.request.category` is NOT NULL and a null
+  model category was stored as `new_booking`. Decision: keep the schema (frozen), derive
+  "missing" from the stored extraction (`missing_category()`), refuse validation until the
+  reviewer chooses, record the choice as a correction. Alternative: a migration making the
+  column nullable or adding `unknown` (moved to the schema-v6 proposal).
+- 05:13 — `docs/proposals/schema-v6.md` written (category never null with `unknown`, previous
+  dates for modifications, `normalized_class` from the model, evidence-first health items via an
+  `evidence` key that sorts before `kind`); re-benchmark plan with criteria fixed in advance.
+  Butter documented as a known limit in the model card. `tasks.ps1 drop-docker-cache` kept as
+  an explicit task (README).
+- 05:20 — Memory guard tripped on `test` (0.8 GB free, Docker VM 4.9 GB); waited 2 min, ran
+  `drop-docker-cache`, retried after 45 s: passed (2.5 GB free). 1173 tests pass, 97 %.
+- 05:21 — Progress: Package 0 done (commit next). **Package 1 plan:** the E2E browser runs
+  against the Django live server in the pytest process, with the API in-process (the same
+  wiring as the back-office tests) and the test PostgreSQL; not the full Compose core stack.
+  Reason: the core stack plus Chromium does not fit the memory guard with Docker's VM at
+  ~4.9 GB (it tripped with the test DB alone). Alternative: Compose core stack (rejected for
+  memory; the CI job could use it later).

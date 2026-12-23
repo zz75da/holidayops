@@ -9,6 +9,7 @@
 <h1>{{ req.subject|default:"(no subject)" }} <small>{{ req.from_address }} · {{ req.camp_code|default:"unassigned" }} · {{ req.status }}</small></h1>
 
 {% if uncleared %}<p class="badge warn" role="alert">Blocked until cleared: {{ uncleared|join:", " }}</p>{% endif %}
+{% if category_missing %}<p class="badge warn" role="alert">No category: the model gave none. Choose one before validating.</p>{% endif %}
 {% if needs_confirmation %}<p class="badge warn">Waiting for the guest's confirmation{% if inquiry_only %} (handled as an inquiry: no reference){% endif %}</p>{% endif %}
 
 <div class="split">
@@ -87,6 +88,11 @@
       </form>
       {% endfor %}
       <form method="post" action="{% url 'requests:action' req.id 'validate' %}">{% csrf_token %}
+        <label for="category-validate">Category <span class="hint">({% if category_missing %}required: the model gave none{% else %}suggested by the model: check it{% endif %})</span></label>
+        <select id="category-validate" name="category" required>
+          {% if category_missing %}<option value="" selected>choose a category</option>{% endif %}
+          {% for c in categories %}<option value="{{ c }}"{% if c == category_current %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
         <label for="note-validate">Note (optional)</label>
         <textarea id="note-validate" name="note" rows="2" maxlength="2000"></textarea>
         <button type="submit"{% if uncleared %} disabled aria-disabled="true"{% endif %}>Validate</button>
@@ -98,7 +104,7 @@
           {% for f in fields %}
             <label for="field-{{ f.name }}">{{ f.name }} <span class="hint">(now: {% if f.value is not None %}{{ f.value }}{% else %}empty{% endif %})</span></label>
             {% if f.name == "category" %}
-            <select id="field-category" name="field_category"><option value="">unchanged</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+            <select id="field-category" name="field_category"{% if category_missing %} required{% endif %}><option value="">{% if category_missing %}choose a category{% else %}unchanged{% endif %}</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
             {% else %}
             <input id="field-{{ f.name }}" name="field_{{ f.name }}" type="{{ f.input_type }}"{% if f.input_type == "number" %} min="0"{% endif %}>
             {% endif %}

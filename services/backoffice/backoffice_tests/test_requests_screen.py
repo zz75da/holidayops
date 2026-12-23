@@ -229,3 +229,49 @@ def test_api_down_shows_the_error_state(
 def test_empty_state(make_user: UserFactory, screen_api: TestClient) -> None:
     html = _client(make_user, Role.CAMP_MANAGER, ["RIV"]).get("/requests/?status=rejected")
     assert "No request with this status in your camps." in html.content.decode()
+
+
+def test_missing_category_must_be_chosen_before_validation(
+    make_user: UserFactory, screen_api: TestClient, r015_request: uuid.UUID, api_engine: Engine
+) -> None:
+    with Session(api_engine) as s:
+        req = s.get(Request, r015_request)
+        assert req is not None
+        extraction = dict(req.extraction)
+        extraction["fields"] = {
+            **extraction["fields"],
+            "category": {"value": None, "quote": None},
+        }
+        extraction["findings"] = []  # no blocker: only the category holds validation
+        req.extraction = extraction
+        s.commit()
+    client = _client(make_user, Role.RESERVATIONS)
+    listing = client.get("/requests/").content.decode()
+    assert "to choose" in listing
+    base = f"/requests/{r015_request}/"
+    html = client.get(base).content.decode()
+    assert "No category: the model gave none." in html
+    assert '<option value="" selected>choose a category</option>' in html
+    r = client.post(base + "validate", {"note": ""}, follow=True)
+    assert "choose one before validating" in r.content.decode()
+    r = client.post(base + "validate", {"note": "", "category": "modification"}, follow=True)
+    assert "Request validated." in r.content.decode()
+    with Session(api_engine) as s:
+        stored = s.get(Request, r015_request)
+        assert stored is not None and stored.status is RequestStatus.VALIDATED
+        assert stored.category is RequestCategory.MODIFICATION
+        fix = stored.extraction["corrections"]["category"]
+        assert (fix["from"], fix["to"]) == (None, "modification")
+        events = s.scalars(
+            select(AuditEvent.action).where(AuditEvent.entity_id == str(r015_request))
+        ).all()
+        assert "request.corrected" in events
+
+
+def test_known_category_is_prefilled(
+    make_user: UserFactory, screen_api: TestClient, r015_request: uuid.UUID
+) -> None:
+    html = _client(make_user, Role.RESERVATIONS).get(f"/requests/{r015_request}/").content.decode()
+    assert '<option value="cancellation" selected>' in html
+    assert "suggested by the model: check it" in html
+    assert "No category" not in html

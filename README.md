@@ -97,6 +97,12 @@ PostgreSQL roles enforce this split. Details: [docs/architecture.md](docs/archit
    `bench-llm` run against native Ollama. `.\tasks.ps1 mem [next-task]` prints this hint when
    `vmmemWSL` holds more than 1 GB, unless `next-task` needs Docker (`up`, `test-db`, `test`,
    `check`).
+
+   When the guard trips **while the test database runs**, part of the VM's RAM is often the
+   Linux page cache (file data it can re-read). `.\tasks.ps1 drop-docker-cache` asks Docker
+   Desktop's WSL kernel to drop it (after a `sync`; no setting changed, no container stopped)
+   and prints free RAM before and after; then run the step again. It is never run
+   automatically.
 4. **LLM: native Windows Ollama** ([ADR 018](docs/adr/018-native-windows-ollama.md)). Install
    it from ollama.com, then set its limits once (user environment) and restart the Ollama app:
 
@@ -217,7 +223,13 @@ department tasks, and the health items that were kept or set aside by the health
 
 - **Validate / Correct / Reject** go through the FastAPI endpoints; a correction records the
   previous value, who changed it and when, and is audited (`request.corrected`).
+- **Category is advisory**: prefilled when the model gave one (the reviewer checks it), shown
+  as *to choose* when it gave none. The API refuses to validate until the reviewer picks one;
+  a chosen category that differs from the model's is recorded as a correction.
 - Tasks waiting on the guest are shown as *pending guest confirmation*.
+- **R009** checks every sentence of the email against the allergen and diet lexicon
+  (EN/FR/DE/IT, with Open Food Facts terms): a sentence naming a need that no kept health item
+  covers blocks validation; one naming only an allergen is a warning.
 - A blocking finding such as R015 (instructions found in the email) blocks validation until a
   reviewer clears it with a **written reason** (10 characters minimum), stored and audited
   (`request.finding_cleared`). Values the injected text may have influenced are marked
@@ -252,7 +264,7 @@ Standard modules are used: **Contacts** = client, **Deals** = holiday dossier.
 .\tasks.ps1 check
 ```
 
-**1159 tests**, 97 % coverage overall (core 98 %), ruff and mypy strict clean.
+**1173 tests**, 97 % coverage overall (core 98 %), ruff and mypy strict clean.
 Highlights:
 
 - `tests/permissions/`: the Markdown matrix is parsed and compared with the code; the real API
@@ -315,7 +327,7 @@ docs/                      architecture, data model, permissions, ADRs, assumpti
 | 2. Emails & AI | Synthetic multilingual emails, Mailpit ingestion, Ollama extraction with quote alignment, LLM benchmark (`bench-llm`), rules engine, Requests screen, tasks + notifications, evaluation and calibration report | **in progress**: dataset, extraction core, alignment, rules engine, model benchmark, attack sets, Requests screen done |
 | 3. Rates | Generated PDF/XLSX rate cards (incl. degraded ones), fake supplier site + Playwright, pdfplumber -> Docling -> LLM, versioning, pricing engine, explainable quotes | |
 | 4. Data | Fake PMS/accounting/payments, Airflow, dbt models and tests, exact reconciliation, FX rates, Zoho sync (or mock), Metabase, Looker Studio export, `tasks demo` + e2e test | |
-| 5. After MVP | Fuzzy reconciliation with validation, supply forecasting (fed by the anonymous diet counts), invitations + 2FA, audit screen, demo video; later ablations: schema v6 asking the model for `normalized_class` (ADR 021), second-pass injection classifier (ADR 020) | |
+| 5. After MVP | Fuzzy reconciliation with validation, supply forecasting (fed by the anonymous diet counts), invitations + 2FA, audit screen, demo video; later: extraction schema v6 ([proposal](docs/proposals/schema-v6.md): category never null, old and new dates, `normalized_class` from the model, evidence-first health items), second-pass injection classifier (ADR 020) | |
 
 AI-assisted development: corrections made to generated code are logged in
 [docs/ai-validation-log.md](docs/ai-validation-log.md).

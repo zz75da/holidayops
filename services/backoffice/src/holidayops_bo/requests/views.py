@@ -114,7 +114,13 @@ def detail_context(request: HttpRequest, req: dict[str, Any]) -> dict[str, Any]:
         f["cleared"] = clearances.get(f.get("code"))
     body = req.get("body_text")
     principal = principal_of(request)
+    category_fix = (extraction.get("corrections") or {}).get("category")
     return {
+        # Category is advisory: prefilled when known, otherwise the reviewer must choose.
+        "category_missing": bool(req.get("category_missing")),
+        "category_current": None
+        if req.get("category_missing")
+        else (category_fix or {}).get("to") or req.get("category"),
         "req": req,
         "fields": _field_rows(extraction),
         "findings": findings,
@@ -170,7 +176,8 @@ def request_action(request: HttpRequest, request_id: uuid.UUID, action: str) -> 
     note = request.POST.get("note", "").strip()
     try:
         if action in ("validate", "reject"):
-            client.review_request(request_id, action, note)
+            category = request.POST.get("category", "").strip() or None
+            client.review_request(request_id, action, note, category)
             messages.success(
                 request, f"Request {'validated' if action == 'validate' else 'rejected'}."
             )
