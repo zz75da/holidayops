@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    SafariOps task runner for Windows (Windows PowerShell 5.1 or PowerShell 7).
+    HolidayOps task runner for Windows (Windows PowerShell 5.1 or PowerShell 7).
 
 .DESCRIPTION
     .\tasks.ps1 <task> [arguments]      .\tasks.ps1 help   lists every task.
@@ -11,7 +11,8 @@
 .EXAMPLE
     .\tasks.ps1 init-env
     .\tasks.ps1 up core
-    .\tasks.ps1 up core ai -Gpu
+    .\tasks.ps1 up core
+    .\tasks.ps1 bench-llm bench --models qwen3:4b-instruct-2507-q4_K_M --splits dev --limit 10
 #>
 [CmdletBinding()]
 param(
@@ -24,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3.0
 
 $Root = $PSScriptRoot
-$EnvFile = if ($env:SAFARIOPS_ENV_FILE) { $env:SAFARIOPS_ENV_FILE } else { Join-Path $Root '.env' }
+$EnvFile = if ($env:HOLIDAYOPS_ENV_FILE) { $env:HOLIDAYOPS_ENV_FILE } else { Join-Path $Root '.env' }
 $ExampleFile = Join-Path $Root '.env.example'
 $ComposeFile = Join-Path $Root 'docker-compose.yml'
 $TestComposeFile = Join-Path $Root 'docker-compose.test.yml'
@@ -36,7 +37,14 @@ $GeneratedSecrets = @(
     'DEMO_USER_PASSWORD'
 )
 # Rough RAM needs (GB) per profile, used for a warning before `up`.
-$ProfileRamGb = @{ core = 1.0; ai = 3.0; data = 2.5; mocks = 0.5 }
+# Local experiment-tracking tools, run isolated and pinned outside uv.lock (ADR 027): the full
+# mlflow (UI) and Trackio pull pillow/orjson with unfixed advisories, so they never enter the
+# project lock, CI or an image. Keep in step with holidayops_core.evaluation.tracking (MLFLOW_UI_TOOL, OVERLAYS).
+$MlflowTool = 'mlflow==3.19.0'
+$TrackioTool = 'trackio==0.47.1'
+$HfHubTool = 'huggingface-hub==2.8.0'
+$ProfileRamGb = @{ core = 1.0; ai = 0.5; 'ollama-docker' = 3.0; data = 2.5; mocks = 0.5 }
+$AllProfiles = @('core', 'ai', 'ollama-docker', 'data', 'mocks')
 $ZohoScopes = 'ZohoCRM.users.READ,ZohoCRM.settings.fields.READ,ZohoCRM.modules.contacts.ALL,ZohoCRM.modules.deals.ALL'
 
 # ------------------------------------------------------------------ helpers
@@ -113,7 +121,7 @@ function Get-Profiles([string[]]$Requested) {
     $profiles = @($Requested | Where-Object { $_ } | ForEach-Object { $_.Split(',') } | Where-Object { $_ })
     if ($profiles.Count -eq 0) { $profiles = @('core') }
     foreach ($p in $profiles) {
-        if (-not $ProfileRamGb.ContainsKey($p)) { throw "Unknown profile '$p' (core, ai, data, mocks)." }
+        if (-not $ProfileRamGb.ContainsKey($p)) { throw "Unknown profile '$p' ($($AllProfiles -join ', '))." }
     }
     return $profiles
 }
@@ -134,39 +142,213 @@ function Test-FreeMemory([string[]]$Profiles) {
     }
 }
 
+# Safety limits for heavy steps (model download, benchmark, image build, integration tests).
+$MemMinFreeGb = 2.0
+# Tests (and a cautious user) may make the free-RAM limit stricter, never looser.
+if ($env:HOLIDAYOPS_MEM_MIN_FREE_GB) {
+    $MemMinFreeGb = [math]::Max($MemMinFreeGb, [double]::Parse($env:HOLIDAYOPS_MEM_MIN_FREE_GB, [cultureinfo]::InvariantCulture))
+}
+# Heavy steps: the memory check runs inside the task itself, before anything starts, and a
+# STOP reading aborts with exit code 2 (validation log #42: a database was once started after
+# a STOP reading because the check was a separate command).
+$HeavyTasks = @('up', 'test-db', 'test', 'check', 'bench-llm', 'e2e', 'merge-ready', 'load-test')
+$script:MemoryStop = $false
+$MemMaxCommitShare = 0.80
+$MemMaxRundll32 = 20
+$MemMaxServiceShellMb = 500
+# Quitting Docker Desktop leaves the WSL VM (vmmemWSL) running and holding its RAM: on
+# 2026-12-22 it kept 4.9 GB and the memory guard stopped a benchmark that needs no Docker.
+$MemMaxWslGb = 1.0
+$DockerTasks = @('up', 'test-db', 'test', 'check', 'e2e')
+$script:ExitCode = 0
+
+function Get-WslHint([double]$WslGb, [string]$NextStep = '') {
+    # Hint to free the WSL VM, or $null when it is small or the next step needs Docker.
+    if ($WslGb -le $MemMaxWslGb -or $DockerTasks -contains $NextStep) { return $null }
+    $hint = 'vmmemWSL holds {0:N1} GB: run `wsl --shutdown` to free the WSL VM' -f $WslGb
+    if (-not $NextStep) { $hint += ' (only if the next step does not need Docker)' }
+    return $hint + '.'
+}
+
+function Invoke-Mem([string]$NextStep = '') {
+    # Read-only snapshot of host memory. Exit code 2 when a safety limit is crossed, so the
+    # person running a heavy step (or a script) stops before Windows runs out of commit.
+    # NextStep (optional) is the task about to run: it decides whether the WSL hint applies.
+    $os = Get-CimInstance Win32_OperatingSystem
+    $totalGb = $os.TotalVisibleMemorySize / 1MB
+    $freeGb = $os.FreePhysicalMemory / 1MB
+    $limitGb = $os.TotalVirtualMemorySize / 1MB
+    $commitGb = $limitGb - ($os.FreeVirtualMemory / 1MB)
+    $share = if ($limitGb) { $commitGb / $limitGb } else { 0 }
+    $disk = Get-PSDrive -Name C
+    Write-Host ('RAM      {0,6:N1} GB free of {1:N1} GB' -f $freeGb, $totalGb)
+    Write-Host ('Commit   {0,6:N1} GB used of {1:N1} GB limit ({2:P0})' -f $commitGb, $limitGb, $share)
+    Write-Host ('Disk C:  {0,6:N1} GB free of {1:N1} GB' -f ($disk.Free / 1GB), (($disk.Used + $disk.Free) / 1GB))
+    Write-Host ''
+    Write-Host 'Top 15 processes by commit (private bytes, grouped by name):'
+    Get-Process |
+        Group-Object -Property Name |
+        ForEach-Object {
+            [pscustomobject]@{
+                Name      = $_.Name
+                Count     = $_.Count
+                CommitGB  = [math]::Round((($_.Group | Measure-Object PrivateMemorySize64 -Sum).Sum) / 1GB, 2)
+                WorkingGB = [math]::Round((($_.Group | Measure-Object WorkingSet64 -Sum).Sum) / 1GB, 2)
+            }
+        } |
+        Sort-Object CommitGB -Descending |
+        Select-Object -First 15 |
+        Format-Table -AutoSize | Out-String -Width 100 | Write-Host
+    # Incident 2026-12-21: a crash-looping NVIDIA service left hundreds of hung rundll32
+    # processes (docs/incidents/2026-12-21-host-memory-exhaustion.md). Watch the count.
+    $rundll = @(Get-Process -Name rundll32 -ErrorAction SilentlyContinue).Count
+    Write-Host ('rundll32 processes: {0}' -f $rundll)
+    $alerts = @()
+    if ($rundll -gt $MemMaxRundll32) {
+        Write-Warning ("$rundll rundll32 processes (> $MemMaxRundll32): something is spawning hung processes. " +
+            'Task Manager > Details (as admin) > add the Command line column to find the parent.')
+    }
+    # Dell ServiceShell has been seen leaking up to 2.6 GB of RAM; restarting the service frees it.
+    $shell = @(Get-Process -Name ServiceShell -ErrorAction SilentlyContinue)
+    $shellMb = 0
+    foreach ($p in $shell) { $shellMb += $p.WorkingSet64 / 1MB }
+    Write-Host ('ServiceShell: {0:N0} MB in RAM' -f $shellMb)
+    if ($shellMb -gt $MemMaxServiceShellMb) {
+        Write-Warning ("ServiceShell uses {0:N0} MB (> $MemMaxServiceShellMb MB): likely leaking. " -f $shellMb +
+            'Restart the Dell service (services.msc) to free it.')
+    }
+    $wsl = @(Get-Process -Name vmmemWSL, vmmem -ErrorAction SilentlyContinue)
+    $wslGb = 0
+    foreach ($p in $wsl) { $wslGb += $p.PrivateMemorySize64 / 1GB }
+    $wslHint = Get-WslHint $wslGb $NextStep
+    if ($wslHint) { Write-Host "Hint: $wslHint" -ForegroundColor Yellow }
+    if ($freeGb -lt $MemMinFreeGb) { $alerts += ('free RAM below {0} GB' -f $MemMinFreeGb) }
+    if ($share -gt $MemMaxCommitShare) { $alerts += ('commit above {0:P0} of the limit' -f $MemMaxCommitShare) }
+    if ($alerts) {
+        Write-Warning ('STOP: ' + ($alerts -join '; ') + '. Free memory before any heavy step.')
+        $script:ExitCode = 2
+    } else {
+        Write-Host ('OK: free RAM >= {0} GB and commit <= {1:P0} of the limit.' -f $MemMinFreeGb, $MemMaxCommitShare) -ForegroundColor Green
+    }
+}
+
+function Assert-MemoryForHeavyStep([string]$Step) {
+    Write-Step "Memory before $Step"
+    $script:ExitCode = 0
+    Invoke-Mem $Step
+    if ($script:ExitCode -eq 2) {
+        $script:MemoryStop = $true
+        throw "STOP reading: '$Step' was not started. Free memory, then run it again."
+    }
+}
+
+function Invoke-DropDockerCache {
+    # Explicit only, never run by the memory guard. Asks the Linux kernel of Docker Desktop's
+    # WSL VM to drop its clean page cache (file data it can re-read from disk): the VM keeps
+    # that cache as "used" RAM on the Windows side, which can trip the guard (exit 2) while the
+    # test database runs. Changes no setting and stops no container; dirty pages are written
+    # first (sync). Run log 2026-12-22 02:18: it let `check` pass the guard twice.
+    $running = @(wsl.exe --list --running --quiet 2>$null) -replace "`0", '' | Where-Object { $_ -match '^docker-desktop$' }
+    if (-not $running) {
+        Write-Warning 'The docker-desktop WSL distro is not running: nothing to drop.'
+        return
+    }
+    $before = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+    Invoke-Native wsl.exe @('-d', 'docker-desktop', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches')
+    $after = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+    Write-Host ('Free RAM {0:N1} GB -> {1:N1} GB (the VM may take a few seconds to give pages back).' -f $before, $after)
+}
+
+function Invoke-BenchLlm([string[]]$Arguments) {
+    # Heavy step: the dispatcher checked memory before; read it again at the end.
+    if (-not $Arguments) { $Arguments = @('bench') }
+    $offline = $Arguments -contains '--offline'
+    if (-not $offline) {
+        try { Invoke-RestMethod -Uri 'http://localhost:11434/api/version' -TimeoutSec 5 | Out-Null }
+        catch { throw 'Native Ollama is not answering on http://localhost:11434 (start the Ollama app).' }
+    }
+    try {
+        & uv run python -m holidayops_core.evaluation @Arguments
+        $code = $LASTEXITCODE
+    } finally {
+        Write-Step 'Memory after'
+        Invoke-Mem
+    }
+    if ($code) { throw "Benchmark stopped with exit code $code." }
+    # Log the new report to the local MLflow store and Trackio (ADR 027). Optional: a bench
+    # never fails because tracking is missing; `tracking-sync` can be run again later.
+    & uv run --frozen --group tracking --with $TrackioTool python -m holidayops_core.evaluation.tracking sync
+    if ($LASTEXITCODE) { Write-Warning 'Tracking sync failed: run .\tasks.ps1 tracking-sync later.' }
+}
+
+function Invoke-Publish([string]$What, [string[]]$Arguments) {
+    # The token stays in .env: the module reads it there and never prints it. --dry-run sends nothing.
+    # Trackio / huggingface_hub come from a pinned overlay, not from uv.lock (ADR 027).
+    Assert-GitIgnored '.env'
+    $tool = if ($What -eq 'dashboard') { $TrackioTool } else { $HfHubTool }
+    Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', '--with', $tool, 'python', '-m', 'holidayops_core.evaluation.hf_publish', $What) + $Arguments)
+}
+
 # ------------------------------------------------------------------ tasks
 function Show-Help {
     @'
-SafariOps tasks (.\tasks.ps1 <task>):
+HolidayOps tasks (.\tasks.ps1 <task>):
 
   Setup
     init-env              create .env from .env.example and generate local secrets (never displayed)
     keys                  generate the RS256 JWT key pair in ./secrets (git-ignored)
     install               uv sync (Python 3.12 + all workspace packages) and pre-commit hooks
 
-  Stack (Docker Compose profiles: core, ai, data, mocks)
-    up [profiles] [-Gpu]  start profiles, default "core"; e.g. up core ai -Gpu
-    down                  stop every SafariOps container (volumes kept)
+  Stack (Docker Compose profiles: core, ai, data, mocks; ollama-docker = fallback only)
+    up [profiles] [-Gpu]  start profiles, default "core"; the LLM is the native Windows Ollama
+    down                  stop every HolidayOps container (volumes kept)
     ps | logs [service]   status / follow logs
     seed                  reference + demo data (API) and one demo user per role (Django)
+    demo-requests         8 demo requests for the Requests screen, from recorded answers (after seed; idempotent)
     service-account <name> <scope...>   create a scoped API key (printed once)
 
   Quality
+    purge-health          purge health and diet data N days after departure (ADR 022; --dry-run, --days N)
     test-db               start the throwaway test PostgreSQL (tmpfs, port 55432)
     test-db-down          stop it
     test                  full pytest suite with coverage (needs test-db)
     test-unit             tests that need no database
+    e2e                   HEAVY: browser E2E suite on a fresh test DB, then DB stopped; writes docs/e2e-report.md
+    merge-ready           HEAVY: fast gates locally + CI/deep gates via gh -> docs/merge-readiness.md (READY / NOT READY)
+    load-test             HEAVY: 50 Locust users vs the API (uvicorn) on the test DB (run test-db first) -> perf-results/load-test.md
     lint | format | typecheck | check (= lint + typecheck + test) | secrets-scan
+
+  Emails & AI
+    gen-emails            generate the synthetic multilingual email dataset (JSONL, gitignored)
+    bench-llm [args]      HEAVY: model benchmark on native Ollama, with memory readings before/after
+                          e.g. bench-llm bench --models <tag> --splits dev --limit 10
+                               bench-llm validate --model <tag>     (add --offline to replay)
+                          --reload-every N: fresh model process every N live emails (default 20, 0 = never)
+    review-sheet          write evaluation/review_sheet.csv (40 emails to grade by hand)
+
+  Experiment tracking (optional `tracking` group = mlflow-skinny client; MLflow UI and Trackio run
+  isolated and pinned outside uv.lock; local only, ADR 027)
+    tracking-sync         log every benchmark report not logged yet to MLflow (.mlflow/) and Trackio (.trackio/)
+    champion              register qwen3 (prompt .6) as email-extraction@champion in the MLflow registry
+    tracking-compare --prefix <report folder> [--split dev] [--out file.md]   comparison table read back from MLflow
+    mlflow-ui             MLflow UI on http://127.0.0.1:5000 (Ctrl+C to stop)
+    trackio-ui            Trackio dashboard on http://127.0.0.1:7860 (Ctrl+C to stop)
+    publish-dashboard [--dry-run]     sync the Trackio project to HF_TRACKIO_SPACE (owner only; needs HF_TOKEN in .env)
+    publish-eval-dataset [--dry-run]  upload the synthetic dev/validation/OOD/adversarial sets to HF_DATASET_REPO
 
   Zoho CRM (optional; the local mock is used when ZOHO_* is empty)
     zoho-auth             exchange a Self Client grant code for a refresh token -> .env
     zoho-check            read-only check: current user + Contacts/Deals fields
 
   Maintenance
-    clean                 remove SafariOps containers, volumes, images and caches (this repo only)
+    clean                 remove HolidayOps containers, volumes, images and caches (this repo only)
     disk                  show Docker disk usage
+    mem [next-task]       RAM, commit, free disk C: and top 15 processes (before/after heavy steps);
+                          hints `wsl --shutdown` when vmmemWSL > 1 GB and next-task needs no Docker
+    drop-docker-cache     drop the page cache of Docker Desktop's WSL VM (explicit; when the guard
+                          trips while the test DB runs); prints free RAM before and after
 
-  Later phases: bench-llm (phase 2), demo (phase 4)
+  Later: demo (phase 4)
 '@ | Write-Host
 }
 
@@ -195,7 +377,7 @@ function Invoke-InitEnv {
 
 function Invoke-Keys {
     Assert-GitIgnored 'secrets/jwt_private.pem'
-    Invoke-Native uv @('run', '--package', 'safariops-core', 'python', '-m', 'safariops_core.auth.keygen', (Join-Path $Root 'secrets'))
+    Invoke-Native uv @('run', '--package', 'holidayops-core', 'python', '-m', 'holidayops_core.auth.keygen', (Join-Path $Root 'secrets'))
 }
 
 function Invoke-Install {
@@ -221,7 +403,7 @@ function Invoke-Up([string[]]$Requested) {
 
 function Invoke-Seed {
     Assert-EnvReady
-    Invoke-Compose @('core') @('exec', 'api', 'safariops-api', 'seed')
+    Invoke-Compose @('core') @('exec', 'api', 'holidayops-api', 'seed')
     Invoke-Compose @('core') @('exec', 'backoffice', 'django-admin', 'seed_users')
     Write-Host 'Demo users: resa, fnb.kop, fnb.crt, hk.kop, act.kop, guest, finance, purchasing, manager.kop, admin'
     Write-Host 'Password: the DEMO_USER_PASSWORD value in your .env (not displayed here).'
@@ -230,17 +412,44 @@ function Invoke-Seed {
 function Invoke-ServiceAccount([string[]]$Arguments) {
     if ($Arguments.Count -lt 2) { throw 'Usage: .\tasks.ps1 service-account <name> <scope> [scope...]' }
     $name, $scopes = $Arguments
-    Invoke-Compose @('core') (@('exec', 'api', 'safariops-api', 'create-service-account', '--name', $name, '--scopes') + $scopes)
+    Invoke-Compose @('core') (@('exec', 'api', 'holidayops-api', 'create-service-account', '--name', $name, '--scopes') + $scopes)
 }
 
 function Invoke-Test([string[]]$Extra) {
     Invoke-Native uv (@('run', 'pytest', '--cov', '--cov-report=term-missing:skip-covered') + $Extra)
 }
 
+function Invoke-E2e([string[]]$Extra) {
+    # Heavy step (memory checked by the dispatcher): fresh test database -> E2E suite (Chromium
+    # headless shell on the Django live server, API in-process; the fixtures run the migrations,
+    # seed and demo-requests) -> database stopped -> memory reading. Exit code = the suite's.
+    # Writes docs/e2e-report.md and docs/screenshots/; failure artefacts in test-results/.
+    Write-Step 'Test database (fresh)'
+    Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes')
+    Invoke-Native docker @('compose', '-f', $TestComposeFile, 'up', '-d', '--wait')
+    $code = 1
+    try {
+        $env:HOLIDAYOPS_E2E = '1'
+        $env:HOLIDAYOPS_E2E_REPORT = '1'
+        Write-Step 'E2E suite'
+        & uv run --frozen --group e2e pytest services/backoffice/backoffice_tests/e2e -p no:cacheprovider `
+            --browser chromium --output test-results --screenshot only-on-failure `
+            --tracing retain-on-failure @Extra
+        $code = $LASTEXITCODE
+    } finally {
+        Remove-Item Env:HOLIDAYOPS_E2E, Env:HOLIDAYOPS_E2E_REPORT -ErrorAction SilentlyContinue
+        Write-Step 'Stopping the test database'
+        Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes')
+        Write-Step 'Memory after e2e'
+        Invoke-Mem
+    }
+    $script:ExitCode = $code
+}
+
 function Invoke-Clean {
-    Write-Step 'Removing SafariOps containers, volumes and locally built images'
+    Write-Step 'Removing HolidayOps containers, volumes and locally built images'
     if (Test-Path $EnvFile) {
-        Invoke-Compose @('core', 'ai', 'data', 'mocks') @('down', '--volumes', '--rmi', 'local', '--remove-orphans')
+        Invoke-Compose $AllProfiles @('down', '--volumes', '--rmi', 'local', '--remove-orphans')
     }
     Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes', '--remove-orphans')
     $caches = '.pytest_cache', '.mypy_cache', '.ruff_cache', 'htmlcov', '.coverage', 'services/backoffice/staticfiles'
@@ -356,31 +565,59 @@ function Invoke-ZohoCheck {
 function Invoke-Task {
     Push-Location $Root
     try {
+        if ($HeavyTasks -contains $Task) { Assert-MemoryForHeavyStep $Task }
         switch ($Task) {
             'help' { Show-Help }
             'init-env' { Invoke-InitEnv }
             'keys' { Invoke-Keys }
             'install' { Invoke-Install }
             'up' { Invoke-Up $Rest }
-            'down' { Invoke-Compose @('core', 'ai', 'data', 'mocks') @('down') }
-            'ps' { Invoke-Compose @('core', 'ai', 'data', 'mocks') @('ps') }
-            'logs' { Invoke-Compose @('core', 'ai', 'data', 'mocks') (@('logs', '-f', '--tail', '200') + $Rest) }
+            'down' { Invoke-Compose $AllProfiles @('down') }
+            'ps' { Invoke-Compose $AllProfiles @('ps') }
+            'logs' { Invoke-Compose $AllProfiles (@('logs', '-f', '--tail', '200') + $Rest) }
             'seed' { Invoke-Seed }
+            'demo-requests' { Assert-EnvReady; Invoke-Compose @('core') @('exec', 'api', 'holidayops-api', 'demo-requests') }
             'service-account' { Invoke-ServiceAccount $Rest }
+            'purge-health' { Invoke-Compose @('core') (@('exec', 'api', 'holidayops-api', 'purge-health') + $Rest) }
             'test-db' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'up', '-d', '--wait') }
             'test-db-down' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes') }
             'test' { Invoke-Test $Rest }
+            'e2e' { Invoke-E2e $Rest }
+            'merge-ready' { Invoke-Native uv (@('run', '--frozen', 'python', 'infra/readiness/merge_ready.py') + $Rest) }
+            'load-test' { Invoke-Native uv (@('run', '--frozen', 'python', '-m', 'infra.load.run_load') + $Rest) }
             'test-unit' { Invoke-Native uv (@('run', 'pytest', '-m', 'not integration') + $Rest) }
             'lint' { Invoke-Native uv @('run', 'ruff', 'check', '.'); Invoke-Native uv @('run', 'ruff', 'format', '--check', '.') }
             'format' { Invoke-Native uv @('run', 'ruff', 'format', '.'); Invoke-Native uv @('run', 'ruff', 'check', '--fix', '.') }
-            'typecheck' { Invoke-Native uv @('run', 'mypy', 'packages/safariops_core/src', 'services/api/src', 'services/backoffice/src') }
-            'check' { & $PSCommandPath lint; & $PSCommandPath typecheck; & $PSCommandPath test }
+            'typecheck' { Invoke-Native uv @('run', 'mypy', 'packages/holidayops_core/src', 'services/api/src', 'services/backoffice/src') }
+            'check' {
+                foreach ($step in 'lint', 'typecheck', 'test') {
+                    & $PSCommandPath $step
+                    if ($LASTEXITCODE) { $script:ExitCode = $LASTEXITCODE; throw "check stopped at '$step'." }
+                }
+            }
             'secrets-scan' { Invoke-Native uv @('run', 'pre-commit', 'run', 'gitleaks', '--all-files') }
             'zoho-auth' { Invoke-ZohoAuth }
             'zoho-check' { Invoke-ZohoCheck }
             'clean' { Invoke-Clean }
             'disk' { Invoke-Native docker @('system', 'df') }
-            'bench-llm' { Write-Warning 'bench-llm arrives in phase 2 (Emails & AI).' }
+            'mem' { Invoke-Mem $(if ($Rest) { $Rest[0] } else { '' }) }
+            'drop-docker-cache' { Invoke-DropDockerCache }
+            'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'emails') }
+            'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'review-sheet') }
+            'bench-llm' { Invoke-BenchLlm $Rest }
+            'tracking-sync' { Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', '--with', $TrackioTool, 'python', '-m', 'holidayops_core.evaluation.tracking', 'sync') + $Rest) }
+            'champion' { Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'champion') }
+            'tracking-compare' { Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'compare') + $Rest) }
+            'mlflow-ui' {
+                $env:MLFLOW_DISABLE_TELEMETRY = 'true'; $env:MLFLOW_DISABLE_AGENT_HINT = '1'; $env:DO_NOT_TRACK = '1'
+                Invoke-Native uvx @('--from', $MlflowTool, 'mlflow', 'ui', '--backend-store-uri', 'sqlite:///.mlflow/mlflow.db', '--default-artifact-root', './.mlflow/artifacts', '--host', '127.0.0.1', '--port', '5000')
+            }
+            'trackio-ui' {
+                $env:TRACKIO_DIR = (Join-Path $Root '.trackio'); $env:DO_NOT_TRACK = '1'; $env:GRADIO_ANALYTICS_ENABLED = 'False'
+                Invoke-Native uvx @('--from', $TrackioTool, 'trackio', 'show', '--project', 'holidayops-email-extraction', '--host', '127.0.0.1')
+            }
+            'publish-dashboard' { Invoke-Publish 'dashboard' $Rest }
+            'publish-eval-dataset' { Invoke-Publish 'eval-dataset' $Rest }
             'demo' { Write-Warning 'demo arrives in phase 4 (Data).' }
             default { Show-Help; throw "Unknown task '$Task'." }
         }
@@ -390,4 +627,12 @@ function Invoke-Task {
 }
 
 # Dot-sourcing (". .\tasks.ps1") loads the functions without running a task (used for checks).
-if ($MyInvocation.InvocationName -ne '.') { Invoke-Task }
+if ($MyInvocation.InvocationName -ne '.') {
+    try {
+        Invoke-Task
+    } catch {
+        if ($script:MemoryStop) { Write-Warning $_.Exception.Message; exit 2 }
+        throw
+    }
+    if ($script:ExitCode) { exit $script:ExitCode }
+}

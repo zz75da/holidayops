@@ -10,8 +10,11 @@ from sqlalchemy.orm import Session
 from tests.support.testdb import TestDatabase
 
 HIDDEN_FROM_BACKOFFICE = (
-    "ops.traveller_health",
+    "ops.traveller_health",  # incl. allergen codes and diet codes (migration 0003)
     "ops.request_health",
+    "ops.service_task_health",  # F&B notes: allergen codes, flags, diet rules
+    "ops.dietary_aggregate",
+    "ops.diet_lead_time",
     "ops.inbound_email",
     "ops.service_account",
     "audit.event",
@@ -57,3 +60,12 @@ def test_audit_log_is_append_only(db: Session, statement: str) -> None:
     )
     with pytest.raises(DBAPIError, match="append-only"):
         db.execute(text(statement))
+
+
+def test_backoffice_role_cannot_read_health_or_diet_columns(test_database: TestDatabase) -> None:
+    # Column-level check too, so a later table-level grant could not expose them silently.
+    with psycopg.connect(test_database.backoffice_conninfo) as conn:
+        for column in ("diet_code", "allergen_codes", "anaphylaxis_risk", "label"):
+            with pytest.raises(errors.InsufficientPrivilege):
+                conn.execute(f"SELECT {column} FROM ops.traveller_health LIMIT 1")  # type: ignore[arg-type]
+            conn.rollback()

@@ -8,15 +8,15 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv \
 WORKDIR /src
 # Dependencies first (cached layer), then the workspace sources.
 COPY pyproject.toml uv.lock ./
-COPY packages/safariops_core/pyproject.toml packages/safariops_core/
+COPY packages/holidayops_core/pyproject.toml packages/holidayops_core/
 COPY services/api/pyproject.toml services/api/
 COPY services/backoffice/pyproject.toml services/backoffice/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --package safariops-api --no-install-workspace
-COPY packages/safariops_core packages/safariops_core
+    uv sync --frozen --no-dev --package holidayops-api --no-install-workspace
+COPY packages/holidayops_core packages/holidayops_core
 COPY services/api services/api
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --package safariops-api --no-editable
+    uv sync --frozen --no-dev --package holidayops-api --no-editable
 
 FROM python:3.12-slim
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

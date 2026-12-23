@@ -1,13 +1,13 @@
-"""docs/permissions.md and safariops_core.permissions.matrix must say the same thing."""
+"""docs/permissions.md and holidayops_core.permissions.matrix must say the same thing."""
 
 import re
 from pathlib import Path
 
 import pytest
 
-from safariops_core.domain.enums import Department, Role
-from safariops_core.permissions.actions import Action, HealthAccess, Scope
-from safariops_core.permissions.matrix import HEALTH_MATRIX, MATRIX, Grant, HealthGrant
+from holidayops_core.domain.enums import Department, Role
+from holidayops_core.permissions.actions import Action, HealthAccess, Scope
+from holidayops_core.permissions.matrix import HEALTH_MATRIX, MATRIX, Grant, HealthGrant
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "permissions.md"
 CELL = re.compile(r"^(?P<scope>[AC])(?:\[(?P<departments>[a-z_,]+)\])?$")

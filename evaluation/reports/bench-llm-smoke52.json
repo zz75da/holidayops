@@ -1,0 +1,49 @@
+{
+  "prompt_version": "2026-12-22.5",
+  "winner": "qwen3:4b-instruct-2507-q4_K_M",
+  "models": {
+    "qwen3:4b-instruct-2507-q4_K_M": {
+      "vram": null,
+      "memory": null,
+      "summaries": {
+        "dev": {
+          "emails": 52,
+          "field_accuracy": 0.9688,
+          "per_field": {
+            "category": 0.9231,
+            "client_name": 0.9808,
+            "camp_code": 0.9615,
+            "check_in": 0.9808,
+            "check_out": 0.9615,
+            "adults": 0.9615,
+            "children": 1.0,
+            "dossier_reference": 0.9808
+          },
+          "health_recall": 0.9524,
+          "allergy_recall": 1.0,
+          "health_false_positives": 2,
+          "health_fp_emails": 0.0526,
+          "grounding": {
+            "exact": 245,
+            "normalized": 14,
+            "fuzzy": 28,
+            "none": 10
+          },
+          "invalid_json_rate": 0.0,
+          "failure_rate": 0.0,
+          "latency_p50_ms": 22179,
+          "latency_p95_ms": 36546,
+          "per_language": {
+            "de": 0.975,
+            "en": 0.95,
+            "fr": 0.975,
+            "it": 0.9821
+          },
+          "health_discarded": 36,
+          "health_discarded_gold": 0,
+          "quote_first_rate": 1.0
+        }
+      }
+    }
+  }
+}

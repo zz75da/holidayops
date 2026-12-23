@@ -7,22 +7,22 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_PYTHON_DOWNLOADS=never
 WORKDIR /src
 COPY pyproject.toml uv.lock ./
-COPY packages/safariops_core/pyproject.toml packages/safariops_core/
+COPY packages/holidayops_core/pyproject.toml packages/holidayops_core/
 COPY services/api/pyproject.toml services/api/
 COPY services/backoffice/pyproject.toml services/backoffice/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --package safariops-backoffice --no-install-workspace
-COPY packages/safariops_core packages/safariops_core
+    uv sync --frozen --no-dev --package holidayops-backoffice --no-install-workspace
+COPY packages/holidayops_core packages/holidayops_core
 COPY services/backoffice services/backoffice
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --package safariops-backoffice --no-editable
+    uv sync --frozen --no-dev --package holidayops-backoffice --no-editable
 # Static files collected at build time (throwaway key, see settings.DJANGO_BUILD).
-ENV DJANGO_SETTINGS_MODULE=safariops_bo.settings
+ENV DJANGO_SETTINGS_MODULE=holidayops_bo.settings
 RUN DJANGO_BUILD=1 STATIC_ROOT_OVERRIDE=/static /opt/venv/bin/django-admin collectstatic --noinput
 
 FROM python:3.12-slim
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
-    DJANGO_SETTINGS_MODULE=safariops_bo.settings STATIC_ROOT_OVERRIDE=/static
+    DJANGO_SETTINGS_MODULE=holidayops_bo.settings STATIC_ROOT_OVERRIDE=/static
 RUN useradd --system --uid 10001 --home /app app
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv

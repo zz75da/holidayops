@@ -1,9 +1,11 @@
 [project]
-name = "safariops"
+name = "holidayops"
 version = "0.1.0"
-description = "SafariOps: operations platform for a fictional Tanzanian safari operator (portfolio project)"
+description = "HolidayOps: operations platform for a fictional Australian holiday resort operator (portfolio project)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
 
 [dependency-groups]
@@ -15,18 +17,38 @@ dev = [
     "mypy>=1.15",
     "pre-commit>=4.0",
     "django-stubs[compatible-mypy]>=5.1",
+    "schemathesis>=4.0",
+    "import-linter>=2.1",
+]
+e2e = [
+    "axe-playwright-python>=0.1.4",
+    "playwright==1.62.0",
+    "pytest-playwright>=0.7",
+]
+# Mutation testing (deep gate, Linux only: mutmut forks).
+mutation = [
+    "mutmut>=3.10",
+]
+# Experiment tracking client (ADR 027). mlflow-skinny, not the full mlflow: the full package
+# pulls matplotlib -> pillow, and Trackio pulls orjson, both with unfixed advisories. The MLflow
+# UI and Trackio run as isolated, pinned tools outside this lock (tasks.ps1, Makefile).
+# The SQLite tracking store needs SQLAlchemy and Alembic, already locked for the API.
+tracking = [
+    "mlflow-skinny>=3.19",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14",
 ]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["packages/safariops_core", "services/api", "services/backoffice"]
+members = ["packages/holidayops_core", "services/api", "services/backoffice"]
 
 [tool.uv.sources]
-safariops-core = { workspace = true }
-safariops-api = { workspace = true }
-safariops-backoffice = { workspace = true }
+holidayops-core = { workspace = true }
+holidayops-api = { workspace = true }
+holidayops-backoffice = { workspace = true }
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -44,13 +66,17 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["safariops_core", "safariops_api", "safariops_bo", "tests", "conftest"]
+known-first-party = ["holidayops_core", "holidayops_api", "holidayops_bo", "tests", "conftest"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S608", "PLR0915", "PLC0415", "PT018", "SIM117"]
 "conftest.py" = ["PLC0415"]
+# Seeded, reproducible synthetic data: random.Random is the point, not a security risk.
+"packages/holidayops_core/src/holidayops_core/synthetic/**" = ["S311"]
+# Load-test traffic mix: picking ids and values at random is not a security function.
+"infra/load/locustfile.py" = ["S311"]
 # Read-only mirrors of Alembic tables: nullable columns stay nullable, no __str__ needed.
-"services/backoffice/src/safariops_bo/ops/models.py" = ["DJ001", "DJ008"]
+"services/backoffice/src/holidayops_bo/ops/models.py" = ["DJ001", "DJ008"]
 "services/backoffice/backoffice_tests/**" = ["S101", "S105", "S106", "PLC0415", "PT018"]
 
 # ---------------------------------------------------------------- mypy
@@ -58,7 +84,7 @@ known-first-party = ["safariops_core", "safariops_api", "safariops_bo", "tests",
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy", "mypy_django_plugin.main"]
-mypy_path = ["packages/safariops_core/src", "services/api/src", "services/backoffice/src"]
+mypy_path = ["packages/holidayops_core/src", "services/api/src", "services/backoffice/src"]
 explicit_package_bases = true
 exclude = ["/migrations/", "alembic/versions/", "^tests/", "services/backoffice/backoffice_tests/"]
 
@@ -67,29 +93,103 @@ module = ["unfold.*", "django_htmx.*", "argon2.*"]
 ignore_missing_imports = true
 
 [tool.django-stubs]
-django_settings_module = "safariops_bo.settings_test"
+django_settings_module = "holidayops_bo.settings_test"
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests", "services/backoffice/backoffice_tests"]
 addopts = "-ra --strict-markers"
-DJANGO_SETTINGS_MODULE = "safariops_bo.settings_test"
+DJANGO_SETTINGS_MODULE = "holidayops_bo.settings_test"
 markers = [
     "integration: needs the PostgreSQL test database (tasks test-db)",
 ]
 filterwarnings = [
-    "error::DeprecationWarning:safariops_core.*",
+    "error::DeprecationWarning:holidayops_core.*",
     # Starlette 1.x nudges towards httpx2; FastAPI TestClient still ships on httpx.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated",
     # whitenoise: collectstatic is not run for tests.
     "ignore:No directory at:UserWarning",
 ]
 
+[tool.mutmut]
+# Critical modules only: rules engine, permissions, quote alignment, health filter and cues,
+# enrichment. Pricing does not exist yet (phase 3). mutmut names mutants after their path and
+# only understands a top-level src/ (or flat) layout, so the deep-gates job first copies the
+# core package to ./src (CI only, never committed): with the workspace path, every mutant was
+# named packages.holidayops_core.src... and none was ever run. Decisions on survivors:
+# docs/readiness/mutation-decisions.toml.
+source_paths = ["src/"]
+only_mutate = [
+    "src/holidayops_core/rules/engine.py",
+    "src/holidayops_core/permissions/policy.py",
+    "src/holidayops_core/permissions/matrix.py",
+    "src/holidayops_core/extraction/alignment.py",
+    "src/holidayops_core/extraction/health_filter.py",
+    "src/holidayops_core/extraction/health_cues.py",
+    "src/holidayops_core/extraction/enrichment.py",
+]
+# The unit tests of those modules (no database, no infra scripts).
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_rules.py",
+    "tests/unit/test_impact_rules.py",
+    "tests/unit/test_policy.py",
+    "tests/permissions/test_matrix_doc.py",
+    "tests/unit/test_alignment.py",
+    "tests/unit/test_health_filter.py",
+    "tests/unit/test_health_cues.py",
+    "tests/unit/test_enrichment.py",
+    "tests/unit/test_allergen_synonyms_off.py",
+]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-m", "not integration", "-x", "-q"]
+also_copy = ["conftest.py", "tests/", "domain/", "evaluation/", "docs/"]
+mutants_dir = ".mutants"
+
+[tool.bandit]
+# Tests use assert and dummy passwords by design.
+exclude_dirs = ["tests", "services/backoffice/backoffice_tests"]
+# B311: random.Random is used only with fixed seeds, to generate synthetic emails and draw
+#       reproducible evaluation samples (synthetic.emails, synthetic.review_sheet,
+#       evaluation.external). Keys and tokens use the secrets module.
+# B101: the remaining asserts are invariants of the offline email generator (already marked
+#       with a reason for ruff S101); none is in the API or back-office.
+skips = ["B311", "B101"]
+
 [tool.coverage.run]
 branch = true
-source = ["safariops_core", "safariops_api", "safariops_bo"]
+source = ["holidayops_core", "holidayops_api", "holidayops_bo"]
 omit = ["*/migrations/*"]
 
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+# Layering (ISO 25010 modularity): the core is a library the services build on.
+[tool.importlinter]
+root_packages = ["holidayops_core", "holidayops_api", "holidayops_bo"]
+
+[[tool.importlinter.contracts]]
+name = "core imports no service"
+type = "forbidden"
+source_modules = ["holidayops_core"]
+forbidden_modules = ["holidayops_api", "holidayops_bo"]
+
+[[tool.importlinter.contracts]]
+name = "back office writes only through the API, never its code"
+type = "independence"
+modules = ["holidayops_api", "holidayops_bo"]
+
+# Dead code (vulture): framework hooks are reached by registration, not by a call.
+[tool.vulture]
+paths = [
+    "packages/holidayops_core/src", "services/api/src", "services/backoffice/src",
+    "tests", "services/backoffice/backoffice_tests", "evaluation/tools", "infra",
+    "infra/ci/vulture_whitelist.py",
+]
+exclude = ["*/migrations/*", ".mutants/", "mutants/"]
+min_confidence = 60
+ignore_decorators = [
+    "@router.*", "@health_router.*", "@model_validator", "@field_validator", "@receiver",
+    "@admin.*", "@login_required", "@require_POST", "@require_action", "@pytest.fixture",
+    "@task",
+]
+ignore_names = ["model_config", "Meta", "Command", "handle", "*Config", "ready", "wait_time", "weight"]

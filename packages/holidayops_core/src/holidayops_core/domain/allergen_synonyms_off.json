@@ -1,0 +1,341 @@
+{
+ "version": "2026-12-22.1",
+ "source": "Open Food Facts allergens taxonomy (API v2 /taxonomy?tagtype=allergens)",
+ "retrieved": "2026-12-22",
+ "license": "ODbL-1.0",
+ "attribution": "Contains data from Open Food Facts (https://world.openfoodfacts.org), available under the Open Database License (https://opendatacommons.org/licenses/odbl/1-0/). This derived list is offered under the same licence.",
+ "method": "EN/FR/DE/IT synonyms of the 14 EU Annex II allergens that no existing HolidayOps synonym matched (evaluation/tools/off_allergens.py), normalised (lower case, accents stripped), reviewed by hand; terms ambiguous in hotel email are excluded with a reason.",
+ "excluded": {
+  "malt": "also a drink word (malt whisky); not specific enough",
+  "bleu": "French colour word",
+  "lieu": "French 'place' (au lieu de)",
+  "loup": "French 'wolf'",
+  "colin": "also a first name",
+  "sole": "English adjective (sole occupant)",
+  "cod": "also 'cash on delivery'",
+  "comte": "French 'count' (title); the cheese is spelled with an accent we strip",
+  "creme": "colour and generic word; 'creme fraiche' is kept",
+  "cream": "colour word (cream carpet); kept only inside longer terms",
+  "brassica": "a plant genus, not mustard specifically",
+  "fruits secs": "French also for dried fruit (not a tree-nut allergen)",
+  "autres fruits secs": "French also for dried fruit (not a tree-nut allergen)",
+  "saint-jacques": "also street and place names; 'coquille saint jacques' is kept",
+  "st-jacques": "also street and place names; 'coquille st jacques' is kept"
+ },
+ "added": {
+  "gluten": {
+   "en": [
+    "oat fiber",
+    "speltflour",
+    "wheatflour"
+   ],
+   "fr": [
+    "boulgour"
+   ],
+   "de": [
+    "hartweizen",
+    "hartweizengriess",
+    "hartweizengrieß",
+    "malzmehl",
+    "vollkornhafer",
+    "vollkornhaferflocken",
+    "vollkornhafermehl",
+    "vollkornhaferschrot",
+    "vollkornweizen",
+    "vollkornweizenmehl",
+    "weichweizenmehl"
+   ]
+  },
+  "crustaceans": {
+   "fr": [
+    "ecrevisse",
+    "ecrevisses",
+    "gambas"
+   ]
+  },
+  "eggs": {
+   "de": [
+    "eigelb",
+    "eigelbpulver",
+    "eiklar",
+    "eiklarpulver",
+    "eipulver",
+    "eiweiss",
+    "eiweiß",
+    "frischei",
+    "huhnertrockeneieiweiss",
+    "huhnertrockeneieiweiß",
+    "huhnertrockeneiweiss",
+    "huhnertrockeneiweiß",
+    "huhnervollei",
+    "huhnervolleipulver",
+    "vollei",
+    "volleipulver"
+   ]
+  },
+  "fish": {
+   "en": [
+    "flounder",
+    "haddock",
+    "halibut",
+    "mackerel",
+    "salmon",
+    "sardine",
+    "sardines",
+    "trout",
+    "tuna",
+    "turbot"
+   ],
+   "fr": [
+    "aiglefin",
+    "anchois",
+    "brochet",
+    "cabillaud",
+    "colin d'alaska",
+    "fletan",
+    "haddock",
+    "hareng",
+    "harengs",
+    "limande",
+    "maquereau",
+    "merlan",
+    "merlu",
+    "morue",
+    "rouget",
+    "sardine",
+    "sardines",
+    "saumon",
+    "saumon fume",
+    "tacaud",
+    "thon",
+    "truite",
+    "turbot"
+   ],
+   "de": [
+    "alaska-seelachs",
+    "alaska-seelachs-filet",
+    "alaska-seelachsfilet",
+    "hering",
+    "heringsfilet",
+    "heringsfilets",
+    "lachs",
+    "lachsfilet",
+    "lachsfilets",
+    "makrele",
+    "makrelenfilet",
+    "makrelenfilets",
+    "thunfisch"
+   ]
+  },
+  "peanuts": {
+   "en": [
+    "arachis hypogaea"
+   ],
+   "fr": [
+    "arachis hypogaea"
+   ],
+   "de": [
+    "arachis hypogaea"
+   ],
+   "it": [
+    "arachis hypogaea"
+   ]
+  },
+  "soy": {
+   "fr": [
+    "tofu",
+    "tonyu"
+   ]
+  },
+  "milk": {
+   "en": [
+    "butter",
+    "buttermilk",
+    "cheese",
+    "grana padano",
+    "parmigiano reggiano",
+    "yoghurt",
+    "yogurt"
+   ],
+   "fr": [
+    "babeurre",
+    "bas-beurre",
+    "beurre",
+    "beurre concentre",
+    "beurre patissier",
+    "caseinate",
+    "cheddar",
+    "creme fraiche",
+    "edam",
+    "emmental",
+    "ferments lactiques",
+    "feta",
+    "fromage",
+    "fromage blanc",
+    "fromage de chevre",
+    "fromage de vache",
+    "fromage fondu",
+    "fromage frais",
+    "gorgonzola",
+    "gouda",
+    "gruyere",
+    "lactique",
+    "lactiques",
+    "lactoserum",
+    "mascarpone",
+    "meton",
+    "mimolette",
+    "mozzarella",
+    "parmesan",
+    "raclette",
+    "reblochon",
+    "ricotta",
+    "roquefort",
+    "yaourt"
+   ],
+   "de": [
+    "bergkase",
+    "blauschimmelkase",
+    "butter",
+    "buttereinfett",
+    "butterfett",
+    "buttermilch",
+    "buttermilchpulver",
+    "butterreinfett",
+    "camembert",
+    "cheddar",
+    "edamer",
+    "edamer-kase",
+    "emmentaler",
+    "frischkase",
+    "gorgonzola",
+    "gouda",
+    "hartkase",
+    "joghurt",
+    "joghurterzeugnis",
+    "joghurtpulver",
+    "kase",
+    "kasepulver",
+    "kasereimilch",
+    "kondensmagermilch",
+    "kondensmilch",
+    "kuhmilch",
+    "kuhvollmilch",
+    "magermilch",
+    "magermilchjoghurt",
+    "magermilchjoghurtpulver",
+    "magermilchkonzentrat",
+    "magermilchpulver",
+    "magermilchpulverzusatz",
+    "magerquark",
+    "mozzarella",
+    "pecorino",
+    "quark",
+    "rahm",
+    "rahmjoghurt",
+    "ricotta",
+    "rohmilch",
+    "sahne",
+    "sahnejoghurt",
+    "sahnepulver",
+    "sauermilch",
+    "sauermilchquark",
+    "sauermolke",
+    "sauerrahm",
+    "sauerrahmpulver",
+    "schafmilch",
+    "schafsmilch",
+    "schlagsahne",
+    "speisequark",
+    "sussmolke",
+    "sussmolkenpulver",
+    "sussmolkepulver",
+    "sußmolke",
+    "sußmolkenpulver",
+    "sußmolkepulver",
+    "vollmilch",
+    "vollmilchpulver",
+    "vollmilchschokolade",
+    "vollmilchschokoladeuberzug",
+    "ziegenmilch"
+   ],
+   "it": [
+    "grana padano",
+    "panna",
+    "parmigiano reggiano"
+   ]
+  },
+  "tree_nuts": {
+   "en": [
+    "treenuts"
+   ],
+   "fr": [
+    "fruits secs a coque"
+   ],
+   "de": [
+    "kaschunusse",
+    "kaschunussen",
+    "macadamianuss",
+    "macadamianusse",
+    "macadamianussen",
+    "makadamianuss",
+    "makadamianusse",
+    "paranusse",
+    "paranussen",
+    "paranusskerne",
+    "pecannusse",
+    "pecannussen",
+    "pekannuss",
+    "pekannusse",
+    "pekannussen",
+    "queenslandnusse"
+   ]
+  },
+  "celery": {
+   "de": [
+    "knollensellerie",
+    "stangensellerie",
+    "staudensellerie"
+   ]
+  },
+  "sulphites": {
+   "fr": [
+    "anhydride sulfureux",
+    "bisulfite",
+    "disulfites",
+    "metabisulfite",
+    "metabisulphite"
+   ],
+   "de": [
+    "schwefeldioxid"
+   ],
+   "it": [
+    "anidride solforosa"
+   ]
+  },
+  "lupin": {
+   "de": [
+    "sußlupinenmehl"
+   ]
+  },
+  "molluscs": {
+   "en": [
+    "cuttlefish"
+   ],
+   "fr": [
+    "calmar",
+    "coquille saint jacques",
+    "coquille st jacques",
+    "encornet",
+    "petoncles",
+    "seiche"
+   ],
+   "de": [
+    "jakobsmuschel",
+    "krake",
+    "kraken",
+    "miesmuschel"
+   ]
+  }
+ }
+}

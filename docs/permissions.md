@@ -9,7 +9,7 @@ Two independent levels:
 For task actions, brackets restrict the **department** of the tasks: `C[fnb]` = F&B tasks
 of my camps only; no brackets = every department.
 
-The code version lives in `packages/safariops_core/src/safariops_core/permissions/matrix.py`.
+The code version lives in `packages/holidayops_core/src/holidayops_core/permissions/matrix.py`.
 `tests/permissions/test_matrix_doc.py` parses the two tables below and fails if code and
 document differ: **edit both together**.
 
@@ -33,6 +33,8 @@ document differ: **edit both together**.
 | recon.view | - | - | - | - | - | A | - | C | - |
 | recon.handle | - | - | - | - | - | A | - | - | - |
 | headcount.view | - | - | - | - | - | - | A | C | - |
+| diet_count.view | - | - | - | - | - | - | A | - | - |
+| lead_time.edit | - | - | - | - | - | - | A | - | - |
 | user.manage | - | - | - | - | - | - | - | - | A |
 | audit.view | - | - | - | - | - | - | - | C | A |
 <!-- matrix:actions:end -->
@@ -70,6 +72,15 @@ Allergies are **health data**. Levels:
 - **Purchasing** has no access to dossiers. `headcount.view` returns **aggregated,
   anonymous** counts (adults / children per camp and per night), with no name, age or
   health information. It feeds supply forecasting (phase 5).
+- **Dietary regimes are health data.** Halal and kosher reveal religious belief (GDPR art. 9),
+  so every diet item (vegetarian, vegan and pescatarian too, for simplicity) is stored like an
+  allergy in `ops.traveller_health`, with the same access levels and audited reads. Only the
+  requirement is stored; a religion is never inferred or stored (ADR 021).
+- **Purchasing diet counts** (`GET /v1/purchasing/diet-counts`, `diet_count.view`): only
+  anonymous counts per camp, diet code and **whole ISO week** (fixed, non-overlapping cells:
+  no arbitrary date range, no cross-camp total, so answers cannot be subtracted to isolate a
+  guest). A cell below 3 guests shows "1-2" and hides its guest-nights. Every call is audited.
+  Lead times for certified products are reference data Purchasing edits (`lead_time.edit`).
 - **Finance** has no access to requests (customer emails); it works on dossiers,
   quotes, invoices and reconciliation, plus its own task queue, and reads rates (read-only)
   to check invoices against contracts. It never approves rates.

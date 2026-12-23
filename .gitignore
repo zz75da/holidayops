@@ -40,3 +40,32 @@ pipelines/airflow/logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Obsolete cassettes (other model digest, prompt or key format): kept locally, never replayed.
+evaluation/cassettes/archive/
+
+# Private Word documents (never committed)
+docs/private/
+
+# External datasets: raw downloads and the Enron sample stay local (never committed).
+data/external/
+# The tasksource sample is rebuilt by evaluation/tools/external_data.py fetch (deterministic).
+# Local only while the repository is public and the owner has not reviewed the 60 emails.
+evaluation/datasets/external/tasksource_negatives.json
+
+# Claude Code personal settings (never committed)
+.claude/settings.local.json
+test-results/
+.hypothesis/
+.venv-licenses/
+perf-results/
+.mutants/
+mutants/
+.merge-ready-*
+# Not ignored: /src/ (mutmut's CI staging copy). Hatchling applies root .gitignore patterns
+# inside each workspace package, so '/src/' emptied every wheel (CI, 23 Dec). Only the
+# deep-gates job creates ./src, on a throwaway runner; delete any local copy by hand.
+# Local experiment tracking (rebuilt by tracking sync; ADR 027)
+.mlflow/
+.trackio/
+.hf-staging/

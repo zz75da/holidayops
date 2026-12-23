@@ -1,0 +1,181 @@
+name: Deep gates
+
+# Slow gates, run nightly and on demand before merging a phase ("pre-merge"); they must be green
+# within 24 h before a phase is merged (docs/readiness/branch-protection.md,
+# `tasks.ps1 merge-ready`). workflow_dispatch can only start a workflow that exists on the
+# default branch, so until this file is on main it also runs on pushes to phase branches.
+on:
+  schedule:
+    - cron: "41 2 * * *"  # nightly
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why this run (e.g. pre-merge of phase 2)"
+        default: "pre-merge"
+        required: true
+  push:
+    branches: ["phase-**"]
+    paths-ignore: ["docs/**", "**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Mutation testing (critical modules, target >= 70 %)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --group mutation --frozen
+      # mutmut understands a top-level src/ layout only (pyproject [tool.mutmut]): stage the
+      # core package there; the mutated copy then shadows the installed one in the tests.
+      - name: Stage the core package as ./src
+        run: mkdir -p src && cp -r packages/holidayops_core/src/holidayops_core src/
+      - name: mutmut run
+        run: uv run --group mutation mutmut run --max-children 4 || true  # the score decides
+      - name: Score and survivors
+        run: |
+          uv run --group mutation mutmut export-cicd-stats || true
+          uv run --group mutation mutmut results --all true > mutation-results.txt || true
+          python3 infra/ci/mutation_score.py --results mutation-results.txt \
+            --decisions docs/readiness/mutation-decisions.toml --min-score 70 \
+            --out mutation-summary.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: mutation
+          path: |
+            mutation-results.txt
+            mutation-summary.md
+            .mutants/mutmut-cicd-stats.json
+
+  images:
+    name: Image scan (Trivy) and SBOM (CycloneDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, backoffice]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Build image
+        run: docker build -f services/${{ matrix.service }}/Dockerfile -t holidayops-${{ matrix.service }}:scan .
+      # Fail on HIGH/CRITICAL vulnerabilities that have a fix available.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: holidayops-${{ matrix.service }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          output: trivy-${{ matrix.service }}.txt
+      - name: Trivy findings
+        if: always()
+        run: cat trivy-${{ matrix.service }}.txt || true
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        if: always()
+        with:
+          image-ref: holidayops-${{ matrix.service }}:scan
+          format: cyclonedx
+          output: sbom-${{ matrix.service }}.cdx.json
+          skip-setup-trivy: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: image-${{ matrix.service }}
+          path: |
+            trivy-${{ matrix.service }}.txt
+            sbom-${{ matrix.service }}.cdx.json
+
+  performance:
+    name: Performance (smoke + 50-user Locust load test vs budgets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-postgres
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 2s --health-retries 30
+    env:
+      HOLIDAYOPS_REQUIRE_DB: "1"
+      HOLIDAYOPS_PERF: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - run: uv run pytest tests/perf -p no:cacheprovider -s
+      # Real uvicorn process, reads and writes, budgets of docs/readiness/performance-budget.md.
+      - run: uv run --frozen python -m infra.load.run_load
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: performance
+          path: perf-results/
+
+  web:
+    name: Web (Lighthouse CI on request pages, ZAP baseline + API scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-postgres
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      # The runner's Node and Google Chrome: no browser download.
+      - name: Install Lighthouse CI
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+        run: npm install --global @lhci/cli@0.15.1 puppeteer@24.10.0
+      - name: Lighthouse CI (requests list and detail; budgets in lighthouserc.json)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: >-
+          uv run --frozen python -m infra.web.serve_stack --
+          lhci autorun --config=infra/web/lighthouserc.json
+          --collect.url={WEB_BASE}/requests/
+          --collect.url={WEB_BASE}/requests/{WEB_REQUEST_ID}/
+      - name: ZAP baseline (back office) and API scan (OpenAPI), reports only
+        if: always()
+        run: |
+          mkdir -p perf-results/zap && chmod 777 perf-results/zap
+          uv run --frozen python -m infra.web.serve_stack -- bash -c '
+            zap() { docker run --rm --network host -v "$PWD/perf-results/zap:/zap/wrk:rw" \
+              ghcr.io/zaproxy/zaproxy:2.16.1 "$@"; }
+            zap zap-baseline.py -t "$WEB_BASE/login/" -J zap-web.json -r zap-web.html -I &&
+            zap zap-api-scan.py -t "$API_BASE/openapi.json" -f openapi \
+              -J zap-api.json -r zap-api.html -I'
+      - name: ZAP gate (Medium/High without a written acceptance fail)
+        if: always()
+        run: >-
+          uv run --frozen python infra/web/zap_gate.py perf-results/zap/zap-web.json
+          perf-results/zap/zap-api.json --report perf-results/zap/zap-gate.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: web
+          path: perf-results/

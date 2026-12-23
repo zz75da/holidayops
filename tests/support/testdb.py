@@ -20,10 +20,10 @@ BOOTSTRAP = ROOT / "infra" / "postgres" / "bootstrap"
 ALEMBIC_INI = ROOT / "services" / "api" / "alembic.ini"
 
 ADMIN_URL = os.environ.get(
-    "SAFARIOPS_TEST_ADMIN_URL",
+    "HOLIDAYOPS_TEST_ADMIN_URL",
     "postgresql://postgres:test-only-postgres@127.0.0.1:55432/postgres",
 )
-TEST_DB = "safariops_test"
+TEST_DB = "holidayops_test"
 ROLE_PASSWORD = "test-only-pw"  # throwaway server; allow-listed in .gitleaks.toml
 PLACEHOLDERS = (
     "API_DB_PASSWORD",
@@ -61,26 +61,26 @@ def _render(path: Path) -> str:
     return text
 
 
-def create(admin_url: str = ADMIN_URL) -> TestDatabase:
-    """Drop and recreate the test database, then migrate it to head."""
+def create(admin_url: str = ADMIN_URL, name: str = TEST_DB, revision: str = "head") -> TestDatabase:
+    """Drop and recreate a test database, then migrate it (to head by default)."""
     with psycopg.connect(admin_url, autocommit=True) as conn:
         conn.execute(_render(BOOTSTRAP / "roles.sql").encode())
         conn.execute(
-            sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(TEST_DB))
+            sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
         )
-        conn.execute(sql.SQL("CREATE DATABASE {} OWNER api_owner").format(sql.Identifier(TEST_DB)))
-    with psycopg.connect(make_conninfo(admin_url, dbname=TEST_DB), autocommit=True) as conn:
+        conn.execute(sql.SQL("CREATE DATABASE {} OWNER api_owner").format(sql.Identifier(name)))
+    with psycopg.connect(make_conninfo(admin_url, dbname=name), autocommit=True) as conn:
         conn.execute(_render(BOOTSTRAP / "database.sql").encode())
 
     params = conninfo_to_dict(admin_url)
     host, port = str(params.get("host", "127.0.0.1")), int(params.get("port", 5432))
-    api_url = f"postgresql+psycopg://api_owner:{ROLE_PASSWORD}@{host}:{port}/{TEST_DB}"
-    migrate(api_url)
+    api_url = f"postgresql+psycopg://api_owner:{ROLE_PASSWORD}@{host}:{port}/{name}"
+    migrate(api_url, revision)
     return TestDatabase(
         admin_url=admin_url,
         api_url=api_url,
         backoffice_conninfo=make_conninfo(
-            host=host, port=port, dbname=TEST_DB, user="backoffice_app", password=ROLE_PASSWORD
+            host=host, port=port, dbname=name, user="backoffice_app", password=ROLE_PASSWORD
         ),
         host=host,
         port=port,
@@ -95,3 +95,10 @@ def alembic_config(url: str) -> Config:
 
 def migrate(url: str, revision: str = "head") -> None:
     command.upgrade(alembic_config(url), revision)
+
+
+def drop(name: str, admin_url: str = ADMIN_URL) -> None:
+    with psycopg.connect(admin_url, autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
+        )

@@ -1,0 +1,34 @@
+# Open risks shown in docs/merge-readiness.md. Keep each entry short; remove it when closed.
+# Optional review_by (TOML date): from that day merge-ready lists the risk as blocking until it
+# is re-evaluated and the date moved or the entry removed.
+
+[[risks]]
+risk = "No production monitoring of extraction quality, drift or model staleness (ML Test Score monitoring section)"
+mitigation = "Human validation of every request; reviewer corrections are audited"
+action = "Decide the v1.0 monitoring scope (corrections rate, R009/R015 rates per week)"
+
+[[risks]]
+risk = "Benchmark metrics are provisional: gold labels not yet reviewed by the owner"
+mitigation = "Reports tag them provisional; the test split is unscored"
+action = "Review the sheet, then authorise scoring the test split once"
+
+[[risks]]
+risk = "No HTTPS deployment: Secure cookies, HSTS and TLS are not in place (ASVS V3.3.1, V3.4.1, V12.2.1 partial)"
+mitigation = "Local-only use on localhost; settings documented"
+action = "Before any exposed deployment: TLS proxy, SESSION/CSRF_COOKIE_SECURE, HSTS"
+
+[[risks]]
+risk = "Health data are not encrypted at column level (ADR 023 proposed)"
+mitigation = "Database grants, retention purge, health views per role"
+action = "Decide ADR 023"
+
+[[risks]]
+risk = "No ingestion worker yet: when Ollama is down an email is not queued and retried automatically"
+mitigation = "The extraction fails visibly (ok false, reason kept, nothing invented) and every request goes to a human (tests/unit/test_faults.py)"
+action = "Worker phase: durable queue, retry with backoff, dead-letter list on the dashboard"
+
+[[risks]]
+risk = "Local tracking tools run outside uv.lock carry unfixed advisories: Trackio 0.47.1 -> orjson 3.13.0 (1 critical, 2 high, 1 moderate), full mlflow 3.19.0 -> matplotlib -> pillow 13.0.0 (1 moderate). Dependabot and pip-audit do not see them"
+mitigation = "Removed from the project lock (ADR 027 amended): run only on the owner's machine via pinned uvx / uv run --with, on our own report files and 127.0.0.1; never in CI or an image; ImageMath unused"
+action = "Check the GitHub advisories for orjson and pillow; when a fixed release exists, bump the pins in tracking.py, tasks.ps1 and the Makefile (test keeps them equal); else move review_by"
+review_by = 2027-01-22

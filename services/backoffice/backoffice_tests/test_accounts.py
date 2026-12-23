@@ -9,11 +9,11 @@ from django.core.exceptions import PermissionDenied
 from django.core.management import CommandError, call_command
 from django.test import Client, RequestFactory
 
-from safariops_bo.accounts.admin import UserAdmin
-from safariops_bo.accounts.jwt import issue_for, token_config
-from safariops_bo.accounts.models import User
-from safariops_core.auth.tokens import verify_token
-from safariops_core.domain.enums import Role
+from holidayops_bo.accounts.admin import UserAdmin
+from holidayops_bo.accounts.jwt import issue_for, token_config
+from holidayops_bo.accounts.models import User
+from holidayops_core.auth.tokens import verify_token
+from holidayops_core.domain.enums import Role
 
 from .conftest import PASSWORD, UserFactory
 
@@ -96,3 +96,41 @@ def test_seed_users(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     assert admin.has_perm("accounts.change_user")
     assert not admin.has_perm("accounts.delete_user")
     assert os.environ["DEMO_USER_PASSWORD"] == PASSWORD
+
+
+def test_login_is_locked_after_repeated_failures(make_user: UserFactory) -> None:
+    from django.core.cache import cache
+
+    from holidayops_bo.accounts.throttle import MAX_FAILURES
+
+    cache.clear()
+    user = make_user(Role.FINANCE, username="locked-out")
+    client = Client(REMOTE_ADDR="10.0.0.9")
+    for _ in range(MAX_FAILURES):
+        r = client.post("/login/", {"username": user.username, "password": "wrong"})
+        assert r.status_code == 200 and not r.wsgi_request.user.is_authenticated
+    # Locked: even the right password is refused, with the usual message.
+    r = client.post("/login/", {"username": user.username, "password": PASSWORD})
+    assert not r.wsgi_request.user.is_authenticated
+    # Another address is not locked, and a success resets its own counter.
+    other = Client(REMOTE_ADDR="10.0.0.10")
+    r = other.post("/login/", {"username": user.username, "password": PASSWORD})
+    assert r.status_code == 302
+    cache.clear()
+    r = client.post("/login/", {"username": user.username, "password": PASSWORD})
+    assert r.status_code == 302
+
+
+def test_admin_login_is_throttled_too(make_user: UserFactory) -> None:
+    from django.core.cache import cache
+
+    from holidayops_bo.accounts.throttle import MAX_FAILURES, is_locked
+
+    cache.clear()
+    make_user(Role.ADMIN, username="admin-x", is_staff=True)
+    client = Client(REMOTE_ADDR="10.0.0.11")
+    for _ in range(MAX_FAILURES):
+        client.post("/admin/login/", {"username": "admin-x", "password": "nope"})
+    request = RequestFactory().get("/", REMOTE_ADDR="10.0.0.11")
+    assert is_locked("ADMIN-X ", request)  # case and spaces do not get around it
+    cache.clear()

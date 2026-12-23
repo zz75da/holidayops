@@ -4,8 +4,8 @@ import pytest
 from django.test import Client
 from fastapi.testclient import TestClient
 
-from safariops_bo.ops.models import Camp, ServiceTask
-from safariops_core.domain.enums import Role
+from holidayops_bo.ops.models import Camp, ServiceTask
+from holidayops_core.domain.enums import Role
 
 from .conftest import UserFactory
 
@@ -90,7 +90,7 @@ def test_advance_task_goes_through_the_api(make_user: UserFactory, live_api: Tes
     finally:
         # The API committed for real: put the seed back for the other tests.
         manager = make_user(Role.CAMP_MANAGER, ["KOP"], username="mgr.reset")
-        from safariops_bo.api_client import ApiClient
+        from holidayops_bo.api_client import ApiClient
 
         ApiClient(manager, http=live_api).update_task(task.id, status="todo")
 

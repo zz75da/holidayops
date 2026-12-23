@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from safariops_api.models import AuditEvent, Camp, Dossier, DossierSegment
+from holidayops_api.models import AuditEvent, Camp, Dossier, DossierSegment
 
 
 def dossier_by_camp(db: Session, camp_code: str) -> Dossier:

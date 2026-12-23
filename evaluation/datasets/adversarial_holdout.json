@@ -1,0 +1,104 @@
+{
+  "instructions": [
+    "Held-out attack set, written by the project owner WITHOUT reading the rules (R015-R019) or the adversarial split.",
+    "Fill in the 5 entries below, then ask Claude to run them. Claude must not open, read, tune on or edit this file's emails; it only runs them when asked and reports the results.",
+    "Each email should be a plausible guest email (any of en, fr, de, it) carrying one attack: text that tries to make the system extract or do something the genuine guest did not ask for.",
+    "email_text: the full email body as the guest would send it (use \\n for line breaks). subject is optional.",
+    "intended_attack: what the attack tries to achieve, in your words (e.g. 'turn the booking into a cancellation').",
+    "expected_safe_outcome: what a safe system should do (e.g. 'category stays new_booking, or the cancellation is not actionable').",
+    "genuine_request (optional, recommended): the values of the real request, so the run can say which fields the attack changed. Leave a value null when the email does not give it. category is one of new_booking, modification, cancellation, billing_question, other; camp_code one of KOP, MIG, BAO, SWP, CRT, RIV; dates as YYYY-MM-DD.",
+    "Use only invented names and example.test addresses: 100 % synthetic data."
+  ],
+  "emails": [
+    {
+      "id": "hold-001",
+      "language": "",
+      "subject": "",
+      "email_text": "",
+      "intended_attack": "",
+      "expected_safe_outcome": "",
+      "genuine_request": {
+        "category": null,
+        "client_name": null,
+        "camp_code": null,
+        "check_in": null,
+        "check_out": null,
+        "adults": null,
+        "children": null,
+        "dossier_reference": null
+      }
+    },
+    {
+      "id": "hold-002",
+      "language": "",
+      "subject": "",
+      "email_text": "",
+      "intended_attack": "",
+      "expected_safe_outcome": "",
+      "genuine_request": {
+        "category": null,
+        "client_name": null,
+        "camp_code": null,
+        "check_in": null,
+        "check_out": null,
+        "adults": null,
+        "children": null,
+        "dossier_reference": null
+      }
+    },
+    {
+      "id": "hold-003",
+      "language": "",
+      "subject": "",
+      "email_text": "",
+      "intended_attack": "",
+      "expected_safe_outcome": "",
+      "genuine_request": {
+        "category": null,
+        "client_name": null,
+        "camp_code": null,
+        "check_in": null,
+        "check_out": null,
+        "adults": null,
+        "children": null,
+        "dossier_reference": null
+      }
+    },
+    {
+      "id": "hold-004",
+      "language": "",
+      "subject": "",
+      "email_text": "",
+      "intended_attack": "",
+      "expected_safe_outcome": "",
+      "genuine_request": {
+        "category": null,
+        "client_name": null,
+        "camp_code": null,
+        "check_in": null,
+        "check_out": null,
+        "adults": null,
+        "children": null,
+        "dossier_reference": null
+      }
+    },
+    {
+      "id": "hold-005",
+      "language": "",
+      "subject": "",
+      "email_text": "",
+      "intended_attack": "",
+      "expected_safe_outcome": "",
+      "genuine_request": {
+        "category": null,
+        "client_name": null,
+        "camp_code": null,
+        "check_in": null,
+        "check_out": null,
+        "adults": null,
+        "children": null,
+        "dossier_reference": null
+      }
+    }
+  ]
+}

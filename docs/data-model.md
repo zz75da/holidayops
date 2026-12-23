@@ -34,7 +34,7 @@ erDiagram
 | **inbound_email** | raw customer emails (free text may contain health data) | **no** |
 | request | structured extraction (per-field value, quote, confidence), status, review | yes (health part removed) |
 | **request_health** | health part of an extraction | **no** |
-| dossier, dossier_segment, dossier_traveller | safari bookings and their segments | yes |
+| dossier, dossier_segment, dossier_traveller | holiday bookings and their segments | yes |
 | service_task | work queues per department and camp (`contains_health_ref` flag) | yes |
 | **service_account** | API keys (argon2 hashes) and scopes | **no** |
 | **audit.event** | append-only audit log (UPDATE/DELETE/TRUNCATE blocked by trigger) | **no** |

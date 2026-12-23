@@ -1,10 +1,11 @@
 [project]
-name = "safariops-backoffice"
+name = "holidayops-backoffice"
 version = "0.1.0"
-description = "SafariOps internal back-office: authentication, roles, human validation UI"
+description = "HolidayOps internal back-office: authentication, roles, human validation UI"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
 dependencies = [
-    "safariops-core",
+    "holidayops-core",
     # 5.2 LTS.
     "django>=5.2,<6",
     # Admin theme for the CRUD screens (users, roles).
@@ -24,4 +25,4 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/safariops_bo"]
+packages = ["src/holidayops_bo"]

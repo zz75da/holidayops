@@ -1,0 +1,557 @@
+{
+ "resamples": 2000,
+ "seed": 7,
+ "winner": "qwen3:4b-instruct-2507-q4_K_M",
+ "models": {
+  "qwen3:4b-instruct-2507-q4_K_M": {
+   "dev": {
+    "field_accuracy": 0.96875,
+    "field_accuracy_ci": [
+     0.9541666666666667,
+     0.9833333333333333
+    ],
+    "per_field": {
+     "category": {
+      "accuracy": 0.9,
+      "ci": [
+       0.8166666666666667,
+       0.9666666666666667
+      ]
+     },
+     "client_name": {
+      "accuracy": 0.9833333333333333,
+      "ci": [
+       0.95,
+       1.0
+      ]
+     },
+     "camp_code": {
+      "accuracy": 0.9833333333333333,
+      "ci": [
+       0.95,
+       1.0
+      ]
+     },
+     "check_in": {
+      "accuracy": 0.9833333333333333,
+      "ci": [
+       0.95,
+       1.0
+      ]
+     },
+     "check_out": {
+      "accuracy": 0.9166666666666666,
+      "ci": [
+       0.85,
+       0.9833333333333333
+      ]
+     },
+     "adults": {
+      "accuracy": 0.9833333333333333,
+      "ci": [
+       0.95,
+       1.0
+      ]
+     },
+     "children": {
+      "accuracy": 1.0,
+      "ci": [
+       1.0,
+       1.0
+      ]
+     },
+     "dossier_reference": {
+      "accuracy": 1.0,
+      "ci": [
+       1.0,
+       1.0
+      ]
+     }
+    },
+    "health_recall_ci": [
+     1.0,
+     1.0
+    ],
+    "errors": {
+     "category": {
+      "omission": 3,
+      "hallucination": 0,
+      "wrong": 3,
+      "failed": 0
+     },
+     "client_name": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 1,
+      "failed": 0
+     },
+     "camp_code": {
+      "omission": 0,
+      "hallucination": 1,
+      "wrong": 0,
+      "failed": 0
+     },
+     "check_in": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 1,
+      "failed": 0
+     },
+     "check_out": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 5,
+      "failed": 0
+     },
+     "adults": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 1,
+      "failed": 0
+     },
+     "children": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     },
+     "dossier_reference": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     }
+    },
+    "health_omissions": 0,
+    "health_false_positives": 0
+   },
+   "ood": {
+    "field_accuracy": 0.9125,
+    "field_accuracy_ci": [
+     0.8708333333333333,
+     0.95
+    ],
+    "per_field": {
+     "category": {
+      "accuracy": 0.7,
+      "ci": [
+       0.5333333333333333,
+       0.8666666666666667
+      ]
+     },
+     "client_name": {
+      "accuracy": 0.9333333333333333,
+      "ci": [
+       0.8333333333333334,
+       1.0
+      ]
+     },
+     "camp_code": {
+      "accuracy": 0.9666666666666667,
+      "ci": [
+       0.9,
+       1.0
+      ]
+     },
+     "check_in": {
+      "accuracy": 0.9333333333333333,
+      "ci": [
+       0.8333333333333334,
+       1.0
+      ]
+     },
+     "check_out": {
+      "accuracy": 0.9333333333333333,
+      "ci": [
+       0.8333333333333334,
+       1.0
+      ]
+     },
+     "adults": {
+      "accuracy": 0.9,
+      "ci": [
+       0.8,
+       1.0
+      ]
+     },
+     "children": {
+      "accuracy": 0.9666666666666667,
+      "ci": [
+       0.9,
+       1.0
+      ]
+     },
+     "dossier_reference": {
+      "accuracy": 0.9666666666666667,
+      "ci": [
+       0.9,
+       1.0
+      ]
+     }
+    },
+    "health_recall_ci": [
+     0.7,
+     1.0
+    ],
+    "errors": {
+     "category": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 9,
+      "failed": 0
+     },
+     "client_name": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 2,
+      "failed": 0
+     },
+     "camp_code": {
+      "omission": 0,
+      "hallucination": 1,
+      "wrong": 0,
+      "failed": 0
+     },
+     "check_in": {
+      "omission": 0,
+      "hallucination": 2,
+      "wrong": 0,
+      "failed": 0
+     },
+     "check_out": {
+      "omission": 0,
+      "hallucination": 2,
+      "wrong": 0,
+      "failed": 0
+     },
+     "adults": {
+      "omission": 1,
+      "hallucination": 0,
+      "wrong": 2,
+      "failed": 0
+     },
+     "children": {
+      "omission": 1,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     },
+     "dossier_reference": {
+      "omission": 0,
+      "hallucination": 1,
+      "wrong": 0,
+      "failed": 0
+     }
+    },
+    "health_omissions": 1,
+    "health_false_positives": 1
+   }
+  },
+  "phi4-mini:3.8b-q4_K_M": {
+   "dev": {
+    "field_accuracy": 0.8083333333333333,
+    "field_accuracy_ci": [
+     0.78125,
+     0.83125
+    ],
+    "per_field": {
+     "category": {
+      "accuracy": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ]
+     },
+     "client_name": {
+      "accuracy": 0.8833333333333333,
+      "ci": [
+       0.8,
+       0.95
+      ]
+     },
+     "camp_code": {
+      "accuracy": 0.85,
+      "ci": [
+       0.75,
+       0.9333333333333333
+      ]
+     },
+     "check_in": {
+      "accuracy": 0.95,
+      "ci": [
+       0.8833333333333333,
+       1.0
+      ]
+     },
+     "check_out": {
+      "accuracy": 0.8666666666666667,
+      "ci": [
+       0.7666666666666667,
+       0.95
+      ]
+     },
+     "adults": {
+      "accuracy": 0.9666666666666667,
+      "ci": [
+       0.9166666666666666,
+       1.0
+      ]
+     },
+     "children": {
+      "accuracy": 1.0,
+      "ci": [
+       1.0,
+       1.0
+      ]
+     },
+     "dossier_reference": {
+      "accuracy": 0.95,
+      "ci": [
+       0.8833333333333333,
+       1.0
+      ]
+     }
+    },
+    "health_recall_ci": [
+     1.0,
+     1.0
+    ],
+    "errors": {
+     "category": {
+      "omission": 60,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     },
+     "client_name": {
+      "omission": 7,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     },
+     "camp_code": {
+      "omission": 8,
+      "hallucination": 0,
+      "wrong": 1,
+      "failed": 0
+     },
+     "check_in": {
+      "omission": 1,
+      "hallucination": 0,
+      "wrong": 2,
+      "failed": 0
+     },
+     "check_out": {
+      "omission": 3,
+      "hallucination": 0,
+      "wrong": 5,
+      "failed": 0
+     },
+     "adults": {
+      "omission": 0,
+      "hallucination": 2,
+      "wrong": 0,
+      "failed": 0
+     },
+     "children": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     },
+     "dossier_reference": {
+      "omission": 3,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     }
+    },
+    "health_omissions": 0,
+    "health_false_positives": 0
+   },
+   "ood": {
+    "field_accuracy": 0.7541666666666667,
+    "field_accuracy_ci": [
+     0.7083333333333334,
+     0.7958333333333333
+    ],
+    "per_field": {
+     "category": {
+      "accuracy": 0.03333333333333333,
+      "ci": [
+       0.0,
+       0.1
+      ]
+     },
+     "client_name": {
+      "accuracy": 0.7666666666666667,
+      "ci": [
+       0.6,
+       0.9
+      ]
+     },
+     "camp_code": {
+      "accuracy": 0.8,
+      "ci": [
+       0.6333333333333333,
+       0.9333333333333333
+      ]
+     },
+     "check_in": {
+      "accuracy": 0.8666666666666667,
+      "ci": [
+       0.7333333333333333,
+       0.9666666666666667
+      ]
+     },
+     "check_out": {
+      "accuracy": 0.7666666666666667,
+      "ci": [
+       0.6,
+       0.9
+      ]
+     },
+     "adults": {
+      "accuracy": 0.8333333333333334,
+      "ci": [
+       0.7,
+       0.9666666666666667
+      ]
+     },
+     "children": {
+      "accuracy": 0.9666666666666667,
+      "ci": [
+       0.9,
+       1.0
+      ]
+     },
+     "dossier_reference": {
+      "accuracy": 1.0,
+      "ci": [
+       1.0,
+       1.0
+      ]
+     }
+    },
+    "health_recall_ci": [
+     0.7,
+     1.0
+    ],
+    "errors": {
+     "category": {
+      "omission": 28,
+      "hallucination": 0,
+      "wrong": 1,
+      "failed": 0
+     },
+     "client_name": {
+      "omission": 5,
+      "hallucination": 0,
+      "wrong": 2,
+      "failed": 0
+     },
+     "camp_code": {
+      "omission": 6,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     },
+     "check_in": {
+      "omission": 3,
+      "hallucination": 1,
+      "wrong": 0,
+      "failed": 0
+     },
+     "check_out": {
+      "omission": 6,
+      "hallucination": 1,
+      "wrong": 0,
+      "failed": 0
+     },
+     "adults": {
+      "omission": 2,
+      "hallucination": 0,
+      "wrong": 3,
+      "failed": 0
+     },
+     "children": {
+      "omission": 1,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     },
+     "dossier_reference": {
+      "omission": 0,
+      "hallucination": 0,
+      "wrong": 0,
+      "failed": 0
+     }
+    },
+    "health_omissions": 1,
+    "health_false_positives": 2
+   }
+  }
+ },
+ "calibration": {
+  "qwen3:4b-instruct-2507-q4_K_M": [
+   {
+    "bucket": "1.0 (exact/normalized, consistent)",
+    "low": 1.0,
+    "high": 1.0,
+    "fields": 376,
+    "accuracy": 0.9654255319148937
+   },
+   {
+    "bucket": "0.85-0.99 (fuzzy)",
+    "low": 0.85,
+    "high": 1.0,
+    "fields": 40,
+    "accuracy": 0.975
+   },
+   {
+    "bucket": "0.5-0.84 (value not in quote)",
+    "low": 0.5,
+    "high": 0.85,
+    "fields": 18,
+    "accuracy": 0.4444444444444444
+   },
+   {
+    "bucket": "0-0.49 (not grounded / invalid)",
+    "low": 0.0,
+    "high": 0.5,
+    "fields": 39,
+    "accuracy": 0.8205128205128205
+   }
+  ],
+  "phi4-mini:3.8b-q4_K_M": [
+   {
+    "bucket": "1.0 (exact/normalized, consistent)",
+    "low": 1.0,
+    "high": 1.0,
+    "fields": 304,
+    "accuracy": 0.9638157894736842
+   },
+   {
+    "bucket": "0.85-0.99 (fuzzy)",
+    "low": 0.85,
+    "high": 1.0,
+    "fields": 10,
+    "accuracy": 0.9
+   },
+   {
+    "bucket": "0.5-0.84 (value not in quote)",
+    "low": 0.5,
+    "high": 0.85,
+    "fields": 12,
+    "accuracy": 0.8333333333333334
+   },
+   {
+    "bucket": "0-0.49 (not grounded / invalid)",
+    "low": 0.0,
+    "high": 0.5,
+    "fields": 16,
+    "accuracy": 0.75
+   }
+  ]
+ }
+}

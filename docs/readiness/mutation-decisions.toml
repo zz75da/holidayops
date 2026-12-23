@@ -1,0 +1,49 @@
+# Decisions on surviving mutants (deep gate "Mutation testing", infra/ci/mutation_score.py).
+# One line per mutant: "test added: <test>" or "accepted: <reason>". Mutants without a line
+# are reported as undecided (first full run, 2026-12-23: 290 survivors to triage, see
+# docs/autonomous-run-report.md).
+[mutants]
+# Import-time code: these functions build constant tables when the module is imported, which
+# mutmut cannot credit to any test ("no tests"). The tables themselves are checked: the
+# permission matrix against docs/permissions.md (tests/permissions/test_matrix_doc.py), the
+# enrichment terms by tests/unit/test_enrichment.py and test_allergen_synonyms_off.py.
+"holidayops_core.extraction.enrichment.x__term__mutmut_1" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_10" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_11" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_12" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_13" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_14" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_15" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_16" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_17" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_18" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_19" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_2" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_20" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_21" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_22" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_3" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_4" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_5" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_6" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_7" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_8" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x__term__mutmut_9" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x_compile_terms__mutmut_1" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x_compile_terms__mutmut_2" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x_compile_terms__mutmut_3" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x_compile_terms__mutmut_4" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x_compile_terms__mutmut_5" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x_compile_terms__mutmut_6" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x_compile_terms__mutmut_7" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.extraction.enrichment.x_compile_terms__mutmut_8" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__a__mutmut_1" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__a__mutmut_2" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__a__mutmut_3" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__a__mutmut_4" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__a__mutmut_5" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__c__mutmut_1" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__c__mutmut_2" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__c__mutmut_3" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__c__mutmut_4" = "accepted: import-time table builder, tables checked by their own tests"
+"holidayops_core.permissions.matrix.x__c__mutmut_5" = "accepted: import-time table builder, tables checked by their own tests"

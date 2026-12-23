@@ -3,8 +3,8 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from safariops_api.config import get_settings
-from safariops_api.models import Base
+from holidayops_api.config import get_settings
+from holidayops_api.models import Base
 
 MANAGED_SCHEMAS = {"ops", "audit"}
 target_metadata = Base.metadata

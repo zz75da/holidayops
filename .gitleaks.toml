@@ -1,6 +1,6 @@
 # gitleaks configuration: default ruleset + project-specific rules.
 # Used by the pre-commit hook and by the CI job (see docs/adr/017-secret-scanning.md).
-title = "safariops"
+title = "holidayops"
 
 [extend]
 useDefault = true
@@ -24,6 +24,14 @@ regex = '''(?i)\b((?:ZOHO_[A-Z_]*(?:SECRET|TOKEN|CLIENT_ID))|(?:[A-Z_]*_PASSWORD
 secretGroup = 2
 keywords = ["zoho_", "_password", "django_secret_key"]
 
-[allowlist]
+[[allowlists]]
 description = "Throwaway credentials of the ephemeral test database (tmpfs, never exposed)"
 regexes = ['''(?i)^test-only-[a-z0-9-]+$''']
+
+[[allowlists]]
+# LLM cassettes are keyed by sha256(request): a 64-hex digest, not a credential. Narrow on
+# purpose: only that exact shape, only in cassette files (both conditions must hold).
+description = "sha256 request keys in LLM evaluation cassettes"
+condition = "AND"
+paths = ['''^evaluation/cassettes/[^/]+\.jsonl$''']
+regexes = ['''^[0-9a-f]{64}$''']

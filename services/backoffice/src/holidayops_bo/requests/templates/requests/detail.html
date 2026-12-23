@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Request{% endblock %}
+{% block content %}
+<p><a href="{% url 'requests:list' %}">← All requests</a></p>
+{% if api_error %}
+<section class="card" role="alert"><h1>The business API did not answer</h1>
+  <p class="error">{{ api_error }}</p><p><a href="">Try again</a></p></section>
+{% else %}
+<h1>{{ req.subject|default:"(no subject)" }} <small>{{ req.from_address }} · {{ req.camp_code|default:"unassigned" }} · {{ req.status }}</small></h1>
+
+{% if uncleared %}<p class="badge warn" role="alert">Blocked until cleared: {{ uncleared|join:", " }}</p>{% endif %}
+{% if category_missing %}<p class="badge warn" role="alert">No category: the model gave none. Choose one before validating.</p>{% endif %}
+{% if needs_confirmation %}<p class="badge warn">Waiting for the guest's confirmation{% if inquiry_only %} (handled as an inquiry: no reference){% endif %}</p>{% endif %}
+
+<div class="split">
+  <section class="card" aria-labelledby="email-h">
+    <h2 id="email-h">Email</h2>
+    {% if text_version_unknown %}
+    <p class="badge warn" role="status">Quotes are not highlighted: this extraction was measured on another version of the email text.</p>
+    {% elif segments is not None %}
+    <p class="legend hint"><mark class="q-field">field quote</mark><mark class="q-health">health quote</mark><mark class="q-injection">text aimed at an AI</mark></p>
+    {% endif %}
+    {% if segments is not None %}
+    <div class="email-body">{% for s in segments %}{% if s.kind %}<mark class="q-{{ s.kind }}" title="{{ s.label }}">{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</div>
+    {% else %}
+    <p>The email text may contain health data, so your role sees the extracted fields only.</p>
+    {% endif %}
+  </section>
+
+  <div>
+    <section class="card" aria-labelledby="fields-h">
+      <h2 id="fields-h">Extracted fields</h2>
+      <table>
+        <thead><tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">Quote</th><th scope="col">Confidence</th></tr></thead>
+        <tbody>
+        {% for f in fields %}
+          <tr><th scope="row">{{ f.name }}</th>
+            <td>{% if f.value is not None %}{{ f.value }}{% else %}–{% endif %}
+              {% if f.tainted %} <span class="badge warn">tainted: quoted from text aimed at an AI</span>{% endif %}
+              {% if f.correction %}<br><span class="badge ok">corrected to {{ f.correction.to }} by {{ f.correction.by }}</span>{% endif %}</td>
+            <td>{{ f.quote|default:"–" }}</td>
+            <td>{% if f.confidence is not None %}{{ f.confidence|floatformat:2 }}{% if f.low %} <span class="badge warn">check</span>{% endif %}{% else %}–{% endif %}
+              {% for i in f.issues %}<br><span class="hint">{{ i }}</span>{% endfor %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card" aria-labelledby="findings-h">
+      <h2 id="findings-h">Rule findings</h2>
+      {% if findings %}
+      <ul>
+      {% for f in findings %}
+        <li><span class="badge{% if f.level == 'blocker' %} warn{% endif %}">{{ f.code }} · {{ f.level }}</span> {{ f.message }}
+          {% if f.cleared %}<br><span class="badge ok">cleared by {{ f.cleared.by }}</span> <span class="hint">“{{ f.cleared.reason }}”</span>{% endif %}</li>
+      {% endfor %}
+      </ul>
+      {% else %}<p>No finding.</p>{% endif %}
+      {% if tasks %}
+      <h3>Proposed tasks</h3>
+      <ul>{% for t in tasks %}<li>{{ t.department }} · {{ t.title }} · {{ t.priority }}{% if t.status == "pending_guest_confirmation" %} <span class="badge warn">held until the guest confirms</span>{% endif %}</li>{% endfor %}</ul>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="health-h">
+      <h2 id="health-h">Health and dietary needs</h2>
+      {% if req.health_view == "full" %}
+        {% if kept_health %}
+        <ul>{% for h in kept_health %}<li><strong>{{ h.kind }}</strong>: {{ h.label }} ({{ h.severity }}) — “{{ h.quote }}”{% if h.allergen_codes %} <span class="hint">{{ h.allergen_codes|join:", " }}</span>{% endif %}</li>{% endfor %}</ul>
+        {% else %}<p>No health item.</p>{% endif %}
+        {% if set_aside %}
+        <h3>Set aside by the filter (check them: they may be real needs)</h3>
+        <ul>{% for h in set_aside %}<li>{{ h.kind }}: {{ h.label }} — “{{ h.quote }}” <span class="badge">{{ h.reason }}</span></li>{% endfor %}</ul>
+        {% endif %}
+        <p class="hint">This read is recorded in the audit log.</p>
+      {% elif req.health_view == "flag" %}
+        <p>{% if req.dietary_check_required %}<span class="badge warn">Dietary check required</span> Details are visible to Reservations, the F&amp;B team of the camp and the camp manager.{% else %}No dietary check needed.{% endif %}</p>
+      {% else %}
+        <p>Health data is not visible to your role.</p>
+      {% endif %}
+    </section>
+
+    {% if can_review %}
+    <section class="card actions" aria-labelledby="act-h">
+      <h2 id="act-h">Review</h2>
+      {% for code in uncleared %}
+      <form method="post" action="{% url 'requests:action' req.id 'clear' %}">{% csrf_token %}
+        <input type="hidden" name="code" value="{{ code }}">
+        <label for="reason-{{ code }}">Why is {{ code }} safe to clear? (required, at least 10 characters)</label>
+        <textarea id="reason-{{ code }}" name="reason" rows="2" required minlength="10" maxlength="2000"></textarea>
+        <button type="submit">Clear {{ code }}</button>
+      </form>
+      {% endfor %}
+      <form method="post" action="{% url 'requests:action' req.id 'validate' %}">{% csrf_token %}
+        <label for="category-validate">Category <span class="hint">({% if category_missing %}required: the model gave none{% else %}suggested by the model: check it{% endif %})</span></label>
+        <select id="category-validate" name="category" required>
+          {% if category_missing %}<option value="" selected>choose a category</option>{% endif %}
+          {% for c in categories %}<option value="{{ c }}"{% if c == category_current %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+        <label for="note-validate">Note (optional)</label>
+        <textarea id="note-validate" name="note" rows="2" maxlength="2000"></textarea>
+        <button type="submit"{% if uncleared %} disabled aria-disabled="true"{% endif %}>Validate</button>
+        {% if uncleared %}<p class="hint">Clear the blockers first.</p>{% endif %}
+      </form>
+      <details>
+        <summary>Correct values, then validate</summary>
+        <form method="post" action="{% url 'requests:action' req.id 'correct' %}">{% csrf_token %}
+          {% for f in fields %}
+            <label for="field-{{ f.name }}">{{ f.name }} <span class="hint">(now: {% if f.value is not None %}{{ f.value }}{% else %}empty{% endif %})</span></label>
+            {% if f.name == "category" %}
+            <select id="field-category" name="field_category"{% if category_missing %} required{% endif %}><option value="">{% if category_missing %}choose a category{% else %}unchanged{% endif %}</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+            {% else %}
+            <input id="field-{{ f.name }}" name="field_{{ f.name }}" type="{{ f.input_type }}"{% if f.input_type == "number" %} min="0"{% endif %}>
+            {% endif %}
+          {% endfor %}
+          <label for="note-correct">What did you correct, and why? (required)</label>
+          <textarea id="note-correct" name="note" rows="2" required minlength="3" maxlength="2000"></textarea>
+          <button type="submit"{% if uncleared %} disabled aria-disabled="true"{% endif %}>Save corrections and validate</button>
+        </form>
+      </details>
+      <form method="post" action="{% url 'requests:action' req.id 'reject' %}">{% csrf_token %}
+        <label for="note-reject">Reason for rejecting (optional)</label>
+        <textarea id="note-reject" name="note" rows="2" maxlength="2000"></textarea>
+        <button type="submit">Reject</button>
+      </form>
+    </section>
+    {% elif req.status != "needs_review" %}
+    <section class="card"><p>Reviewed by {{ req.reviewed_by|default:"–" }}{% if req.review_note %}: “{{ req.review_note }}”{% endif %}.</p></section>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

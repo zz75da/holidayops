@@ -19,3 +19,13 @@
 | 015 | [`tasks.ps1` and `Makefile` with the same task names](015-task-runner.md) | Accepted (phase 1) |
 | 016 | [Health data access: time-bound, flag-only, isolated storage](016-health-data-access.md) | Accepted (phase 1) |
 | 017 | [Secret scanning with gitleaks](017-secret-scanning.md) | Accepted (phase 1) |
+| 018 | [Native Windows Ollama instead of the Docker container](018-native-windows-ollama.md) | Accepted (phase 2) |
+| 019 | [Prompt-injection guard outside the model (R015)](019-prompt-injection-guard.md) | Accepted (phase 2) |
+| 020 | [Impact containment and consistency rules (R016-R019)](020-impact-containment-and-consistency-rules.md) | Accepted (phase 2) |
+| 021 | [Allergen and diet enrichment after extraction (R020, R021)](021-allergen-and-diet-enrichment.md) | Accepted (phase 2) |
+| 022 | [Retention of health and diet data (storage limitation)](022-health-data-retention.md) | Accepted (phase 2) |
+| 023 | [Column-level encryption of health and diet data at rest](023-health-data-encryption-at-rest.md) | **Proposed**: awaiting the owner's decision |
+| 024 | [URL versioning of the business API (`/v1`)](024-api-versioning.md) | Accepted (phase 2) |
+| 025 | [A dossier reference counts only when it is recognised (R022)](025-dossier-reference-recognition.md) | Accepted (phase 2) |
+| 026 | [One canonical email text for every quote offset](026-canonical-email-text.md) | Accepted (phase 2) |
+| 027 | [Local experiment tracking (MLflow, Trackio) and owner-run publishing](027-experiment-tracking.md) | Accepted (phase 2, runs provisional) |

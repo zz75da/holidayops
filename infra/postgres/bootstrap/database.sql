@@ -1,4 +1,4 @@
--- Schemas of the `safariops` database and who owns them (run as superuser, idempotent).
+-- Schemas of the `holidayops` database and who owns them (run as superuser, idempotent).
 --
 --   ops, audit   FastAPI / Alembic (api_owner)      business data, append-only audit log
 --   backoffice   Django (backoffice_app)            users, sessions, Django migrations

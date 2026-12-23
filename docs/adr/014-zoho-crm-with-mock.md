@@ -10,7 +10,7 @@ depend on it.
 ## Decision
 
 A `CRMClient` interface with `ZohoCRMClient` (OAuth Self Client, refresh token, standard
-modules **Contacts** = client and **Deals** = safari dossier; custom fields decided later) and a
+modules **Contacts** = client and **Deals** = holiday dossier; custom fields decided later) and a
 `MockCRMClient` (local HTTP mock with the same payloads). The mock is used when `ZOHO_*` is
 empty, and always in CI. Domains are configurable (`ZOHO_ACCOUNTS_URL=https://accounts.zoho.eu`,
 `ZOHO_API_DOMAIN=https://www.zohoapis.eu`). `tasks zoho-auth` exchanges a grant code typed in

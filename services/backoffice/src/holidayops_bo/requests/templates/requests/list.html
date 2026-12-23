@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Requests{% endblock %}
+{% block content %}
+<h1>Requests</h1>
+<nav class="tabs" aria-label="Request status">
+  {% for s, label in statuses %}<a href="?status={{ s }}"{% if s == status %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if api_error %}
+<section class="card" role="alert"><h2>The business API did not answer</h2>
+  <p class="error">{{ api_error }}</p><p><a href="">Try again</a></p></section>
+{% elif rows %}
+<section class="card" aria-labelledby="list-h">
+  <h2 id="list-h">{{ rows|length }} request{{ rows|length|pluralize }}</h2>
+  <table>
+    <thead><tr><th scope="col">Received</th><th scope="col">Subject</th><th scope="col">Camp</th>
+      <th scope="col">Category</th><th scope="col">Lowest confidence</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td><a href="{% url 'requests:detail' r.id %}">{% if r.created_at %}{{ r.created_at|slice:":10" }} {{ r.created_at|slice:"11:16" }}{% else %}–{% endif %}</a></td>
+        <td>{{ r.subject|default:"(no subject)" }}</td><td>{{ r.camp_code|default:"unassigned" }}</td>
+        <td>{% if r.category_missing %}<span class="badge warn">to choose</span>{% else %}{{ r.category }}{% endif %}</td><td>{{ r.min_confidence|default:"–" }}</td><td>{{ r.status }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<section class="card"><p>No request with this status in your camps.</p></section>
+{% endif %}
+{% endblock %}

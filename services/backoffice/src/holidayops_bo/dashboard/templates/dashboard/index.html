@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard <small>{{ today|date:"D j M Y" }}</small></h1>
+
+{% if is_admin %}
+<section class="card" aria-labelledby="admin-h">
+  <h2 id="admin-h">Administration</h2>
+  <p>You manage accounts and roles. Business and health data are not visible to the admin role.</p>
+  <p><a class="button" href="{% url 'admin:accounts_user_changelist' %}">Manage users</a></p>
+</section>
+{% endif %}
+
+{% if pending_requests is not None %}
+<section class="card" aria-labelledby="req-h">
+  <h2 id="req-h">Requests waiting for validation <span class="count">{{ pending_requests_count }}</span></h2>
+  {% if pending_requests %}
+  <table>
+    <thead><tr><th scope="col">Received</th><th scope="col">Camp</th><th scope="col">Category</th><th scope="col">Lowest confidence</th></tr></thead>
+    <tbody>
+    {% for r in pending_requests %}
+      <tr><td><a href="{% url 'requests:detail' r.id %}">{{ r.created_at|date:"j M H:i" }}</a></td><td>{{ r.camp.code|default:"unassigned" }}</td>
+          <td>{{ r.category }}</td><td>{{ r.min_confidence|default:"–" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p><a href="{% url 'requests:list' %}">Open the Requests screen</a></p>
+  {% else %}<p>Nothing to validate.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if tasks is not None %}
+<section class="card" aria-labelledby="tasks-h">
+  <h2 id="tasks-h">Work queue</h2>
+  {% if task_counts %}
+  <p class="chips">{% for c in task_counts %}<span class="chip">{{ c.camp__code }} · {{ c.department }}: {{ c.n }}</span>{% endfor %}</p>
+  {% endif %}
+  {% if tasks %}
+  <table>
+    <thead><tr><th scope="col">Due</th><th scope="col">Camp</th><th scope="col">Department</th><th scope="col">Task</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <tbody>
+    {% for item in tasks %}{% include "dashboard/_task_row.html" with task=item.task can_update=item.can_update next_status=item.next_status %}{% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No open task.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if dossiers is not None %}
+<section class="card" aria-labelledby="dos-h">
+  <h2 id="dos-h">Upcoming dossiers (90 days)</h2>
+  {% if dossiers %}
+  <table>
+    <thead><tr><th scope="col">Reference</th><th scope="col">Client</th><th scope="col">Dates</th><th scope="col">Guests</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for d in dossiers %}
+      <tr><td>{{ d.reference }}</td><td>{{ d.client.full_name }}</td>
+          <td>{{ d.travel_start|date:"j M" }} → {{ d.travel_end|date:"j M Y" }}</td>
+          <td>{{ d.adults }} adults{% if d.children %}, {{ d.children }} children{% endif %}</td><td>{{ d.status }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No upcoming dossier.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if headcounts is not None or api_error %}
+<section class="card" aria-labelledby="hc-h">
+  <h2 id="hc-h">Guests per camp and night (next 14 days)</h2>
+  <p class="hint">Aggregated and anonymous: for supply planning.</p>
+  {% if api_error %}<p class="error" role="alert">Business API unavailable: {{ api_error }}</p>{% endif %}
+  {% if headcounts %}
+  <table>
+    <thead><tr><th scope="col">Camp</th><th scope="col">Night</th><th scope="col">Adults</th><th scope="col">Children</th></tr></thead>
+    <tbody>{% for h in headcounts %}<tr><td>{{ h.camp_code }}</td><td>{{ h.night }}</td><td>{{ h.adults }}</td><td>{{ h.children }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% elif not api_error %}<p>No guests expected.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

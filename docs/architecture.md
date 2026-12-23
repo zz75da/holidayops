@@ -30,7 +30,7 @@ flowchart LR
   WK --> OL
   MP --> WK
   API --> MP
-  AF -- "API key / safariops_core" --> API
+  AF -- "API key / holidayops_core" --> API
   AF --> MK
   AF --> DBT
   DBT -- "dbt_rw: raw/ops -> staging/marts" --> PG
@@ -41,7 +41,7 @@ flowchart LR
 |---|---|---|
 | FastAPI (`services/api`) | `ops` and `audit` schemas (Alembic), every business rule and write, audit events | render UI |
 | Django (`services/backoffice`) | users, roles, camp scopes, sessions (`backoffice` schema), JWT issuance, screens | write to `ops` (read-only models; DB role cannot) |
-| `safariops_core` | domain enums, permission matrix and policy, JWT code; later pricing, extraction, rules, reconciliation | import a web framework or touch the database |
+| `holidayops_core` | domain enums, permission matrix and policy, JWT code; later pricing, extraction, rules, reconciliation | import a web framework or touch the database |
 | Airflow (phase 4) | scheduling | contain business logic |
 | dbt (phase 4) | `staging`, `marts` | read anything but `raw` / `ops` |
 
@@ -55,7 +55,7 @@ sequenceDiagram
   participant P as PostgreSQL
   U->>D: POST /tasks/{id}/advance (session + CSRF, HTMX)
   D->>D: require_action(task.update)
-  D->>A: PATCH /tasks/{id} Authorization: Bearer <RS256 JWT, 10 min>
+  D->>A: PATCH /v1/tasks/{id} Authorization: Bearer <RS256 JWT, 10 min>
   A->>A: verify JWT (public key) -> Principal(role, camps)
   A->>P: load task (api_owner)
   A->>A: is_allowed(task.update, camp=KOP, department=housekeeping)
@@ -67,7 +67,7 @@ sequenceDiagram
 
 ## Security layers
 
-1. **Permission matrix as code** (`safariops_core.permissions`), tested against
+1. **Permission matrix as code** (`holidayops_core.permissions`), tested against
    `docs/permissions.md`, enforced by the API on every object (camp + department).
 2. **Database roles** (ADR 003): Django's role cannot read health data or raw emails, nor write
    business tables.
@@ -87,4 +87,4 @@ sequenceDiagram
 | mocks | fake external systems (phases 3-4) | ~0.5 GB | ~1 GB |
 
 Measured on the target machine (phase 1, idle after seed): backoffice 128 MiB, api 71 MiB,
-postgres 40 MiB, mailpit 11 MiB. Images: `safariops/api` 296 MB, `safariops/backoffice` 330 MB.
+postgres 40 MiB, mailpit 11 MiB. Images: `holidayops/api` 296 MB, `holidayops/backoffice` 330 MB.
