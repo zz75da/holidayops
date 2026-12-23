@@ -6,7 +6,7 @@ TEST_COMPOSE := docker compose -f docker-compose.test.yml
 PROFILES ?= core
 ALL_PROFILES := --profile core --profile ai --profile data --profile mocks
 
-.PHONY: help init-env keys install up down ps logs seed test-db test-db-down test test-unit \
+.PHONY: help init-env keys install up down ps logs seed demo-requests test-db test-db-down test test-unit e2e \
         lint format typecheck check secrets-scan zoho-auth zoho-check clean disk gen-emails review-sheet \
         bench-llm demo
 
@@ -42,6 +42,9 @@ seed:
 	$(COMPOSE) --profile core exec api holidayops-api seed
 	$(COMPOSE) --profile core exec backoffice django-admin seed_users
 
+demo-requests:  ## 8 demo requests from recorded model answers (after seed; idempotent)
+	$(COMPOSE) --profile core exec api holidayops-api demo-requests
+
 purge-health:  ## Purge health and diet data N days after departure (ADR 022)
 	$(COMPOSE) --profile core exec api holidayops-api purge-health $(ARGS)
 
@@ -56,6 +59,14 @@ test:
 
 test-unit:
 	uv run pytest -m "not integration"
+
+e2e:  ## Browser E2E suite on a fresh test database (stopped afterwards); writes docs/e2e-report.md
+	$(TEST_COMPOSE) down --volumes
+	$(TEST_COMPOSE) up -d --wait
+	HOLIDAYOPS_E2E=1 HOLIDAYOPS_E2E_REPORT=1 uv run --frozen --group e2e pytest \
+		services/backoffice/backoffice_tests/e2e -p no:cacheprovider --browser chromium \
+		--output test-results --screenshot only-on-failure --tracing retain-on-failure; \
+		status=$$?; $(TEST_COMPOSE) down --volumes; exit $$status
 
 lint:
 	uv run ruff check .

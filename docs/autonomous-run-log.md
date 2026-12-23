@@ -128,3 +128,29 @@ at least every hour.
   Reason: the core stack plus Chromium does not fit the memory guard with Docker's VM at
   ~4.9 GB (it tripped with the test DB alone). Alternative: Compose core stack (rejected for
   memory; the CI job could use it later).
+- 05:23 — Package 0 committed (8d2b541) and pushed. Note: the brief lists an "LLM cassette
+  regression gate" among the existing CI gates; the workflow has none (the drift test of the
+  demo requests now replays the qwen3 cassette in the unit tests).
+- 05:25 — **Browser without download.** Playwright fetches browsers from its CDN, which is not
+  in the allowed hosts. Decision: pin `playwright==1.62.0`, whose Chromium headless shell
+  (revision 1234) is already in the local cache; CI uses the runner's preinstalled Chrome
+  (`--browser-channel chrome`). Alternatives: `playwright install` (network rule), system Edge
+  (not the headless shell the brief names).
+- 05:27 — **Demo requests as a committed JSON in the API package** (the API image has no
+  cassettes), generated from the cassette and guarded by a drift test. `body_text` is the
+  composed source ("Subject:" line + body) so the quote offsets match; the future worker must
+  store the same text (noted in the module).
+- 05:31 — Scope vs brief, logged: the rules create **no baby-cot task** and a request has no
+  confirmed stay, so F&B always sees the flag on requests (the 7-day window applies to dossiers).
+  Covered instead on the seeded data: Housekeeping sees the seeded "install baby cot" task, F&B
+  KOP sees its KOP task and not CRT's. No new business feature was invented for the tests.
+- 05:33 — **E2E found a leak in my own screen**: R017's message (severity) shown to flag-only
+  roles. Fixed in the API (health finding messages replaced for non-full views), tested.
+- 05:40 — Mutation checks (R015 block, housekeeping masking, admin no-data): each test fails with
+  the protection removed and passes once restored. 3 consecutive E2E runs: stable.
+- 05:44 — axe-core added (`axe-playwright-python`, MIT, bundles axe-core 4.14.1 MPL-2.0):
+  4 pages, no serious/critical violation; a removed label makes it fail (checked, restored).
+- 05:48 — Progress: Package 1 done: full suite 1178 passed (97 %, core 98 %), `tasks.ps1 e2e`
+  45 passed, test DB stopped. **Package 2 not started**: its brief is cut off mid-sentence
+  ("all checks (no 5xx, schema-conformant responses, documented status codes),") and the
+  remaining time (~1 h 45) is better spent on a clean finish than on half-built gates.

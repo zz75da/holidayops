@@ -145,7 +145,7 @@ if ($env:HOLIDAYOPS_MEM_MIN_FREE_GB) {
 # Heavy steps: the memory check runs inside the task itself, before anything starts, and a
 # STOP reading aborts with exit code 2 (validation log #42: a database was once started after
 # a STOP reading because the check was a separate command).
-$HeavyTasks = @('up', 'test-db', 'test', 'check', 'bench-llm')
+$HeavyTasks = @('up', 'test-db', 'test', 'check', 'bench-llm', 'e2e')
 $script:MemoryStop = $false
 $MemMaxCommitShare = 0.80
 $MemMaxRundll32 = 20
@@ -153,7 +153,7 @@ $MemMaxServiceShellMb = 500
 # Quitting Docker Desktop leaves the WSL VM (vmmemWSL) running and holding its RAM: on
 # 2026-12-22 it kept 4.9 GB and the memory guard stopped a benchmark that needs no Docker.
 $MemMaxWslGb = 1.0
-$DockerTasks = @('up', 'test-db', 'test', 'check')
+$DockerTasks = @('up', 'test-db', 'test', 'check', 'e2e')
 $script:ExitCode = 0
 
 function Get-WslHint([double]$WslGb, [string]$NextStep = '') {
@@ -295,6 +295,7 @@ HolidayOps tasks (.\tasks.ps1 <task>):
     test-db-down          stop it
     test                  full pytest suite with coverage (needs test-db)
     test-unit             tests that need no database
+    e2e                   HEAVY: browser E2E suite on a fresh test DB, then DB stopped; writes docs/e2e-report.md
     lint | format | typecheck | check (= lint + typecheck + test) | secrets-scan
 
   Emails & AI
@@ -386,6 +387,33 @@ function Invoke-ServiceAccount([string[]]$Arguments) {
 
 function Invoke-Test([string[]]$Extra) {
     Invoke-Native uv (@('run', 'pytest', '--cov', '--cov-report=term-missing:skip-covered') + $Extra)
+}
+
+function Invoke-E2e([string[]]$Extra) {
+    # Heavy step (memory checked by the dispatcher): fresh test database -> E2E suite (Chromium
+    # headless shell on the Django live server, API in-process; the fixtures run the migrations,
+    # seed and demo-requests) -> database stopped -> memory reading. Exit code = the suite's.
+    # Writes docs/e2e-report.md and docs/screenshots/; failure artefacts in test-results/.
+    Write-Step 'Test database (fresh)'
+    Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes')
+    Invoke-Native docker @('compose', '-f', $TestComposeFile, 'up', '-d', '--wait')
+    $code = 1
+    try {
+        $env:HOLIDAYOPS_E2E = '1'
+        $env:HOLIDAYOPS_E2E_REPORT = '1'
+        Write-Step 'E2E suite'
+        & uv run --frozen --group e2e pytest services/backoffice/backoffice_tests/e2e -p no:cacheprovider `
+            --browser chromium --output test-results --screenshot only-on-failure `
+            --tracing retain-on-failure @Extra
+        $code = $LASTEXITCODE
+    } finally {
+        Remove-Item Env:HOLIDAYOPS_E2E, Env:HOLIDAYOPS_E2E_REPORT -ErrorAction SilentlyContinue
+        Write-Step 'Stopping the test database'
+        Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes')
+        Write-Step 'Memory after e2e'
+        Invoke-Mem
+    }
+    $script:ExitCode = $code
 }
 
 function Invoke-Clean {
@@ -524,6 +552,7 @@ function Invoke-Task {
             'test-db' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'up', '-d', '--wait') }
             'test-db-down' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'down', '--volumes') }
             'test' { Invoke-Test $Rest }
+            'e2e' { Invoke-E2e $Rest }
             'test-unit' { Invoke-Native uv (@('run', 'pytest', '-m', 'not integration') + $Rest) }
             'lint' { Invoke-Native uv @('run', 'ruff', 'check', '.'); Invoke-Native uv @('run', 'ruff', 'format', '--check', '.') }
             'format' { Invoke-Native uv @('run', 'ruff', 'format', '.'); Invoke-Native uv @('run', 'ruff', 'check', '--fix', '.') }

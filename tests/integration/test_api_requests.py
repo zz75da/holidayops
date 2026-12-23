@@ -360,3 +360,20 @@ def test_demo_requests_load_once(db: Session) -> None:
     assert (again.created, again.skipped) == (0, len(demo_bodies()))
     stored = db.scalars(select(Request)).all()
     assert all("health" not in r.extraction for r in stored)  # health split out
+
+
+def test_health_finding_messages_are_hidden_without_the_full_health_view(
+    client: TestClient, service_key: str, auth_headers: TokenFactory
+) -> None:
+    body = payload("<health-finding-1@x>")
+    body["extraction"]["findings"] = [
+        {"code": "R017", "level": "info", "message": "severe dietary need", "field": "health[0]"},
+        {"code": "R003", "level": "warning", "message": "check_in missing", "field": "check_in"},
+    ]
+    rid = client.post("/v1/requests", json=body, headers={"X-API-Key": service_key}).json()["id"]
+    flag = client.get(f"/v1/requests/{rid}", headers=auth_headers(Role.FNB, camps=["KOP"])).json()
+    assert flag["health_view"] == "flag"
+    messages = {f["code"]: f["message"] for f in flag["extraction"]["findings"]}
+    assert "severe" not in messages["R017"] and messages["R003"] == "check_in missing"
+    full = client.get(f"/v1/requests/{rid}", headers=auth_headers(Role.RESERVATIONS)).json()
+    assert full["extraction"]["findings"][0]["message"] == "severe dietary need"

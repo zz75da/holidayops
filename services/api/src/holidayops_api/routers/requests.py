@@ -78,12 +78,31 @@ def _detail(session: Session, principal: Principal, req: Request) -> RequestDeta
     return RequestDetail(
         **summary.model_dump(),
         body_text=req.email.body_text if (req.email and view is HealthView.FULL) else None,
-        extraction=req.extraction,
+        extraction=req.extraction if view is HealthView.FULL else _without_health_detail(req),
         health_view=view,
         health=items if view is HealthView.FULL else None,
         dietary_check_required=bool(items) if view is not HealthView.NONE else None,
         review_note=req.review_note,
     )
+
+
+HEALTH_FINDING_MESSAGE = "health finding: details are visible to roles with the full health view"
+
+
+def _without_health_detail(req: Request) -> dict[str, Any]:
+    """The extraction as a role without the full health view may read it: findings about a
+    health item keep their code and level, but not their message (R017 says the need is
+    severe: health detail)."""
+    extraction = dict(req.extraction or {})
+    findings = extraction.get("findings")
+    if isinstance(findings, list):
+        extraction["findings"] = [
+            {**f, "message": HEALTH_FINDING_MESSAGE}
+            if isinstance(f, dict) and str(f.get("field") or "").startswith("health")
+            else f
+            for f in findings
+        ]
+    return extraction
 
 
 def _load(session: Session, request_id: uuid.UUID) -> Request:

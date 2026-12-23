@@ -1,5 +1,6 @@
 """Django test fixtures. The database is the shared one, already migrated by Alembic."""
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,9 @@ from holidayops_core.domain.enums import Role
 from tests.support.testdb import TestDatabase
 
 PASSWORD = "correct-horse-battery-staple"
+
+# Browser tests (Playwright) run only when asked: `tasks.ps1 e2e` or the CI `e2e` job.
+collect_ignore_glob = [] if os.environ.get("HOLIDAYOPS_E2E") == "1" else ["e2e/*"]
 
 
 @pytest.fixture(scope="session")

@@ -148,6 +148,7 @@ git clone https://github.com/zz75da/holidayops.git; cd holidayops
 .\tasks.ps1 keys         # RS256 key pair in .\secrets (git-ignored)
 .\tasks.ps1 up core      # postgres, api, backoffice, mailpit
 .\tasks.ps1 seed         # 6 camps, demo dossiers/tasks, one demo user per role
+.\tasks.ps1 demo-requests  # 8 requests for the Requests screen, from recorded model answers
 ```
 
 | URL | What |
@@ -187,11 +188,13 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `up [profiles] [-Gpu]` | Start Compose profiles (default `core`; e.g. `up core ai -Gpu`), build images, wait until healthy |
 | `down`, `ps`, `logs [service]` | Stop (volumes kept), status, follow logs |
 | `seed` | Reference + demo data (API) and demo users (Django) |
+| `demo-requests` | Insert the 8 demo requests (recorded model answers, no model run; idempotent) |
 | `service-account <name> <scopes...>` | Create a scoped API key, printed once |
 | `purge-health [--dry-run] [--days N]` | Purge health and diet data N days after departure (ADR 022); counts only in the output |
 | `test-db` / `test-db-down` | Throwaway PostgreSQL for tests (tmpfs, port 55432) |
 | `test` | Full test suite with coverage (needs `test-db`) |
 | `test-unit` | Tests that need no database |
+| `e2e` | Heavy: browser E2E suite on a fresh test database, stopped afterwards; writes `docs/e2e-report.md` |
 | `lint`, `format`, `typecheck`, `check` | ruff, ruff format, mypy strict; `check` = lint + typecheck + test |
 | `secrets-scan` | gitleaks over the working tree |
 | `zoho-auth`, `zoho-check` | Zoho CRM OAuth setup and read-only check (see below) |
@@ -200,6 +203,7 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `gen-emails` | Generate new synthetic multilingual emails with gold labels and quotes (JSONL); the benchmark reads the frozen fixtures in `evaluation/datasets/` |
 | `review-sheet` | Write `evaluation/review_sheet.csv`: 40 emails to grade by hand |
 | `mem` | RAM, commit, free disk and top processes; run before and after heavy steps |
+| `drop-docker-cache` | Windows: drop the page cache of Docker Desktop's WSL VM when the guard trips with the test DB running (explicit only) |
 | `bench-llm [args]` | Heavy: model benchmark on native Ollama (`bench`, `validate`, `--offline` to replay cassettes), memory readings before/after |
 | `demo` | Phase 4 |
 
@@ -239,6 +243,17 @@ department tasks, and the health items that were kept or set aside by the health
   written to the audit log by the API.
 - Empty, API error (502), not found and permission-denied states; forms use labelled controls,
   native keyboard order and visible focus.
+- For roles without the full health view, the API also hides the messages of findings about a
+  health item (R017 says the need is severe); code and level stay visible.
+
+![Requests list](docs/screenshots/requests-list.png)
+![Split view: email with highlighted quotes, fields, findings, tasks, health items](docs/screenshots/request-split-view.png)
+![R015: validation blocked until a reviewer clears it with a written reason](docs/screenshots/request-r015-blocked.png)
+
+Screenshots from the E2E suite (synthetic data). The 8 demo requests (`demo-requests`) are
+synthetic dev and adversarial emails whose qwen3 answers were recorded: severe allergy pending
+guest confirmation, cancellation without reference, R015 injection, modification, set-aside
+health items, clean booking, a second resort, and a request with no category.
 
 ## Zoho CRM (optional)
 
@@ -265,6 +280,15 @@ Standard modules are used: **Contacts** = client, **Deals** = holiday dossier.
 ```
 
 **1173 tests**, 97 % coverage overall (core 98 %), ruff and mypy strict clean.
+
+**E2E acceptance suite** (`.\tasks.ps1 e2e`, CI job `e2e`): 44 checks in a real browser
+(Playwright, Chromium headless shell) on the Django live server, with the API in-process and a
+fresh test PostgreSQL; it writes [docs/e2e-report.md](docs/e2e-report.md). Each role is driven
+through its screens (Reservations review flows, R015 clearance, missing category, F&B and
+Housekeeping masking, Finance/Purchasing/Admin limits, 403 pages, logout, cookie flags, CSRF,
+labels and keyboard, axe-core with no serious or critical violation), and the `/v1` endpoints
+behind the screens are checked for the same allow/deny and for no health data or email text in
+responses and logs. Failure artefacts (screenshot, HTML, trace) go to `test-results/`.
 Highlights:
 
 - `tests/permissions/`: the Markdown matrix is parsed and compared with the code; the real API
@@ -317,7 +341,9 @@ docs/                      architecture, data model, permissions, ADRs, assumpti
 - The F&B health window uses the server's UTC date.
 - Local HTTP only; production would add HTTPS, secure cookies and a secrets manager.
 - Airflow runs as `standalone` locally (ADR 011); production would split its components.
-- Screenshots and the demo video come with the MVP (phase 4).
+- The demo video comes with the MVP (phase 4).
+- The E2E suite runs the Django live server with the API in-process, not the Compose core stack
+  (memory: the stack plus a browser does not fit next to Docker's VM on the 16 GB target).
 
 ## Roadmap
 
