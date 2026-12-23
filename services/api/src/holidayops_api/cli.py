@@ -1,6 +1,7 @@
 """Operator commands: seed data, service accounts, retention.
 
 holidayops-api seed
+holidayops-api demo-requests
 holidayops-api create-service-account --name worker --scopes request.create
 holidayops-api purge-health [--days N] [--today YYYY-MM-DD] [--dry-run]
 """
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from holidayops_api.config import get_settings
 from holidayops_api.db import make_engine, make_session_factory
+from holidayops_api.demo import load_demo_requests
 from holidayops_api.models import ServiceAccount
 from holidayops_api.retention import purge_health
 from holidayops_api.security.api_keys import generate_api_key
@@ -31,6 +33,14 @@ def cmd_seed(_: argparse.Namespace) -> int:
         session.commit()
     print(f"reference data: {'inserted' if ref else 'already present'}")
     print(f"demo data: {'inserted' if demo else 'already present'}")
+    return 0
+
+
+def cmd_demo_requests(_: argparse.Namespace) -> int:
+    with _session() as session:
+        result = load_demo_requests(session)
+        session.commit()
+    print(f"demo requests: {result.created} inserted, {result.skipped} already present")
     return 0
 
 
@@ -69,6 +79,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="holidayops-api")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("seed", help="insert reference and demo data").set_defaults(func=cmd_seed)
+    sub.add_parser(
+        "demo-requests", help="insert the demo requests (recorded answers, idempotent)"
+    ).set_defaults(func=cmd_demo_requests)
     sa = sub.add_parser("create-service-account", help="create a scoped API key")
     sa.add_argument("--name", required=True)
     sa.add_argument("--scopes", nargs="+", required=True, choices=[a.value for a in Action])

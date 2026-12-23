@@ -286,6 +286,7 @@ HolidayOps tasks (.\tasks.ps1 <task>):
     down                  stop every HolidayOps container (volumes kept)
     ps | logs [service]   status / follow logs
     seed                  reference + demo data (API) and one demo user per role (Django)
+    demo-requests         8 demo requests for the Requests screen, from recorded answers (after seed; idempotent)
     service-account <name> <scope...>   create a scoped API key (printed once)
 
   Quality
@@ -517,6 +518,7 @@ function Invoke-Task {
             'ps' { Invoke-Compose $AllProfiles @('ps') }
             'logs' { Invoke-Compose $AllProfiles (@('logs', '-f', '--tail', '200') + $Rest) }
             'seed' { Invoke-Seed }
+            'demo-requests' { Assert-EnvReady; Invoke-Compose @('core') @('exec', 'api', 'holidayops-api', 'demo-requests') }
             'service-account' { Invoke-ServiceAccount $Rest }
             'purge-health' { Invoke-Compose @('core') (@('exec', 'api', 'holidayops-api', 'purge-health') + $Rest) }
             'test-db' { Invoke-Native docker @('compose', '-f', $TestComposeFile, 'up', '-d', '--wait') }

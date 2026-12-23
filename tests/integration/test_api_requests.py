@@ -349,3 +349,14 @@ def test_validating_with_the_suggested_category_records_no_correction(
     )
     assert r.status_code == 200, r.text
     assert "corrections" not in r.json()["extraction"]
+
+
+def test_demo_requests_load_once(db: Session) -> None:
+    from holidayops_api.demo import demo_bodies, load_demo_requests
+
+    first = load_demo_requests(db)
+    again = load_demo_requests(db)
+    assert (first.created, first.skipped) == (len(demo_bodies()), 0)
+    assert (again.created, again.skipped) == (0, len(demo_bodies()))
+    stored = db.scalars(select(Request)).all()
+    assert all("health" not in r.extraction for r in stored)  # health split out

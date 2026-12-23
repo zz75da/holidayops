@@ -107,25 +107,17 @@ def _split_health(extraction: dict[str, Any]) -> tuple[dict[str, Any], list[dict
     return clean, health
 
 
-@router.post("", response_model=RequestDetail, status_code=status.HTTP_201_CREATED)
-def create_request(
-    body: RequestCreate,
-    session: SessionDep,
-    principal: Annotated[Principal, Depends(require(Action.REQUEST_CREATE))],
-) -> RequestDetail:
-    camp: Camp | None = None
-    if body.camp_code:
-        camp = session.scalar(select(Camp).where(Camp.code == body.camp_code))
-        if camp is None:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown camp_code")
-    if not is_allowed(principal, Action.REQUEST_CREATE, camp=body.camp_code):
-        raise deny(session, principal, action=Action.REQUEST_CREATE, entity_type="request")
-    duplicate = session.scalar(
-        select(InboundEmail.id).where(InboundEmail.message_id == body.email.message_id)
+def already_ingested(session: Session, message_id: str) -> bool:
+    return (
+        session.scalar(select(InboundEmail.id).where(InboundEmail.message_id == message_id))
+        is not None
     )
-    if duplicate is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "email already ingested")
 
+
+def store_request(
+    session: Session, body: RequestCreate, camp: Camp | None
+) -> tuple[Request, list[dict[str, Any]]]:
+    """Insert the email and its request (status needs_review), health items apart."""
     extraction, health = _split_health(body.extraction)
     email = InboundEmail(**body.email.model_dump(mode="python"))
     req = Request(
@@ -142,6 +134,25 @@ def create_request(
     session.flush()
     if health:
         session.add(RequestHealth(request_id=req.id, items=health))
+    return req, health
+
+
+@router.post("", response_model=RequestDetail, status_code=status.HTTP_201_CREATED)
+def create_request(
+    body: RequestCreate,
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require(Action.REQUEST_CREATE))],
+) -> RequestDetail:
+    camp: Camp | None = None
+    if body.camp_code:
+        camp = session.scalar(select(Camp).where(Camp.code == body.camp_code))
+        if camp is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown camp_code")
+    if not is_allowed(principal, Action.REQUEST_CREATE, camp=body.camp_code):
+        raise deny(session, principal, action=Action.REQUEST_CREATE, entity_type="request")
+    if already_ingested(session, body.email.message_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "email already ingested")
+    req, health = store_request(session, body, camp)
     record_event(
         session,
         principal,

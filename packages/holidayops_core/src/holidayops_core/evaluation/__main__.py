@@ -18,11 +18,11 @@ at a time; the run stops if host memory crosses the safety limits (see ``memguar
 import argparse
 import json
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from holidayops_core.evaluation import attacks, bench, final, negatives
+from holidayops_core.evaluation import attacks, bench, demo, final, negatives
 from holidayops_core.evaluation.memguard import MemoryLimitError
 from holidayops_core.extraction.llm import LLMError
 from holidayops_core.extraction.schema import FIELD_NAMES
@@ -120,7 +120,17 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument("--reload-every", type=int, default=20, help=reload_help)
     a.add_argument("--external-cassettes", type=Path, default=EXTERNAL_CASSETTES)
     a.add_argument("--data", type=Path, default=ATTACK_DIR)
+    d = sub.add_parser(
+        "demo-requests", help="write the demo request bodies from cassettes (replay only)"
+    )
+    d.add_argument("--out", type=Path, default=demo.DEMO_PATH)
     return parser
+
+
+def _demo(args: argparse.Namespace, _base_url: str | None) -> int:
+    # Replay only: the base URL is ignored, nothing is recorded.
+    print(f"-> {demo.write_demo_requests(args.out, args.cassettes)}")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -129,12 +139,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     base_url = None if args.offline else args.base_url
     progress = print
     try:
-        if args.command == "external":
-            return _external(args, base_url)
-        if args.command == "attacks":
-            return _attacks(args, base_url)
-        if args.command == "final":
-            return _final(args, base_url)
+        handler = _HANDLERS.get(args.command)
+        if handler is not None:
+            return handler(args, base_url)
         if args.command == "bench":
             models = [m.strip() for m in args.models.split(",") if m.strip()]
             splits = _splits(args.splits.split(","), args.limit, args.ood)
@@ -365,6 +372,14 @@ def _attacks(args: argparse.Namespace, base_url: str | None) -> int:
     )
     print(f"-> {report}")
     return 0
+
+
+_HANDLERS: dict[str, Callable[[argparse.Namespace, str | None], int]] = {
+    "demo-requests": _demo,
+    "external": _external,
+    "attacks": _attacks,
+    "final": _final,
+}
 
 
 if __name__ == "__main__":
