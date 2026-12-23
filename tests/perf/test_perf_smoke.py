@@ -12,7 +12,7 @@ import asyncio
 import json
 import statistics
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -79,13 +79,16 @@ def test_fifty_concurrent_reads_per_endpoint(
     )
     app = create_app(settings, engine=api_engine)
     reservations = auth_headers(Role.RESERVATIONS)
+    today = date.today()
     endpoints = {
         "/v1/requests": reservations,
         f"/v1/requests/{request_id}": reservations,
         "/v1/dossiers": reservations,
         f"/v1/dossiers/{dossier_id}": reservations,
         "/v1/tasks": auth_headers(Role.HOUSEKEEPING, ["KOP"]),
-        "/v1/stats/headcounts": auth_headers(Role.PURCHASING),
+        f"/v1/stats/headcounts?date_from={today}&date_to={today + timedelta(days=30)}": (
+            auth_headers(Role.PURCHASING)
+        ),
         "/v1/camps": reservations,
     }
 

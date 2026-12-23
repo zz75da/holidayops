@@ -1,0 +1,487 @@
+# OWASP ASVS 5.0.0 Level 1 (all 70 requirements, ids and order from the official release
+# OWASP_Application_Security_Verification_Standard_5.0.0_en.flat.json). Titles are shortened;
+# read the standard for the full text. Rendered by infra/readiness/rubrics.py.
+#
+# Status: "met (test)" (an automated test), "met (review)" (configuration or code reviewed,
+# evidence linked), "partial", "gap", "n/a" (reason in the note).
+
+intro = """
+Scope: the FastAPI business API, the Django back-office and their images, as deployed locally
+(Docker Compose on one machine, HTTP on localhost). Requirements about TLS, HSTS and the Secure
+cookie attribute depend on an HTTPS deployment that does not exist yet: they are **partial**,
+with the settings to switch on documented, not claimed as met. Related documents:
+[threat model](../security/threat-model.md), [OWASP LLM Top 10 mapping](../security/owasp-llm-top10.md),
+[ML Test Score](ml-test-score.md).
+"""
+
+[[items]]
+id = "V1.2.1"
+title = "Output encoding fits the context (HTML, attributes, headers)"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v1_2_1_and_v3_2_2_email_text_is_rendered_as_text"]
+note = "Django autoescaping; the API answers JSON only."
+
+[[items]]
+id = "V1.2.2"
+title = "Untrusted data in dynamically built URLs is encoded"
+status = "met (review)"
+evidence = ["services/backoffice/src/holidayops_bo/api_client.py"]
+note = "URLs are built from UUIDs and enum values by the API client and Django `{% url %}`; no free text in URLs."
+
+[[items]]
+id = "V1.2.3"
+title = "Encoding when building JavaScript or JSON"
+status = "met (review)"
+evidence = ["services/backoffice/src/holidayops_bo/requests/templates/requests/detail.html"]
+note = "No inline script built from data; JSON is produced by serializers (Pydantic, json)."
+
+[[items]]
+id = "V1.2.4"
+title = "Database queries are parameterized"
+status = "met (test)"
+evidence = [".github/workflows/ci.yml::bandit", "services/api/src/holidayops_api/routers/stats.py::params"]
+note = "SQLAlchemy ORM and bound parameters; the one text query binds its values (bandit B608 runs in CI)."
+
+[[items]]
+id = "V1.2.5"
+title = "Protection against OS command injection"
+status = "met (test)"
+evidence = [".github/workflows/ci.yml::bandit"]
+note = "The application never runs OS commands; bandit (B602-B607) would flag one."
+
+[[items]]
+id = "V1.3.1"
+title = "WYSIWYG / rich HTML input is sanitized"
+status = "n/a"
+note = "No rich-text input: emails are stored and shown as plain text."
+
+[[items]]
+id = "V1.3.2"
+title = "No eval() or dynamic code execution"
+status = "met (test)"
+evidence = [".github/workflows/ci.yml::bandit"]
+note = "No eval/exec; bandit B307 in CI. The LLM output is parsed as JSON data, never executed."
+
+[[items]]
+id = "V1.5.1"
+title = "XML parsers use a restrictive configuration"
+status = "n/a"
+note = "No XML parsing."
+
+[[items]]
+id = "V2.1.1"
+title = "Documented input validation rules"
+status = "met (test)"
+evidence = ["docs/api/openapi.json", "tests/unit/test_openapi_doc.py::test_committed_document_matches_the_code"]
+note = "Pydantic schemas published as the committed OpenAPI contract."
+
+[[items]]
+id = "V2.2.1"
+title = "Positive validation of business expectations"
+status = "met (test)"
+evidence = ["tests/integration/test_api_contract.py", "services/api/src/holidayops_api/schemas.py"]
+note = "Enums, lengths and formats; Schemathesis checks responses against the contract."
+
+[[items]]
+id = "V2.2.2"
+title = "Validation enforced at a trusted service layer"
+status = "met (test)"
+evidence = ["tests/integration/test_api_requests.py::test_correct_to_a_camp_outside_scope_is_denied"]
+note = "The API validates everything; the back-office writes only through it."
+
+[[items]]
+id = "V2.3.1"
+title = "Business flows run in the expected order, no skipped steps"
+status = "met (test)"
+evidence = [
+  "tests/integration/test_api_requests.py::test_r015_blocks_validation_until_cleared_with_a_written_reason",
+  "tests/integration/test_api_requests.py::test_validate_then_cannot_validate_twice",
+]
+
+[[items]]
+id = "V3.2.1"
+title = "Browsers do not render responses in the wrong context"
+status = "met (test)"
+evidence = ["tests/unit/test_http_hardening.py::test_small_body_passes_with_security_headers"]
+note = "nosniff, frame-ancestors/X-Frame-Options DENY, CSP default-src 'none' on the API."
+
+[[items]]
+id = "V3.2.2"
+title = "Text is rendered with safe functions, not as HTML"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v1_2_1_and_v3_2_2_email_text_is_rendered_as_text"]
+
+[[items]]
+id = "V3.3.1"
+title = "Cookies have the Secure attribute (or __Host-/__Secure- prefix)"
+status = "partial"
+evidence = ["services/backoffice/backoffice_tests/e2e/test_e2e_roles.py::test_session_cookie_flags_and_csrf_tokens"]
+note = "HttpOnly and SameSite=Lax tested; Secure needs HTTPS, which the local deployment does not have. Gap for any HTTPS deployment: set SESSION_COOKIE_SECURE and CSRF_COOKIE_SECURE."
+
+[[items]]
+id = "V3.4.1"
+title = "Strict-Transport-Security on all responses"
+status = "partial"
+note = "No TLS locally, so HSTS would be wrong here. To be set (SECURE_HSTS_SECONDS) with HTTPS; tracked as a deployment gap."
+
+[[items]]
+id = "V3.4.2"
+title = "CORS Access-Control-Allow-Origin is fixed or allowlisted"
+status = "met (test)"
+evidence = ["tests/unit/test_asvs_api.py::test_v3_4_2_no_cors_grant_to_a_foreign_origin"]
+note = "No CORS at all: browsers never get cross-origin access."
+
+[[items]]
+id = "V3.5.1"
+title = "Cross-origin protection when CORS preflight is not relied on"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/e2e/test_e2e_roles.py::test_session_cookie_flags_and_csrf_tokens"]
+note = "Back-office: CSRF tokens on every form. API: bearer tokens in a header, no cookies."
+
+[[items]]
+id = "V3.5.2"
+title = "No CORS-preflight bypass for sensitive functions"
+status = "n/a"
+note = "The application does not rely on CORS preflight (see V3.5.1)."
+
+[[items]]
+id = "V3.5.3"
+title = "Sensitive functions use POST/PUT/PATCH/DELETE, not GET"
+status = "met (test)"
+evidence = [
+  "tests/unit/test_asvs_api.py::test_v3_5_3_state_changing_operations_refuse_get",
+  "services/backoffice/backoffice_tests/test_asvs_l1.py::test_v3_5_3_state_changing_views_refuse_get",
+]
+
+[[items]]
+id = "V4.1.1"
+title = "Every response with a body has a matching Content-Type"
+status = "met (test)"
+evidence = ["tests/unit/test_asvs_api.py::test_v4_1_1_responses_declare_their_content_type"]
+
+[[items]]
+id = "V4.4.1"
+title = "WebSocket over TLS"
+status = "n/a"
+note = "No WebSocket."
+
+[[items]]
+id = "V5.2.1"
+title = "Only files of a processable size are accepted"
+status = "n/a"
+evidence = ["tests/unit/test_http_hardening.py::test_chunked_oversized_body_is_refused"]
+note = "No file upload. Request bodies are capped at 1 MiB anyway (tested)."
+
+[[items]]
+id = "V5.2.2"
+title = "Uploaded file extension and content match"
+status = "n/a"
+note = "No file upload."
+
+[[items]]
+id = "V5.3.1"
+title = "Uploaded files are never executed"
+status = "n/a"
+note = "No file upload."
+
+[[items]]
+id = "V5.3.2"
+title = "File paths are built from trusted data"
+status = "n/a"
+note = "No user-supplied file names."
+
+[[items]]
+id = "V6.1.1"
+title = "Documented rate limiting / anti-automation against credential attacks"
+status = "met (review)"
+evidence = ["docs/security/threat-model.md::throttl", "services/backoffice/src/holidayops_bo/accounts/throttle.py"]
+
+[[items]]
+id = "V6.2.1"
+title = "Passwords of at least 8 characters (15 recommended)"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v6_2_1_and_v6_2_4_short_and_common_passwords_are_refused"]
+note = "Minimum 12. Raising it to 15 (recommended) is an owner decision."
+
+[[items]]
+id = "V6.2.2"
+title = "Users can change their password"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v6_2_2_and_v6_2_3_users_change_their_password_with_the_current_one"]
+note = "Added in this run (/password/change/)."
+
+[[items]]
+id = "V6.2.3"
+title = "Password change requires the current and the new password"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v6_2_2_and_v6_2_3_users_change_their_password_with_the_current_one"]
+
+[[items]]
+id = "V6.2.4"
+title = "New passwords checked against the top 3000 passwords"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v6_2_1_and_v6_2_4_short_and_common_passwords_are_refused"]
+note = "Django CommonPasswordValidator (20,000 entries)."
+
+[[items]]
+id = "V6.2.5"
+title = "Passwords of any composition, no character-class rules"
+status = "partial"
+evidence = ["services/backoffice/src/holidayops_bo/settings.py::NumericPasswordValidator"]
+note = "No character-class rules, but Django's NumericPasswordValidator refuses all-digit passwords. Removing it is an owner decision (it weakens nothing NIST requires, but it is a control change)."
+
+[[items]]
+id = "V6.2.6"
+title = "Password fields use type=password"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v6_2_6_and_v6_2_7_password_is_masked_and_paste_is_allowed"]
+
+[[items]]
+id = "V6.2.7"
+title = "Paste, browser helpers and password managers are allowed"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v6_2_6_and_v6_2_7_password_is_masked_and_paste_is_allowed"]
+
+[[items]]
+id = "V6.2.8"
+title = "Password verified exactly as received (no truncation or case change)"
+status = "met (review)"
+evidence = ["services/backoffice/src/holidayops_bo/accounts/throttle.py::ModelBackend"]
+note = "Django's hashers compare the full password; nothing in our code alters it."
+
+[[items]]
+id = "V6.3.1"
+title = "Credential stuffing and brute force are prevented"
+status = "met (test)"
+evidence = [
+  "services/backoffice/backoffice_tests/test_accounts.py::test_login_is_locked_after_repeated_failures",
+  "services/backoffice/backoffice_tests/test_accounts.py::test_admin_login_is_throttled_too",
+]
+
+[[items]]
+id = "V6.3.2"
+title = "No default accounts (root, admin, sa) or they are disabled"
+status = "partial"
+evidence = ["services/backoffice/src/holidayops_bo/accounts/management/commands/seed_users.py::DEMO_USER_PASSWORD"]
+note = "Demo seed only (one account per role, including 'admin', not a superuser) with a password generated per install; a production setup must not run seed_users."
+
+[[items]]
+id = "V6.4.1"
+title = "Initial passwords are random, policy-compliant and expire"
+status = "partial"
+note = "Accounts are created by an administrator in the admin with a chosen password; no forced change at first login yet."
+
+[[items]]
+id = "V6.4.2"
+title = "No password hints or secret questions"
+status = "met (review)"
+evidence = ["services/backoffice/src/holidayops_bo/urls.py"]
+note = "None exist; there is no self-service recovery either."
+
+[[items]]
+id = "V7.2.1"
+title = "Session tokens verified by a trusted backend"
+status = "met (test)"
+evidence = ["tests/integration/test_api_auth.py::test_garbage_tokens_are_401", "services/backoffice/backoffice_tests/e2e/test_e2e_roles.py::test_logout_and_protected_pages_redirect_to_login"]
+note = "Django server-side sessions; the API verifies every JWT signature."
+
+[[items]]
+id = "V7.2.2"
+title = "Dynamically generated session tokens, no static secrets"
+status = "met (review)"
+evidence = ["services/backoffice/src/holidayops_bo/accounts/jwt.py", "services/backoffice/src/holidayops_bo/settings.py::JWT_TTL_SECONDS"]
+note = "Django session ids; API JWTs issued per call with a 10-minute lifetime."
+
+[[items]]
+id = "V7.2.3"
+title = "Reference tokens are unique and from a CSPRNG"
+status = "met (review)"
+evidence = ["services/backoffice/src/holidayops_bo/settings.py::SESSION_COOKIE_AGE"]
+note = "Django session keys come from `secrets`-based random strings (framework)."
+
+[[items]]
+id = "V7.2.4"
+title = "New session token at authentication"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v7_2_4_a_new_session_id_is_issued_at_login"]
+
+[[items]]
+id = "V7.4.1"
+title = "Terminated sessions cannot be used again"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v7_4_1_and_v14_3_1_logout_ends_the_session_and_clears_site_data"]
+
+[[items]]
+id = "V7.4.2"
+title = "All sessions end when an account is disabled"
+status = "met (test)"
+evidence = [
+  "services/backoffice/backoffice_tests/test_asvs_l1.py::test_v7_4_2_a_deactivated_user_loses_the_open_session",
+  "services/backoffice/backoffice_tests/test_asvs_l1.py::test_v7_4_2_other_sessions_end_when_the_password_changes",
+]
+note = "API JWTs of a deactivated user stay valid until they expire (10 minutes at most)."
+
+[[items]]
+id = "V8.1.1"
+title = "Authorization rules documented (function and data level)"
+status = "met (test)"
+evidence = ["docs/permissions.md", "tests/permissions/test_matrix_doc.py::test_action_grants_match_doc"]
+note = "The document is parsed and compared with the code."
+
+[[items]]
+id = "V8.2.1"
+title = "Function-level access only with explicit permissions"
+status = "met (test)"
+evidence = ["tests/permissions/test_matrix_api.py", "services/backoffice/backoffice_tests/e2e/test_e2e_api.py"]
+note = "Every role x endpoint x own/other camp called on the real API (~160 cases)."
+
+[[items]]
+id = "V8.2.2"
+title = "Data-level access only to permitted items (IDOR/BOLA)"
+status = "met (test)"
+evidence = [
+  "tests/permissions/test_matrix_api.py::test_task_list_is_scoped",
+  "services/backoffice/backoffice_tests/e2e/test_e2e_api.py::test_no_health_data_without_the_full_view",
+]
+note = "Camp scoping and health views; the database itself refuses health columns to the back-office role."
+
+[[items]]
+id = "V8.3.1"
+title = "Authorization enforced at a trusted service layer"
+status = "met (test)"
+evidence = ["tests/integration/test_database_security.py::test_backoffice_role_cannot_read_health_or_diet_columns"]
+note = "FastAPI decides; PostgreSQL grants back it up."
+
+[[items]]
+id = "V9.1.1"
+title = "Self-contained tokens validated by signature before use"
+status = "met (test)"
+evidence = ["tests/unit/test_tokens.py::test_wrong_audience_and_issuer_rejected", "tests/integration/test_api_auth.py::test_garbage_tokens_are_401"]
+
+[[items]]
+id = "V9.1.2"
+title = "Only allowlisted algorithms; no 'none'"
+status = "met (test)"
+evidence = ["tests/unit/test_tokens.py::test_hs256_with_public_key_rejected", "packages/holidayops_core/src/holidayops_core/auth/tokens.py::algorithms=[ALGORITHM]"]
+
+[[items]]
+id = "V9.1.3"
+title = "Verification keys come from trusted pre-configured sources"
+status = "met (review)"
+evidence = ["services/api/src/holidayops_api/config.py::jwt_public_key_path"]
+note = "One configured public key file; token headers (jku, x5u, jwk) are never used to find a key."
+
+[[items]]
+id = "V9.2.1"
+title = "Validity time span enforced"
+status = "met (test)"
+evidence = ["tests/unit/test_tokens.py::test_expired_token_rejected"]
+
+[[items]]
+id = "V10.4.1"
+title = "OAuth AS: exact redirect URI allowlist"
+status = "n/a"
+note = "No OAuth authorization server."
+
+[[items]]
+id = "V10.4.2"
+title = "OAuth AS: authorization codes used once"
+status = "n/a"
+note = "No OAuth authorization server."
+
+[[items]]
+id = "V10.4.3"
+title = "OAuth AS: short-lived authorization codes"
+status = "n/a"
+note = "No OAuth authorization server."
+
+[[items]]
+id = "V10.4.4"
+title = "OAuth AS: only the grants a client needs"
+status = "n/a"
+note = "No OAuth authorization server."
+
+[[items]]
+id = "V10.4.5"
+title = "OAuth AS: refresh token replay mitigated"
+status = "n/a"
+note = "No OAuth authorization server."
+
+[[items]]
+id = "V11.3.1"
+title = "No insecure block modes or padding"
+status = "n/a"
+note = "No symmetric encryption in the application yet (ADR 023, column encryption, is proposed)."
+
+[[items]]
+id = "V11.3.2"
+title = "Only approved ciphers and modes"
+status = "n/a"
+note = "As V11.3.1; JWTs use RS256 signatures, not encryption."
+
+[[items]]
+id = "V11.4.1"
+title = "Only approved hash functions"
+status = "met (review)"
+evidence = ["services/api/src/holidayops_api/security/api_keys.py::_hasher", "packages/holidayops_core/src/holidayops_core/auth/tokens.py::ALGORITHM"]
+note = "Django password hashers (PBKDF2-SHA256), API keys hashed with a password hasher, RS256 (SHA-256)."
+
+[[items]]
+id = "V12.1.1"
+title = "Only TLS 1.2/1.3 enabled"
+status = "n/a"
+note = "Local-only deployment over HTTP on localhost. Applies when exposed: terminate TLS at a reverse proxy."
+
+[[items]]
+id = "V12.2.1"
+title = "TLS for all external-facing HTTP services"
+status = "partial"
+note = "Nothing is external-facing today; any exposed deployment needs TLS first (deployment gap)."
+
+[[items]]
+id = "V12.2.2"
+title = "Publicly trusted certificates for external services"
+status = "n/a"
+note = "No external-facing service."
+
+[[items]]
+id = "V13.4.1"
+title = "No source control metadata deployed"
+status = "met (test)"
+evidence = ["tests/unit/test_asvs_api.py::test_v13_4_1_images_never_receive_source_control_or_secrets", ".dockerignore"]
+
+[[items]]
+id = "V14.2.1"
+title = "Sensitive data only in bodies or headers, never in URLs"
+status = "met (test)"
+evidence = ["tests/unit/test_asvs_api.py::test_v14_2_1_no_sensitive_data_in_query_strings"]
+
+[[items]]
+id = "V14.3.1"
+title = "Authenticated data cleared from client storage at logout"
+status = "met (test)"
+evidence = ["services/backoffice/backoffice_tests/test_asvs_l1.py::test_v7_4_1_and_v14_3_1_logout_ends_the_session_and_clears_site_data"]
+note = "Clear-Site-Data on logout (added in this run); API answers carry Cache-Control: no-store."
+
+[[items]]
+id = "V15.1.1"
+title = "Documented remediation time frames for vulnerable components"
+status = "met (review)"
+evidence = ["SECURITY.md::Remediation time frames"]
+
+[[items]]
+id = "V15.2.1"
+title = "Components within the documented time frames"
+status = "met (test)"
+evidence = [".github/workflows/ci.yml::pip-audit", ".github/dependabot.yml", ".github/workflows/deep-gates.yml::trivy"]
+note = "pip-audit blocks any known vulnerability in the lock; Trivy blocks fixable HIGH/CRITICAL in images."
+
+[[items]]
+id = "V15.3.1"
+title = "Only the required subset of fields is returned"
+status = "met (test)"
+evidence = [
+  "services/backoffice/backoffice_tests/e2e/test_e2e_api.py::test_no_health_data_without_the_full_view",
+  "tests/integration/test_api_contract.py",
+]
+note = "Response models per view; health fields only in the full view."

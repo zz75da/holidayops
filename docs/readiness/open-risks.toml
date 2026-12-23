@@ -1,0 +1,31 @@
+# Open risks shown in docs/merge-readiness.md. Keep each entry short; remove it when closed.
+
+[[risks]]
+risk = "No production monitoring of extraction quality, drift or model staleness (ML Test Score monitoring section)"
+mitigation = "Human validation of every request; reviewer corrections are audited"
+action = "Decide the v1.0 monitoring scope (corrections rate, R009/R015 rates per week)"
+
+[[risks]]
+risk = "Benchmark metrics are provisional: gold labels not yet reviewed by the owner"
+mitigation = "Reports tag them provisional; the test split is unscored"
+action = "Review the sheet, then authorise scoring the test split once"
+
+[[risks]]
+risk = "No HTTPS deployment: Secure cookies, HSTS and TLS are not in place (ASVS V3.3.1, V3.4.1, V12.2.1 partial)"
+mitigation = "Local-only use on localhost; settings documented"
+action = "Before any exposed deployment: TLS proxy, SESSION/CSRF_COOKIE_SECURE, HSTS"
+
+[[risks]]
+risk = "Dependency review cannot run: the repository's dependency graph is disabled"
+mitigation = "pip-audit blocks known vulnerabilities on every PR; Dependabot config committed"
+action = "Enable Settings > Code security > Dependency graph (repository setting, owner only)"
+
+[[risks]]
+risk = "The repository has no license file"
+mitigation = "License policy assumes a permissive project license"
+action = "Choose a license (e.g. MIT or Apache-2.0) and add LICENSE"
+
+[[risks]]
+risk = "Health data are not encrypted at column level (ADR 023 proposed)"
+mitigation = "Database grants, retention purge, health views per role"
+action = "Decide ADR 023"

@@ -111,6 +111,8 @@ jobs:
       - run: uv run mypy packages/holidayops_core/src services/api/src services/backoffice/src
       # The committed contract must match the code; on a PR, breaking changes since the base
       # branch need a new info.version and a changelog entry (docs/api/CHANGELOG.md).
+      - name: Readiness rubrics (evidence resolves, Markdown current)
+        run: uv run python infra/readiness/rubrics.py --check
       - name: OpenAPI document matches the code
         env:
           BASE_REF: ${{ github.base_ref }}

@@ -21,6 +21,7 @@
     <div class="who">
       <span>{{ user.username }} · <span class="badge">{{ user.get_role_display }}</span>
         {% if user.camps %}· {{ user.camps|join:", " }}{% endif %}</span>
+      <a href="{% url 'password_change' %}">Change password</a>
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}
         <button type="submit" class="link">Log out</button>
       </form>

@@ -1,0 +1,275 @@
+# ML Test Score (Breck et al., "The ML Test Score: A Rubric for ML Production Readiness and
+# Technical Debt Reduction", IEEE Big Data 2017), adapted to this system. Rendered by
+# infra/readiness/rubrics.py; every evidence path is checked to exist.
+#
+# Status: automated (1 point) | manual (0.5) | none (0) | n/a (0, reason in the note).
+
+intro = """
+The system has no trained model: a pretrained local LLM (qwen3 4B through Ollama) is driven by a
+versioned prompt and schema, followed by deterministic quote alignment, a health filter,
+enrichment and rules. "Features" are the extracted fields; "training" is the choice of model,
+prompt and schema, made on the dev split under a fixed selection rule. There is **no production
+deployment yet**, so every monitoring item that needs live traffic scores 0: that is the main gap
+before v1.0, not an oversight. Not applicable items score 0, as in the paper, with the reason.
+Interpretation of the final score (paper): 0 research project, (0, 1] not totally untested,
+(1, 2] first pass at basic productionisation, (2, 3] reasonably tested, (3, 5] strong levels of
+automated testing and monitoring.
+"""
+
+[[items]]
+section = "data"
+id = "D1"
+title = "Feature expectations are captured in a schema"
+status = "automated"
+evidence = [
+  "packages/holidayops_core/src/holidayops_core/extraction/schema.py",
+  "tests/unit/test_synthetic.py::test_fixtures_match_the_manifest_of_the_current_dataset_version",
+  "evaluation/datasets/manifest.json",
+]
+note = "Pydantic schema for every extracted field; frozen fixtures checked against a hashed manifest."
+
+[[items]]
+section = "data"
+id = "D2"
+title = "All features are beneficial"
+status = "manual"
+evidence = ["evaluation/reports/prompt-v6/final-benchmark.md", "docs/proposals/schema-v6.md"]
+note = "Per-field accuracy measured on dev; fields without value (e.g. category often null) are addressed in the accepted schema-v6 proposal."
+
+[[items]]
+section = "data"
+id = "D3"
+title = "No feature's cost is too much"
+status = "manual"
+evidence = ["evaluation/reports/external-token-budget.md", "evaluation/reports/prompt-v6/final-benchmark.md"]
+note = "Context-window and latency budget measured per run; not re-checked automatically."
+
+[[items]]
+section = "data"
+id = "D4"
+title = "Features adhere to meta-level requirements"
+status = "automated"
+evidence = [
+  "tests/unit/test_enrichment.py::test_kosher_notes_mention_separation_and_sealed_meals",
+  "tests/unit/test_enrichment.py::test_fnb_task_shows_codes_flags_and_diet_implications_without_details",
+  "docs/permissions.md",
+]
+note = "Health data kept apart; halal/kosher stored as diet only, never a religion; every value carries a verified quote."
+
+[[items]]
+section = "data"
+id = "D5"
+title = "The data pipeline has appropriate privacy controls"
+status = "automated"
+evidence = [
+  "tests/integration/test_database_security.py::test_backoffice_role_cannot_read_health_or_diet_columns",
+  "tests/integration/test_retention.py::test_request_health_and_email_body_are_purged",
+  "tests/permissions/test_matrix_doc.py::test_health_grants_match_doc",
+]
+note = "Database-level grants, retention purge (ADR 022), permission matrix tested against the document."
+
+[[items]]
+section = "data"
+id = "D6"
+title = "New features can be added quickly"
+status = "manual"
+evidence = ["docs/proposals/schema-v6.md", "tests/unit/test_prompt_version.py::test_fingerprint_matches_the_current_prompt"]
+note = "A new field is a new prompt version plus re-benchmark; the process is written and guarded, but slow by design."
+
+[[items]]
+section = "data"
+id = "D7"
+title = "All input feature code is tested"
+status = "automated"
+evidence = [
+  "tests/unit/test_alignment.py",
+  "tests/unit/test_canonical_text.py",
+  "tests/unit/test_health_filter.py",
+  ".github/workflows/ci.yml::Core coverage >= 90 %",
+]
+note = "Alignment, canonical text, health filter, enrichment; core coverage gate 90 % (measured 98 %)."
+
+[[items]]
+section = "model"
+id = "M1"
+title = "Model specs are reviewed and submitted"
+status = "automated"
+evidence = ["tests/unit/test_prompt_version.py::test_a_retired_label_is_refused", "docs/model-card.md"]
+note = "Prompt and schema are code (reviewed in PRs); an unregistered prompt fingerprint cannot run."
+
+[[items]]
+section = "model"
+id = "M2"
+title = "Offline and online metrics correlate"
+status = "none"
+note = "No online metrics: no production traffic yet. Reviewer corrections are recorded and could become the online signal."
+
+[[items]]
+section = "model"
+id = "M3"
+title = "All hyperparameters have been tuned"
+status = "manual"
+evidence = ["evaluation/reports/prompt-v6/final-benchmark.md"]
+note = "Temperature, context size, fuzzy threshold and reload interval chosen on dev only; no systematic search."
+
+[[items]]
+section = "model"
+id = "M4"
+title = "The impact of model staleness is known"
+status = "none"
+note = "Weights are frozen and pinned by digest; drift of the email population is not measured."
+
+[[items]]
+section = "model"
+id = "M5"
+title = "A simpler model is not better"
+status = "manual"
+evidence = ["evaluation/reports/prompt-v6/phi4-mini-analysis.md", "evaluation/reports/prompt-v6/final-benchmark.md"]
+note = "Smaller models (phi4-mini, gemma4:e2b smoke) compared under the same prompt and selection rule."
+
+[[items]]
+section = "model"
+id = "M6"
+title = "Model quality is sufficient on important data slices"
+status = "manual"
+evidence = [
+  "evaluation/reports/prompt-v6/final-benchmark.md",
+  "evaluation/reports/bench-llm-adversarial.md",
+  "evaluation/reports/external-negatives.md",
+]
+note = "Per field, per language, health recall, OOD, adversarial and external negatives; run by hand, provisional until the owner reviews gold labels."
+
+[[items]]
+section = "model"
+id = "M7"
+title = "The model is tested for considerations of inclusion"
+status = "manual"
+evidence = ["evaluation/reports/prompt-v6/final-benchmark.md", "docs/model-card.md"]
+note = "Four languages scored separately; religious diets handled as diets. No test on name origin or dialect."
+
+[[items]]
+section = "infrastructure"
+id = "I1"
+title = "Training is reproducible"
+status = "automated"
+evidence = [
+  "tests/unit/test_evaluation.py::test_run_model_replays_a_cassette_offline",
+  "tests/unit/test_synthetic.py::test_a_changed_fixture_is_refused",
+]
+note = "No training. Benchmarks replay from recorded answers keyed by prompt, model digest and email; fixtures frozen by hash."
+
+[[items]]
+section = "infrastructure"
+id = "I2"
+title = "Model specs are unit tested"
+status = "automated"
+evidence = ["tests/unit/test_prompt_version.py", "tests/unit/test_extractor.py"]
+note = "Prompt fingerprint, schema parsing, retries, delimiting of untrusted email text."
+
+[[items]]
+section = "infrastructure"
+id = "I3"
+title = "The ML pipeline is integration tested"
+status = "automated"
+evidence = [
+  "tests/unit/test_demo_requests.py::test_committed_demo_file_matches_the_cassettes",
+  "services/backoffice/backoffice_tests/test_canonical_text_path.py::test_offsets_align_from_worker_body_to_screen_highlight",
+]
+note = "Recorded answers through alignment, filter, enrichment, rules, API, database and screen."
+
+[[items]]
+section = "infrastructure"
+id = "I4"
+title = "Model quality is validated before serving"
+status = "manual"
+evidence = ["docs/model-card.md", "evaluation/reports/prompt-v6/final-benchmark.md"]
+note = "Selection rule applied by hand before changing OLLAMA_MODEL; no automated quality gate blocks a model swap (the digest change forces a re-record)."
+
+[[items]]
+section = "infrastructure"
+id = "I5"
+title = "The model is debuggable"
+status = "automated"
+evidence = [
+  "tests/unit/test_evaluation.py::test_offline_replay_needs_the_recorded_digest",
+  "evaluation/reports/prompt-v6/error-analysis.md",
+]
+note = "Any email replays offline with its raw answer, quotes and offsets; error analysis per failure."
+
+[[items]]
+section = "infrastructure"
+id = "I6"
+title = "Models are canaried before serving"
+status = "none"
+note = "No serving infrastructure yet; every extraction is reviewed by a human before any action, which limits impact but is not a canary."
+
+[[items]]
+section = "infrastructure"
+id = "I7"
+title = "Serving models can be rolled back"
+status = "manual"
+evidence = ["docs/adr/007-llm-client-and-model-choice.md::OLLAMA_MODEL", ".env.example::OLLAMA_MODEL"]
+note = "Model tag and prompt version are configuration; rollback is a config change, not rehearsed."
+
+[[items]]
+section = "monitoring"
+id = "Mo1"
+title = "Dependency changes result in notification"
+status = "automated"
+evidence = [
+  ".github/dependabot.yml",
+  "tests/unit/test_evaluation.py::test_new_model_digest_archives_the_cassette_and_runs_live",
+  ".github/workflows/ci.yml::pip-audit",
+]
+note = "Dependabot and pip-audit for code; a changed model digest is detected and archives the old cassette."
+
+[[items]]
+section = "monitoring"
+id = "Mo2"
+title = "Data invariants hold for inputs"
+status = "automated"
+evidence = [
+  "tests/unit/test_http_hardening.py::test_chunked_oversized_body_is_refused",
+  "tests/integration/test_api_contract.py",
+]
+note = "Inputs validated at the API (schema, size); invariants enforced at runtime, but violations are not counted over time."
+
+[[items]]
+section = "monitoring"
+id = "Mo3"
+title = "Training and serving are not skewed"
+status = "automated"
+evidence = [
+  "tests/unit/test_canonical_text.py::test_extractor_and_evaluation_see_the_canonical_text",
+  "docs/adr/026-canonical-email-text.md",
+]
+note = "Evaluation and ingestion build the same canonical text (ADR 026); the screen refuses other text versions."
+
+[[items]]
+section = "monitoring"
+id = "Mo4"
+title = "Models are not too stale"
+status = "none"
+note = "No live monitoring of model age or input drift."
+
+[[items]]
+section = "monitoring"
+id = "Mo5"
+title = "Models are numerically stable"
+status = "none"
+note = "Invalid-JSON and failure rates are measured in benchmarks only, not monitored in production."
+
+[[items]]
+section = "monitoring"
+id = "Mo6"
+title = "Computing performance has not regressed"
+status = "manual"
+evidence = [".github/workflows/deep-gates.yml::Performance smoke", "tests/perf/test_perf_smoke.py"]
+note = "API latency checked nightly (performance smoke); model latency only measured in benchmark runs. Half point: the ML part is not automated."
+
+[[items]]
+section = "monitoring"
+id = "Mo7"
+title = "Prediction quality has not regressed"
+status = "none"
+note = "No production quality signal yet; reviewer corrections are audited but not aggregated into a metric."

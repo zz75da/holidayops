@@ -6,6 +6,8 @@ synthetic data; the model below is written as if it were deployed for a real ope
 each gap says what a production deployment would still need.
 
 Related: [OWASP Top 10 for LLM applications mapping](owasp-llm-top10.md),
+[OWASP ASVS 5.0 Level 1](../readiness/asvs-l1.md), [ML Test Score](../readiness/ml-test-score.md),
+[security policy](../../SECURITY.md),
 [permission matrix](../permissions.md), ADRs 003, 005, 006, 016, 017, 019, 020, 022, 023, 025.
 
 ## Assets
