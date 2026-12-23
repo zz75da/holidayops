@@ -154,7 +154,16 @@ at least every hour.
   45 passed, test DB stopped. **Package 2 not started**: its brief is cut off mid-sentence
   ("all checks (no 5xx, schema-conformant responses, documented status codes),") and the
   remaining time (~1 h 45) is better spent on a clean finish than on half-built gates.
-- 06:00 — CI on 0e3b246: `e2e` job **green**, `tests` job **red**: my opt-in guard ignored the
+- 05:51 — CI on 0e3b246: `e2e` job **green**, `tests` job **red**: my opt-in guard ignored the
   e2e files but not the folder, so its conftest (Playwright import) loaded where Playwright is
   not installed. Fixed (`collect_ignore = ["e2e"]`), verified with Playwright imports forced to
   fail. Run report written.
+- 06:00 — Package 2 started on the readable part of its brief: Schemathesis contract test
+  (alternatives: wait for the full brief — no; build guesses at the cut-off gates — no).
+  Schemathesis 4.36.5 (MIT; deps permissive, hypothesis MPL-2.0) in the dev group.
+- 06:08 — Contract test green after documenting error responses (validation log #61); full
+  suite 1179 passed (memory guard tripped once, 2 min + `drop-docker-cache`, retry passed).
+- 06:15 — Disk: C: free 155 → 137 GB during the run. Cause: Docker Desktop's data disk
+  (`docker_data.vhdx`, 26 GB, grows with test-DB runs and does not shrink by itself) and the
+  WSL distro disk (8 GB). No download involved; far above the 25 GB stop line. Not compacted
+  (system-level operation, owner's call).

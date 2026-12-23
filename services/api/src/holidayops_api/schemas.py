@@ -94,6 +94,25 @@ class RequestDetail(RequestOut):
     review_note: str | None
 
 
+class ErrorOut(BaseModel):
+    """Every error answer: a message (``HTTPException``) or FastAPI's validation items (422)."""
+
+    detail: str | list[dict[str, Any]]
+
+
+# Documented on every /v1 operation (API contract test, Schemathesis): business rules answer
+# with a message, request validation with FastAPI's items; both under ``detail``.
+ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    400: {"model": ErrorOut, "description": "Malformed request (e.g. a body that is not JSON)"},
+    401: {"model": ErrorOut, "description": "Missing or invalid credentials"},
+    403: {"model": ErrorOut, "description": "Not allowed for this role or camp (recorded)"},
+    404: {"model": ErrorOut, "description": "Not found"},
+    409: {"model": ErrorOut, "description": "Conflict with the current state"},
+    413: {"model": ErrorOut, "description": "Request body too large"},
+    422: {"model": ErrorOut, "description": "Invalid request or rejected by a business rule"},
+}
+
+
 class ReviewIn(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 

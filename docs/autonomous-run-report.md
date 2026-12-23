@@ -2,7 +2,7 @@
 
 Branch `phase-2/emails-ai`, pushed (no merge, nothing pushed to `main`, no repository setting
 changed). Decisions are in [autonomous-run-log.md](autonomous-run-log.md) (section "Run
-2026-12-23"); corrections of my own work are entries #59 and #60 of
+2026-12-23"); corrections of my own work are entries #59, #60 and #61 of
 [ai-validation-log.md](ai-validation-log.md).
 
 ## Summary
@@ -11,7 +11,7 @@ changed). Decisions are in [autonomous-run-log.md](autonomous-run-log.md) (secti
 |---|---|---|
 | 0. Pending decisions | 8d2b541 | done |
 | 1. Demo data and E2E suite | 1bbb207, 0e3b246 | done (scope notes below) |
-| 2. Merge-readiness gate | — | **not started**: the brief is cut off mid-sentence; the migrations round trip + `alembic check` it asks for already runs in the required tests job |
+| 2. Merge-readiness gate | see log | **partial**: Schemathesis contract test added (the part of the brief that was readable); the migrations round trip + `alembic check` already run in the tests job; the rest of the brief is cut off |
 
 The three packages were budgeted at 7.5 h for a 2.5 h run; Package 0 and 1 were done in full
 first rather than spreading the time thin.
@@ -69,9 +69,19 @@ first rather than spreading the time thin.
   - Making `e2e` a *required* check is a branch-protection setting, which I may not change.
     The job exists; the owner decides.
 
+## Package 2 (partial)
+
+- **API contract test** with Schemathesis 4 (MIT), in-process against the FastAPI app, every
+  `/v1` operation, 20 generated cases each: no 5xx, responses conform to their schema, status
+  codes documented. First run: 19 of 20 operations failed on undocumented 401/400/422; the
+  API now documents its error responses (`ErrorOut`) on every router. Only
+  `positive_data_acceptance` is excluded, because a documented business 422 for schema-valid
+  input (unknown resort, uncleared blocker) is intended. No API behaviour changed.
+- Migrations: the round trip and `alembic check` already run in the required tests job.
+
 ## Checks
 
-- Full suite on PostgreSQL 16: **1178 passed**, 97 % overall, core 98 %; ruff, format and mypy
+- Full suite on PostgreSQL 16: **1179 passed** (with the contract test; 1178 before it), 97 % overall, core 98 %; ruff, format and mypy
   strict clean. E2E via `tasks.ps1 e2e`: **45 passed** (44 checks + screenshot capture).
 - Memory guard: tripped once (`test`, 0.8 GB free with Docker's VM at 4.9 GB); 2 min wait +
   `drop-docker-cache`, retry passed. No other trip.
@@ -84,7 +94,7 @@ first rather than spreading the time thin.
 2. **`body_text` contract**: quote offsets refer to the composed text ("Subject:" line +
    body). The demo stores that text; the extraction worker must do the same. Agreed?
 3. **Required checks**: add `E2E` to the branch protection's required checks?
-4. **Package 2**: please resend the cut-off part (Schemathesis checks and the rest).
+4. **Package 2**: the brief stops after the Schemathesis checks; please resend the rest.
 5. Still open from 22 December: R015 recall (second-pass classifier?), the owner review of the
    OOD set and review sheet, scoring the test split once.
 

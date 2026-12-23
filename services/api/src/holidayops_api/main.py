@@ -6,6 +6,7 @@ from sqlalchemy import Engine
 from holidayops_api.config import Settings, get_settings
 from holidayops_api.db import make_engine, make_session_factory
 from holidayops_api.routers import dossiers, purchasing, requests, stats, system, tasks
+from holidayops_api.schemas import ERROR_RESPONSES
 from holidayops_api.security.http import RequestSizeLimit, SecurityHeaders
 from holidayops_core.domain.config import current
 
@@ -33,7 +34,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(system.health_router)
     v1 = APIRouter(prefix=API_V1)
     for module in (system, requests, dossiers, tasks, stats, purchasing):
-        v1.include_router(module.router)
+        v1.include_router(module.router, responses=ERROR_RESPONSES)
     app.include_router(v1)
     # The last one added runs first: headers wrap every answer, the 413 included; the size
     # limit runs before any route reads the body.

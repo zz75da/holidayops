@@ -56,3 +56,4 @@ evaluation/datasets/external/tasksource_negatives.json
 # Claude Code personal settings (never committed)
 .claude/settings.local.json
 test-results/
+.hypothesis/

@@ -279,7 +279,16 @@ Standard modules are used: **Contacts** = client, **Deals** = holiday dossier.
 .\tasks.ps1 check
 ```
 
-**1173 tests**, 97 % coverage overall (core 98 %), ruff and mypy strict clean.
+**1179 tests**, 97 % coverage overall (core 98 %), ruff and mypy strict clean.
+
+**API contract** (`tests/integration/test_api_contract.py`): Schemathesis generates requests
+for every `/v1` operation from the OpenAPI schema and calls the app in-process (ASGI) with a
+Reservations token; it fails on a 5xx, a response that does not match its schema, or a status
+code the schema does not document. Error responses (400, 401, 403, 404, 409, 413, 422) are
+documented on every router. One check is excluded with its reason: `positive_data_acceptance`,
+because the API answers some schema-valid bodies with a documented business 422 (unknown
+resort, blocker not cleared). Migrations: upgrade head → downgrade base → upgrade head and
+`alembic check` already run in the tests job.
 
 **E2E acceptance suite** (`.\tasks.ps1 e2e`, CI job `e2e`): 44 checks in a real browser
 (Playwright, Chromium headless shell) on the Django live server, with the API in-process and a
