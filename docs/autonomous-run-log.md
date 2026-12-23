@@ -272,3 +272,10 @@ at least every hour.
   before import (network rule). Trackio storage redirected from the user profile into the repo.
 - 08:48 — **Progress**: P3 complete locally (977 unit tests, core 98 %, mypy/ruff/maintainability
   green); committing and pushing. Next: CI check of 95632b8, then P4 (model comparison).
+- 08:55 — **Finding (my regression)**: CI and Deep gates on 95632b8 failed: `/src/` in
+  `.gitignore` made hatchling build empty wheels for the API and back office. Alternatives:
+  keep the ignore and set `ignore-vcs` per package (touches 3 build configs), or stage
+  mutmut elsewhere (mutmut needs a top-level `src/`). Decision: remove the line (CI-only copy
+  on a throwaway runner), add a regression test, validation log #66.
+- 08:58 — **Progress (hourly)**: P3 committed (1c1a3f3) and pushed; CI fix in progress. Next:
+  confirm CI green, then P4.

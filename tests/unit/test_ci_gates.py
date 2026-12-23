@@ -182,3 +182,15 @@ def test_zap_acceptance_needs_a_reason_and_expires(tmp_path: Path) -> None:
     )
     assert zap.main([str(medium), "--accepted", str(expired)]) == 1
     assert zap.main([str(tmp_path / "missing.json")]) == 1  # no scan is not a pass
+
+
+def test_gitignore_never_hides_a_package_source_folder() -> None:
+    # Hatchling applies the root .gitignore inside each workspace package: a "/src/" line
+    # (meant for mutmut's CI staging copy) built empty wheels and broke every CI import.
+    root = Path(__file__).resolve().parents[2]
+    patterns = {
+        line.strip().strip("/")
+        for line in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    }
+    assert not patterns & {"src", "src/*", "src/**", "*/src", "**/src"}

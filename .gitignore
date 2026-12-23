@@ -62,7 +62,9 @@ perf-results/
 .mutants/
 mutants/
 .merge-ready-*
-/src/
+# Not ignored: /src/ (mutmut's CI staging copy). Hatchling applies root .gitignore patterns
+# inside each workspace package, so '/src/' emptied every wheel (CI, 23 Dec). Only the
+# deep-gates job creates ./src, on a throwaway runner; delete any local copy by hand.
 # Local experiment tracking (rebuilt by tracking sync; ADR 027)
 .mlflow/
 .trackio/
