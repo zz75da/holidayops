@@ -3,7 +3,6 @@
 All business writes from the back-office go through here: Django never writes to `ops`.
 """
 
-import re
 import uuid
 from typing import Any
 
@@ -15,8 +14,16 @@ from holidayops_bo.accounts.models import User
 
 # Version of the business API this client speaks (ADR 024); paths below are relative to it.
 API_PREFIX = "/v1"
-# Rule finding codes (R001..R022): the only values allowed as a path segment from a form.
-FINDING_CODE = re.compile(r"R\d{3}")
+# Path segments that come from a posted form are looked up in tables of constants, never
+# interpolated as given: "../" or "/" cannot steer the call to another endpoint (CodeQL
+# py/partial-ssrf). Finding codes are R000..R999 (the rules engine uses R000..R022).
+FINDING_CODES = {f"R{n:03d}": f"R{n:03d}" for n in range(1000)}
+REVIEW_VERDICTS = {"validate": "validate", "reject": "reject"}
+
+
+def _id(value: uuid.UUID) -> str:
+    """A request or task id as a path segment: re-parsed, so only a canonical UUID goes out."""
+    return str(uuid.UUID(str(value)))
 
 
 class ApiError(Exception):
@@ -49,7 +56,7 @@ class ApiClient:
 
     # ------------------------------------------------------------------ tasks
     def update_task(self, task_id: uuid.UUID, **changes: Any) -> dict[str, Any]:
-        result: dict[str, Any] = self._request("PATCH", f"/tasks/{task_id}", json=changes)
+        result: dict[str, Any] = self._request("PATCH", f"/tasks/{_id(task_id)}", json=changes)
         return result
 
     # ------------------------------------------------------------------ stats
@@ -67,19 +74,20 @@ class ApiClient:
 
     def get_request(self, request_id: uuid.UUID) -> dict[str, Any]:
         # The API decides the health view and audits every health read.
-        result: dict[str, Any] = self._request("GET", f"/requests/{request_id}")
+        result: dict[str, Any] = self._request("GET", f"/requests/{_id(request_id)}")
         return result
 
     def review_request(
         self, request_id: uuid.UUID, verdict: str, note: str, category: str | None = None
     ) -> dict[str, Any]:
-        if verdict not in ("validate", "reject"):
+        segment = REVIEW_VERDICTS.get(verdict)
+        if segment is None:
             raise ValueError(verdict)
         body: dict[str, Any] = {"note": note or None}
         if verdict == "validate" and category:
             body["category"] = category
         result: dict[str, Any] = self._request(
-            "POST", f"/requests/{request_id}/{verdict}", json=body
+            "POST", f"/requests/{_id(request_id)}/{segment}", json=body
         )
         return result
 
@@ -87,14 +95,14 @@ class ApiClient:
         self, request_id: uuid.UUID, fields: dict[str, Any], note: str
     ) -> dict[str, Any]:
         body = {"fields": fields, "note": note}
-        result: dict[str, Any] = self._request("POST", f"/requests/{request_id}/correct", json=body)
+        path = f"/requests/{_id(request_id)}/correct"
+        result: dict[str, Any] = self._request("POST", path, json=body)
         return result
 
     def clear_finding(self, request_id: uuid.UUID, code: str, reason: str) -> dict[str, Any]:
-        # The code comes from a posted form and becomes part of the API path: accept only a
-        # rule code, so "../" or "/" can never steer the call elsewhere (CodeQL py/partial-ssrf).
-        if FINDING_CODE.fullmatch(code) is None:
+        segment = FINDING_CODES.get(code)
+        if segment is None:
             raise ValueError("unknown finding code")
-        path = f"/requests/{request_id}/findings/{code}/clear"
+        path = f"/requests/{_id(request_id)}/findings/{segment}/clear"
         result: dict[str, Any] = self._request("POST", path, json={"reason": reason})
         return result

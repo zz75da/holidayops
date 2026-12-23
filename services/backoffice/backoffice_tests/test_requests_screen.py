@@ -223,7 +223,8 @@ def test_the_screen_refuses_a_crafted_finding_code(
         follow=True,
     )
     html = r.content.decode()
-    assert "Unknown finding code." in html and "cleared" not in html
+    assert "Unknown finding code." in html
+    assert "the reason is recorded" not in html
 
 
 def test_correct_then_validate(
