@@ -316,3 +316,6 @@ at least every hour.
   Decision: verify the lead-time race fix in CI, which runs PostgreSQL 16: first a commit
   with the regression test only (to see CI catch the race), then the fix. Alternative: close
   Chrome/VS Code to free RAM: refused, not my processes.
+- 09:37 — **Proof**: CI on the test-only commit 92d438e: the new concurrency test fails
+  (several of 12 writers get 500), 1,255 other tests pass. Committing the atomic upsert and
+  the Lighthouse login fix; then re-running CI and Deep gates.

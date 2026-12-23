@@ -9,7 +9,8 @@ from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from holidayops_api.audit import record_event
@@ -37,6 +38,8 @@ from holidayops_core.permissions.actions import Action
 router = APIRouter(prefix="/purchasing", tags=["purchasing"])
 
 _DIET_COUNT_PARAMS = {"camp_code", "week", "weeks"}
+# Unique (camp_id, diet_code), NULLS NOT DISTINCT: the camp-less row is the default.
+LEAD_TIME_UNIQUE = "uq_diet_lead_time_camp_id"
 
 
 def _camp(session: Session, code: str) -> Camp:
@@ -168,20 +171,23 @@ def set_lead_time(
     principal: Annotated[Principal, Depends(require(Action.LEAD_TIME_EDIT))],
 ) -> LeadTimeOut:
     camp = _camp(session, body.camp_code) if body.camp_code else None
-    camp_id = camp.id if camp else None
-    row = session.scalar(
-        select(DietLeadTime).where(
-            DietLeadTime.diet_code == body.diet_code,
-            DietLeadTime.camp_id == camp_id if camp_id else DietLeadTime.camp_id.is_(None),
+    values = {
+        "lead_days": body.lead_days,
+        "note": body.note,
+        "is_assumption": False,  # set by a person: no longer a placeholder
+        "updated_by": principal.subject,
+    }
+    # One atomic statement: a select-then-insert let two concurrent writers of a new pair
+    # both insert, and the second got a 500 on the unique constraint (load test, 23 Dec).
+    upsert = (
+        pg_insert(DietLeadTime)
+        .values(camp_id=camp.id if camp else None, diet_code=body.diet_code, **values)
+        .on_conflict_do_update(
+            constraint=LEAD_TIME_UNIQUE, set_={**values, "updated_at": func.now()}
         )
+        .returning(DietLeadTime.diet_code, DietLeadTime.lead_days, DietLeadTime.note)
     )
-    if row is None:
-        row = DietLeadTime(camp_id=camp_id, diet_code=body.diet_code)
-        session.add(row)
-    row.lead_days = body.lead_days
-    row.note = body.note
-    row.is_assumption = False  # set by a person: no longer a placeholder
-    row.updated_by = principal.subject
+    row = session.execute(upsert).one()
     record_event(
         session,
         principal,
@@ -191,12 +197,11 @@ def set_lead_time(
         outcome="granted",
         payload={"diet_code": body.diet_code.value, "lead_days": body.lead_days},
     )
-    session.flush()
     return LeadTimeOut(
         camp_code=body.camp_code,
         diet_code=row.diet_code,
         lead_days=row.lead_days,
-        is_assumption=row.is_assumption,
+        is_assumption=False,
         note=row.note,
-        updated_by=row.updated_by,
+        updated_by=principal.subject,
     )
