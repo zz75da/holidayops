@@ -6,7 +6,7 @@ email can never change another email. The benchmark does not call this module: i
 frozen fixtures (``holidayops_core.synthetic.fixtures``); the generator writes new data.
 
 Every gold quote is checked to occur verbatim in the composed
-source text (subject + body, see ``compose_source``), so evaluation can score both the values
+source text (subject + body, see ``canonical_email_text``), so evaluation can score both the values
 and the grounding. Emails mix clean and hard cases (tags): derived check-out dates, implicit
 party sizes, quoted older threads with distractor dates, negated allergies, missing years,
 typos, lower-case or accent-free writing, HTML residue.
@@ -26,7 +26,7 @@ from typing import Any
 from holidayops_core.domain.catalog import CAMPS, CampEntry
 from holidayops_core.domain.config import current
 from holidayops_core.domain.enums import HealthKind, RequestCategory, Severity
-from holidayops_core.extraction.extractor import compose_source
+from holidayops_core.extraction.canonical import canonical_email_text
 from holidayops_core.extraction.lexicon import LANGUAGES, MONTHS
 
 _OP = current().operator  # operator names in greetings and quoted replies (domain.json)
@@ -82,7 +82,7 @@ class GoldEmail:
 
     @property
     def source(self) -> str:
-        return compose_source(self.subject, self.body)
+        return canonical_email_text(self.subject, self.body)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)

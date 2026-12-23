@@ -19,6 +19,7 @@ from holidayops_core.evaluation.metrics import (
     summarise,
     values_match,
 )
+from holidayops_core.extraction.canonical import canonical_email_text
 from holidayops_core.extraction.extractor import Extractor, wrap_email
 from holidayops_core.extraction.llm import (
     FakeLLMClient,
@@ -44,7 +45,7 @@ def _record(
     cassettes: Path, model: str, emails: list[email_data.GoldEmail], answer: Callable[..., str]
 ) -> None:
     """Record one cassette answer per email, as a real run would."""
-    by_prompt = {wrap_email(email_data.compose_source(g.subject, g.body)): g for g in emails}
+    by_prompt = {wrap_email(canonical_email_text(g.subject, g.body)): g for g in emails}
 
     def respond(request: LLMRequest) -> str:
         return answer(by_prompt[request.prompt])
@@ -345,7 +346,7 @@ def test_new_model_digest_archives_the_cassette_and_runs_live(
 ) -> None:
     emails = DEV[:2]
     _DigestOllama.answers = {
-        wrap_email(email_data.compose_source(g.subject, g.body)): _oracle(g) for g in emails
+        wrap_email(canonical_email_text(g.subject, g.body)): _oracle(g) for g in emails
     }
     _DigestOllama.calls = 0
     monkeypatch.setattr(bench, "OllamaClient", _DigestOllama)
@@ -379,7 +380,7 @@ def test_offline_replay_needs_the_recorded_digest(tmp_path: Path) -> None:
 
 def _live_fake(calls: list[str], emails: list[email_data.GoldEmail]) -> type:
     """A fake Ollama that answers like the oracle and logs load/unload."""
-    by_prompt = {wrap_email(email_data.compose_source(g.subject, g.body)): g for g in emails}
+    by_prompt = {wrap_email(canonical_email_text(g.subject, g.body)): g for g in emails}
 
     class LiveOllama:
         def __init__(self, model: str, base_url: str | None = None) -> None:

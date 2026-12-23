@@ -19,7 +19,8 @@ from pydantic import ValidationError
 
 from holidayops_core.domain.config import DomainConfig, current
 from holidayops_core.domain.enums import RequestCategory
-from holidayops_core.extraction.alignment import DEFAULT_FUZZY_THRESHOLD, MatchKind, align, nfc
+from holidayops_core.extraction.alignment import DEFAULT_FUZZY_THRESHOLD, MatchKind, align
+from holidayops_core.extraction.canonical import canonical_email_text
 from holidayops_core.extraction.enrichment import enrich_health
 from holidayops_core.extraction.health_filter import filter_health
 from holidayops_core.extraction.injection import find_injections, taint
@@ -72,8 +73,8 @@ class EmailText:
 
 
 def compose_source(subject: str, body: str) -> str:
-    """The exact text the model sees and offsets refer to (NFC)."""
-    return nfc(f"Subject: {subject}\n\n{body}")
+    """The exact text the model sees and offsets refer to: ``canonical_email_text``."""
+    return canonical_email_text(subject, body)
 
 
 def wrap_email(source: str) -> str:

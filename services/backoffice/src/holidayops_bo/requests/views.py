@@ -19,6 +19,7 @@ from holidayops_bo.api_client import ApiClient, ApiError
 from holidayops_bo.permissions import principal_of
 from holidayops_bo.requests.highlight import segments
 from holidayops_core.domain.enums import RequestCategory
+from holidayops_core.extraction.canonical import CANONICAL_TEXT_VERSION
 from holidayops_core.extraction.injection import TAINTED
 from holidayops_core.extraction.schema import FIELD_NAMES
 from holidayops_core.permissions.actions import Action
@@ -115,6 +116,7 @@ def detail_context(request: HttpRequest, req: dict[str, Any]) -> dict[str, Any]:
     body = req.get("body_text")
     principal = principal_of(request)
     category_fix = (extraction.get("corrections") or {}).get("category")
+    same_text = extraction.get("text_version", CANONICAL_TEXT_VERSION) == CANONICAL_TEXT_VERSION
     return {
         # Category is advisory: prefilled when known, otherwise the reviewer must choose.
         "category_missing": bool(req.get("category_missing")),
@@ -132,7 +134,12 @@ def detail_context(request: HttpRequest, req: dict[str, Any]) -> dict[str, Any]:
         "inquiry_only": bool(extraction.get("inquiry_only")),
         "kept_health": [h for h in health if "reason" not in h],
         "set_aside": [h for h in health if "reason" in h],
-        "segments": segments(body, _spans(extraction, health)) if body else None,
+        # Offsets are only meaningful in the canonical text they were measured in (ADR 026);
+        # payloads from before the version key carry version 1 implicitly.
+        "segments": segments(body, _spans(extraction, health) if same_text else [])
+        if body
+        else None,
+        "text_version_unknown": bool(body) and not same_text,
         "can_review": req.get("status") == "needs_review"
         and is_allowed(principal, Action.REQUEST_VALIDATE, camp=req.get("camp_code")),
         "categories": [c.value for c in RequestCategory],

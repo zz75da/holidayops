@@ -171,3 +171,18 @@ at least every hour.
   (`docker desktop stop`: quitting the window left its backend restarting WSL), `wsl --shutdown`,
   memory check OK. Run closed early (~1 h 15 before the limit): the rest of Package 2 is cut off
   in the brief, and guessing those gates would be the less conservative choice.
+
+## Run 3 (2026-12-23 06:48 → 14:48 at the latest), brief `docs/autonomous-run-3.md`
+
+- 06:48 — Brief read to its last line. The owner's message names `docs/briefs/autonomous-run-3.md`;
+  the file is at `docs/autonomous-run-3.md`. Decision: use that file and commit it where it is
+  (alternatives: move it to `docs/briefs/` — rejected, renaming the owner's file is not needed
+  to execute it). Package order as in the brief; heavy steps through `tasks.ps1`.
+- 06:55–07:01 — Package 0 built (canonical text, ADR 026, schema-v6 status). Local full suite
+  on PostgreSQL **skipped after 3 memory-guard refusals** (1.2, 1.1, then 0.6 GB free once the
+  test DB was up; Windows memory compression held ~3 GB, Chrome ~3.4 GB, neither mine to
+  stop). Each retry followed the control (2 min wait, `drop-docker-cache`, then a clean
+  `docker desktop stop` + `wsl --shutdown` + restart). Decision: commit with unit tests local
+  (913 passed, core 98 %), and rely on the CI tests job (full suite on PostgreSQL) for the
+  2 new DB tests, checked before Package 1 is pushed (alternative: stop the run until memory
+  frees — rejected, the brief says skip and log). Docker and WSL stopped.

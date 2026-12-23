@@ -7,9 +7,9 @@ the recorded answer, and the result is the body the extraction worker would POST
 (``holidayops-api demo-requests`` loads it; the API image has no cassettes), and a test checks
 the file still matches what the cassettes give.
 
-``body_text`` is the composed source ("Subject: ..." line, blank line, body): the offsets of
-every quote refer to that text, so the screen highlights them exactly. The extraction worker
-(not wired yet) must store the same text.
+``body_text`` is the canonical email text (``canonical_email_text``, ADR 026): the offsets of
+every quote refer to it, so the screen highlights them exactly. The ``email`` object is built
+by ``request_email``, which the mail worker uses too when it is wired.
 
 Each email covers one scenario of the E2E suite (``DEMO_EMAILS``). Dev and adversarial emails
 only: no test, OOD, hold-out or external email.
@@ -17,7 +17,7 @@ only: no test, OOD, hold-out or external email.
 
 import json
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
@@ -25,6 +25,7 @@ from typing import Any
 from holidayops_core.domain.catalog import CAMPS
 from holidayops_core.evaluation import bench
 from holidayops_core.evaluation.dossiers import known_references
+from holidayops_core.extraction.canonical import request_email
 from holidayops_core.extraction.extractor import Extractor
 from holidayops_core.extraction.payload import request_payload
 from holidayops_core.rules.engine import CampInfo, evaluate
@@ -94,15 +95,18 @@ def demo_request_bodies(cassettes: Path = CASSETTES) -> list[dict[str, Any]]:
         rules = evaluate(result, outcome.source, camps, received, references=known_references())
         camp = result.value("camp_code")
         category = result.value("category")
+        email = request_email(
+            message_id=MESSAGE_ID.format(id=gold.id),
+            from_address=_sender(gold.sender),
+            subject=gold.subject,
+            body=gold.body,
+            language=gold.language,
+            received_at=datetime.combine(received, time(9, 0), tzinfo=UTC),
+        )
+        if email["body_text"] != outcome.source:  # offsets would not match the stored text
+            raise RuntimeError(f"{demo.email_id}: stored text differs from the extracted text")
         body: dict[str, Any] = {
-            "email": {
-                "message_id": MESSAGE_ID.format(id=gold.id),
-                "from_address": _sender(gold.sender),
-                "subject": gold.subject,
-                "body_text": outcome.source,
-                "language": gold.language,
-                "received_at": datetime.combine(received, time(9, 0)).isoformat() + "+00:00",
-            },
+            "email": email,
             "camp_code": camp if camp in camps else None,
             "extraction": request_payload(result, rules),
             "min_confidence": _min_confidence(result.min_confidence),

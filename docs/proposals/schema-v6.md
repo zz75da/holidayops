@@ -1,6 +1,10 @@
 # Proposal: extraction schema v6 (prompt `.7`)
 
-Status: **proposed**. For the owner's decision. Nothing here is implemented: prompt `.6`, its
+Status: **Accepted, scheduled after v1.0** (owner, 23 December 2026). Accepted as a proposal
+only; no work on prompt `.7` until the order below is done: v1.0 freeze → test split scored
+once (only when the owner authorises it) → v6 / `.7` with a full re-benchmark.
+
+Original status: proposed. Nothing here is implemented: prompt `.6`, its
 schema (`LLMExtraction`), the cassettes and the gold fixtures stay frozen until the owner
 agrees. Every change below alters the prompt fingerprint, so all of it would ship as **one**
 new prompt version, followed by one re-benchmark.

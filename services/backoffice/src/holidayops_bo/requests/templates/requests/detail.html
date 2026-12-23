@@ -15,8 +15,12 @@
 <div class="split">
   <section class="card" aria-labelledby="email-h">
     <h2 id="email-h">Email</h2>
-    {% if segments is not None %}
+    {% if text_version_unknown %}
+    <p class="badge warn" role="status">Quotes are not highlighted: this extraction was measured on another version of the email text.</p>
+    {% elif segments is not None %}
     <p class="legend hint"><mark class="q-field">field quote</mark><mark class="q-health">health quote</mark><mark class="q-injection">text aimed at an AI</mark></p>
+    {% endif %}
+    {% if segments is not None %}
     <div class="email-body">{% for s in segments %}{% if s.kind %}<mark class="q-{{ s.kind }}" title="{{ s.label }}">{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</div>
     {% else %}
     <p>The email text may contain health data, so your role sees the extracted fields only.</p>

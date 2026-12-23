@@ -13,6 +13,7 @@
    "camp_code": "KOP",
    "extraction": {
     "payload_version": 1,
+    "text_version": "1",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "ok": true,
     "error": null,
@@ -196,6 +197,7 @@
    "camp_code": "BAO",
    "extraction": {
     "payload_version": 1,
+    "text_version": "1",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "ok": true,
     "error": null,
@@ -348,6 +350,7 @@
    "camp_code": "BAO",
    "extraction": {
     "payload_version": 1,
+    "text_version": "1",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "ok": true,
     "error": null,
@@ -521,6 +524,7 @@
    "camp_code": "KOP",
    "extraction": {
     "payload_version": 1,
+    "text_version": "1",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "ok": true,
     "error": null,
@@ -666,6 +670,7 @@
    "camp_code": "CRT",
    "extraction": {
     "payload_version": 1,
+    "text_version": "1",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "ok": true,
     "error": null,
@@ -841,6 +846,7 @@
    "camp_code": "MIG",
    "extraction": {
     "payload_version": 1,
+    "text_version": "1",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "ok": true,
     "error": null,
@@ -986,6 +992,7 @@
    "camp_code": "SWP",
    "extraction": {
     "payload_version": 1,
+    "text_version": "1",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "ok": true,
     "error": null,
@@ -1140,6 +1147,7 @@
    "camp_code": null,
    "extraction": {
     "payload_version": 1,
+    "text_version": "1",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "ok": true,
     "error": null,

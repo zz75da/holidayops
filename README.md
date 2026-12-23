@@ -224,6 +224,11 @@ Activities read within their camps). Split view: the email on the left with ever
 model gave highlighted (fields, health items, and spans flagged as possible prompt injection);
 on the right the extracted fields with confidence (below 0.85 is marked), rule findings,
 department tasks, and the health items that were kept or set aside by the health filter.
+Offsets refer to one canonical email text ("Subject:" line, blank line, body;
+`canonical_email_text`, versioned, [ADR 026](docs/adr/026-canonical-email-text.md)), built the
+same way by the extractor, the evaluation, the ingestion body and checked by the screen; a
+test follows the 8 demo emails from the worker body through the API and database to the
+rendered highlights.
 
 - **Validate / Correct / Reject** go through the FastAPI endpoints; a correction records the
   previous value, who changed it and when, and is audited (`request.corrected`).
@@ -362,7 +367,7 @@ docs/                      architecture, data model, permissions, ADRs, assumpti
 | 2. Emails & AI | Synthetic multilingual emails, Mailpit ingestion, Ollama extraction with quote alignment, LLM benchmark (`bench-llm`), rules engine, Requests screen, tasks + notifications, evaluation and calibration report | **in progress**: dataset, extraction core, alignment, rules engine, model benchmark, attack sets, Requests screen done |
 | 3. Rates | Generated PDF/XLSX rate cards (incl. degraded ones), fake supplier site + Playwright, pdfplumber -> Docling -> LLM, versioning, pricing engine, explainable quotes | |
 | 4. Data | Fake PMS/accounting/payments, Airflow, dbt models and tests, exact reconciliation, FX rates, Zoho sync (or mock), Metabase, Looker Studio export, `tasks demo` + e2e test | |
-| 5. After MVP | Fuzzy reconciliation with validation, supply forecasting (fed by the anonymous diet counts), invitations + 2FA, audit screen, demo video; later: extraction schema v6 ([proposal](docs/proposals/schema-v6.md): category never null, old and new dates, `normalized_class` from the model, evidence-first health items), second-pass injection classifier (ADR 020) | |
+| 5. After MVP | Fuzzy reconciliation with validation, supply forecasting (fed by the anonymous diet counts), invitations + 2FA, audit screen, demo video; later: extraction schema v6 ([proposal](docs/proposals/schema-v6.md), accepted, scheduled after v1.0: category never null, old and new dates, `normalized_class` from the model, evidence-first health items), second-pass injection classifier (ADR 020) | |
 
 AI-assisted development: corrections made to generated code are logged in
 [docs/ai-validation-log.md](docs/ai-validation-log.md).

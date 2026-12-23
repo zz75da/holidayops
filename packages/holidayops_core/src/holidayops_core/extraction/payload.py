@@ -10,6 +10,7 @@ JSON the back-office role can read); everything else stays in ``ops.request.extr
 from collections.abc import Mapping
 from typing import Any
 
+from holidayops_core.extraction.canonical import CANONICAL_TEXT_VERSION
 from holidayops_core.extraction.injection import TAINTED
 from holidayops_core.extraction.schema import ExtractionResult
 from holidayops_core.rules.engine import FindingLevel, RulesOutcome
@@ -20,6 +21,8 @@ PAYLOAD_VERSION = 1
 def request_payload(result: ExtractionResult, rules: RulesOutcome) -> dict[str, Any]:
     return {
         "payload_version": PAYLOAD_VERSION,
+        # Offsets below refer to the canonical email text of this version (ADR 026).
+        "text_version": CANONICAL_TEXT_VERSION,
         "model": result.model,
         "ok": result.ok,
         "error": result.error,
