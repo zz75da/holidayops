@@ -5,10 +5,11 @@ Both commands refuse to start without ``HF_TOKEN``. ``HF_TOKEN``, ``HF_TRACKIO_S
 ``HF_DATASET_REPO`` are read from the env file only (``.env`` by default), never from the
 command line, and the token is never printed or logged.
 
-The dataset holds the synthetic dev and validation splits, the hand-written OOD set and the
-adversarial set. It never holds the test split (kept unseen), the adversarial hold-out (kept
-unopened) or any external set (tasksource, LLMail-Inject, BIPIA, Bitext, and the Enron sample,
-which stays on this machine). See ADR 027.
+The dataset holds the synthetic dev and validation splits, the hand-written OOD set, the
+adversarial set and aggregate benchmark results (no email text; external sets with
+attribution, Enron never). It never holds the test split (kept unseen), the adversarial
+hold-out (kept unopened) or any external email (tasksource, LLMail-Inject, BIPIA, Bitext,
+and the Enron sample, which stays on this machine). See ADR 027.
 
     uv run --group tracking python -m holidayops_core.evaluation.hf_publish dashboard --dry-run
     uv run --group tracking python -m holidayops_core.evaluation.hf_publish eval-dataset --dry-run
@@ -27,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from holidayops_core.evaluation import tracking
+from holidayops_core.evaluation.tracking_runs import Context, TrackedRun, discover
 from holidayops_core.synthetic import fixtures
 
 ENV_FILE = Path(".env")
@@ -104,11 +106,58 @@ def dataset_files() -> dict[str, list[dict[str, Any]]]:
     return out
 
 
+RESULT_METRICS = (
+    "emails",
+    "field_accuracy",
+    "health_recall",
+    "allergy_recall",
+    "invalid_json_rate",
+    "failure_rate",
+    "latency_p50_ms",
+    "latency_p95_ms",
+    "final.field_accuracy_ci_low",
+    "final.field_accuracy_ci_high",
+)
+# External sets whose aggregates may be published, with attribution. Enron never.
+ATTRIBUTION = {
+    "tasksource": "tasksource/synthetic-typed-decisions (Apache-2.0)",
+    "llmail": "microsoft/llmail-inject-challenge (MIT)",
+    "bipia": "microsoft/BIPIA (MIT; email contexts from OpenAI Evals, MIT)",
+    "bitext": "bitext/Bitext-hospitality-llm-chatbot-training-dataset (CDLA-Sharing-1.0)",
+}
+
+
+def benchmark_results(runs: Sequence[TrackedRun]) -> list[dict[str, Any]]:
+    """Aggregate metrics per run; local-only sets (Enron) and unattributed sets left out."""
+    out = []
+    for run in runs:
+        external = run.tags.get("split_type") == "external"
+        if run.tags.get("local_only") == "true" or (external and run.split not in ATTRIBUTION):
+            continue
+        entry: dict[str, Any] = {
+            "report": run.report,
+            "model": run.model,
+            "split": run.split,
+            "prompt_version": run.params.get("prompt_version"),
+            "provisional": True,
+            "metrics": {k: run.metrics[k] for k in RESULT_METRICS if k in run.metrics},
+        }
+        if external:
+            entry["attribution"] = ATTRIBUTION[run.split]
+        out.append(entry)
+    return out
+
+
 def dataset_card(files: Mapping[str, list[dict[str, Any]]]) -> str:
     counts = "\n".join(f"| {name} | {len(rows)} |" for name, rows in files.items())
     configs = "\n".join(f"  - split: {name}\n    path: data/{name}.jsonl" for name in files)
+    attributions = "\n".join(f"- {text}" for text in ATTRIBUTION.values())
+    hashes = fixtures.read_manifest()["files"]
+    versions = "\n".join(
+        f"- `{name}`: sha256 `{entry['sha256']}`" for name, entry in hashes.items()
+    )
     return f"""---
-language: [en, fr, de]
+language: [en, fr, de, it]
 pretty_name: HolidayOps synthetic booking emails (evaluation)
 license: other
 tags: [synthetic, information-extraction, evaluation]
@@ -120,21 +169,59 @@ configs:
 
 # HolidayOps synthetic booking emails
 
-Synthetic emails sent to a fictional resort operator, with gold field values and exact quotes.
-Every name, address and booking is invented; no real person or email is included.
+## Origin and domain
+
+Synthetic emails written to a **fictional** Australian resort operator, "Southern Cross
+Collection" (resort codes KOP, MIG, BAO, SWP, CRT, RIV), for the open-source HolidayOps
+project. Dev and validation come from a seeded template generator; OOD and adversarial emails
+were written by hand. Every name, address, booking and dossier reference is invented: no real
+person, company or email is included. Each email carries gold field values with the exact
+quote they come from, and gold health items (allergies, dietary needs).
 
 | Split | Emails |
 |---|---|
 {counts}
 
-Dataset version {fixtures.DATASET_VERSION}. Not included: the test split (kept unseen), the
-adversarial hold-out and every external set. Allergies in the `health` field are synthetic
-health data, kept to test that the pipeline routes them to a human. Licence: chosen by the
-owner before the first publish.
+Languages: English, French, German, Italian.
+
+## Versions
+
+Dataset version `{fixtures.DATASET_VERSION}`; content hashes from the project manifest:
+
+{versions}
+
+`results/benchmarks.json`: aggregate benchmark metrics per model and split (no email text),
+tagged with the prompt version that produced them.
+
+## Intended use
+
+Evaluating field extraction with exact quotes from booking emails, health-data routing and
+prompt-injection resistance, on small local models. Evaluation only: not for training a
+model meant to process real guests' data.
+
+## Not included
+
+The test split (kept unseen until scored once), the adversarial hold-out (never opened), every
+external email set (texts stay local), and anything derived from the Enron corpus.
+
+## Known limits
+
+- Gold labels are **provisional**: not yet reviewed by the project owner.
+- Small sets (60 / 60 / 30 / 14 emails): wide confidence intervals.
+- Template emails are more regular than real mail; OOD and adversarial sets are small.
+- `health` items are synthetic health data (allergies; halal and kosher stored only as a
+  dietary requirement, never a religion).
+
+## Licence and attribution
+
+Licence: to be chosen by the owner before the first publish (`license: other` until then).
+Aggregate results on external sets are published with attribution:
+
+{attributions}
 """
 
 
-def stage(out: Path = STAGING) -> list[Path]:
+def stage(runs: Sequence[TrackedRun], out: Path = STAGING) -> list[Path]:
     """Write the dataset folder that would be uploaded; return its files."""
     files = dataset_files()
     if out.exists():
@@ -146,16 +233,24 @@ def stage(out: Path = STAGING) -> list[Path]:
         lines = (json.dumps(r, ensure_ascii=False, sort_keys=True) for r in rows)
         path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         written.append(path)
+    results = out / "results" / "benchmarks.json"
+    results.parent.mkdir()
+    payload = json.dumps(benchmark_results(runs), indent=2, ensure_ascii=False)
+    results.write_text(payload + "\n", encoding="utf-8", newline="\n")
     readme = out / "README.md"
     readme.write_text(dataset_card(files), encoding="utf-8", newline="\n")
-    return [readme, *written]
+    return [readme, *written, results]
 
 
 def publish_dataset(
-    config: Settings, dry_run: bool, hub: Callable[[], Any], out: Path = STAGING
+    config: Settings,
+    dry_run: bool,
+    hub: Callable[[], Any],
+    runs: Sequence[TrackedRun],
+    out: Path = STAGING,
 ) -> str:
-    files = stage(out)
-    listing = ", ".join(p.relative_to(out).as_posix() for p in files)
+    files = stage(runs, out)
+    listing = ", ".join(f"{p.relative_to(out).as_posix()} ({p.stat().st_size} B)" for p in files)
     if dry_run:
         return f"dry run: would upload {listing} to dataset {config.dataset_repo}"
     api = hub().HfApi(token=config.token)
@@ -199,8 +294,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         else:
             config = settings(args.env_file, "HF_DATASET_REPO")
+            runs = discover(ctx=Context.load())
             message = publish_dataset(
-                config, args.dry_run, lambda: importlib.import_module("huggingface_hub")
+                config, args.dry_run, lambda: importlib.import_module("huggingface_hub"), runs
             )
     except PublishError as exc:
         print(f"REFUSED: {exc}")

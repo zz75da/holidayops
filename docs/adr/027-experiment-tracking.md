@@ -16,19 +16,41 @@ are never published.
 
 ## Decision
 
-1. **The JSON reports stay the source of truth.** `holidayops_core.evaluation.tracking` maps
-   each model run of each report to params (model, prompt version, splits, report path,
-   winner), metrics (every numeric summary field per split, VRAM, memory minimum) and tags
-   (`provisional=true`, `test_split=never`, report path and SHA-256). The mapping is pure and
-   tested without MLflow (fakes injected).
+1. **The JSON reports stay the source of truth.** `holidayops_core.evaluation.tracking_runs`
+   maps each report to **one run per (model, split)**, external sets included
+   (`external-negatives.json`, `external-attacks.json`: tasksource, Enron, LLMail-Inject,
+   BIPIA, Bitext; aggregates only, Enron tagged `local_only`). The mapping is pure and tested
+   without MLflow (fakes injected).
+   - **Params:** model and Ollama digest, prompt version, split, report path, the commit that
+     last wrote the report, winner. When the report's prompt version is the current one, also
+     the code facts it depends on: dataset version and fixture hashes, prompt + schema
+     fingerprint, `num_ctx`, temperature, seed, reload-every (harness default), allergen
+     taxonomy version, canonical text version, SHA-256 of the rules engine and of the health
+     filter (there is no separate rules or schema version constant; the fingerprint and
+     hashes pin them). Older reports get only the commit, which pins every version, rather
+     than today's values.
+   - **Metrics:** every numeric summary field (field accuracy, per field, per language,
+     grounding, health and allergy recall, false positives and items set aside by the
+     filter, invalid JSON and failure rates, latency p50/p95, attack counters), VRAM and GPU
+     share, memory minimum (peak use). From `final-benchmark.json`, when it measured the same
+     run (same field accuracy to 4 decimals): bootstrap intervals (`*_ci_low/_high`) and error
+     types (omission, hallucination, wrong, failed). Tokens per second are not recorded by
+     the harness (gap).
+   - **Artifacts:** the report JSON and Markdown; with a matching final report, also
+     `final-benchmark.md` (error analysis, confusion), `calibration.svg`, `error-analysis.md`.
+   - **Tags:** `provisional=true`, `test_split=never`, `split`, `split_type`
+     (dev/ood/adversarial/external), report path and SHA-256.
 2. **MLflow, local:** SQLite store `.mlflow/mlflow.db`, artifacts in `.mlflow/artifacts/`
    (both gitignored, rebuilt by `tracking-sync`). Experiment `email-extraction-bench`. Each run
-   carries its report JSON as an artifact. `tracking-sync` is idempotent: a run is identified
-   by report path + report SHA-256 + model, so re-running logs only new or changed reports.
+   carries its report files as artifacts. `tracking-sync` is idempotent: a run is identified
+   by report path + report SHA-256 + model + split, so re-running logs only new or changed
+   reports. `tracking-compare --prefix <folder>` reads runs back from MLflow as a Markdown
+   table (used for the model comparison of run 3).
    `bench-llm` runs `tracking-sync` after each benchmark; a tracking failure only warns.
-3. **Registry:** registered model `email-extraction`. A version is a model *configuration*
-   (Ollama tag + prompt version + the run that measured it), stored as
-   `model-config/config.json`; there are no weights to version, Ollama holds them. The alias
+3. **Registry:** registered model `email-extraction`. A version is an extraction
+   *configuration* (Ollama tag and digest, prompt version and schema fingerprint, rules and
+   filter hashes, taxonomy and dataset versions, `num_ctx`, temperature, report and commit of
+   the dev run that measured it), stored as `model-config/config.json`; there are no weights to version, Ollama holds them. The alias
    `champion` points at qwen3 4B instruct 2507 Q4_K_M under prompt `.6`
    (`prompt-v6/qwen3-live/bench-llm.json`), the model in production (ADR 007, model card).
 4. **Challenger promotion (human decision, never automatic):** a candidate passes the
@@ -51,7 +73,10 @@ are never published.
    with `--dry-run`), never print the token, and create private repositories. `--dry-run`
    builds and checks everything (the dataset is staged in `.hf-staging/`) and sends nothing.
 8. **Published dataset content:** dev and validation splits, OOD and adversarial sets of the
-   frozen synthetic fixtures (checked against the manifest). Never: the test split, the
+   frozen synthetic fixtures (checked against the manifest), and `results/benchmarks.json`:
+   aggregate metrics per run (no text; external sets with attribution; Enron left out). The
+   card covers origin, fictional domain, versions and hashes, intended use, what is not
+   included, known limits, licence and attribution. `--dry-run` lists every file and its size. Never: the test split, the
    adversarial hold-out (refused by path before it is opened), any external set (tasksource,
    LLMail-Inject, BIPIA, Bitext) and never the Enron sample. The dataset card says the licence
    is the owner's choice before the first publish.

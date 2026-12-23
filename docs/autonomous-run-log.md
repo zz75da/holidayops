@@ -319,3 +319,13 @@ at least every hour.
 - 09:37 — **Proof**: CI on the test-only commit 92d438e: the new concurrency test fails
   (several of 12 writers get 500), 1,255 other tests pass. Committing the atomic upsert and
   the Lighthouse login fix; then re-running CI and Deep gates.
+- 09:38 — **Finding (self-review)**: re-reading the P3 brief showed my first version covered
+  it only in part (runs per report, few params, no external sets, no intervals, no
+  aggregates in the dataset, no MLflow-generated table). Decision: complete it now rather
+  than report a gap; mapping moved to `tracking_runs.py` (pure), store rebuilt from reports.
+- 09:46 — **CI on de94366**: CI green (except dependency review, known); Deep gates: lead-time
+  fix confirmed (load test green), Lighthouse green, mutation green, Trivy green; ZAP did not
+  run: `serve_stack` used `str.format` on the shell script (KeyError). Fixed (placeholders
+  only) with a test.
+- 09:48 — **Progress (hourly)**: P3 complete against the brief, P4 done, deep-gate fixes in.
+  Next: push, re-run Deep gates, then P5 screenshots.

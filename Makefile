@@ -8,7 +8,7 @@ ALL_PROFILES := --profile core --profile ai --profile data --profile mocks
 
 .PHONY: help init-env keys install up down ps logs seed demo-requests test-db test-db-down test test-unit e2e \
         lint format typecheck check secrets-scan zoho-auth zoho-check clean disk gen-emails review-sheet \
-        bench-llm demo merge-ready load-test tracking-sync champion mlflow-ui \
+        bench-llm demo merge-ready load-test tracking-sync champion tracking-compare mlflow-ui \
         publish-dashboard publish-eval-dataset
 
 help:
@@ -80,6 +80,9 @@ tracking-sync:  ## Log benchmark reports to local MLflow + Trackio (ADR 027)
 
 champion:  ## Register qwen3 (prompt .6) as email-extraction@champion
 	uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking champion
+
+tracking-compare:  ## Comparison table from MLflow (ARGS="--prefix evaluation/reports/model-comparison/")
+	uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking compare $(ARGS)
 
 mlflow-ui:  ## MLflow UI on http://127.0.0.1:5000
 	MLFLOW_DISABLE_TELEMETRY=true DO_NOT_TRACK=1 uv run --frozen --group tracking mlflow ui --backend-store-uri sqlite:///.mlflow/mlflow.db --default-artifact-root ./.mlflow/artifacts --host 127.0.0.1 --port 5000

@@ -34,6 +34,8 @@ provisional, like the rest of the benchmark (gold labels not yet reviewed by the
 
 ## Files
 
+- `mlflow-table.md`: the same table read back from MLflow
+  (`.\tasks.ps1 tracking-compare --prefix evaluation/reports/model-comparison/ --out ...`).
 - `qwen3-baseline/`, `qwen3-1.7b/`, `llama3.2-3b/`, `nuextract/`: the smoke reports.
 - `evaluation/cassettes/<model>.jsonl`: the recorded answers (replay with `--offline`).
 - MLflow experiment `email-extraction-bench` (`tasks.ps1 tracking-sync`): one run each.

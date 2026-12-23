@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from holidayops_core.evaluation import hf_publish, tracking
+from holidayops_core.evaluation.tracking_runs import TrackedRun
 
 FAKE_TOKEN = "hf_fake_token_for_tests_only"
 
@@ -99,22 +100,34 @@ def test_dry_run_stages_the_dataset_and_sends_nothing(
     env = _env(tmp_path, HF_TOKEN=FAKE_TOKEN, HF_DATASET_REPO="me/ds")
     original = hf_publish.publish_dataset
 
-    def no_network(config: Any, dry_run: bool, hub: Any, out: Path = staging) -> str:
+    def no_network(config: Any, dry_run: bool, hub: Any, runs: Any, out: Path = staging) -> str:
         assert dry_run
-        return original(config, dry_run, lambda: pytest.fail("network used"), staging)
+        return original(config, dry_run, lambda: pytest.fail("network used"), runs, staging)
 
     monkeypatch.setattr(hf_publish, "publish_dataset", no_network)
     assert hf_publish.main(["eval-dataset", "--dry-run", "--env-file", str(env)]) == 0
     out = capsys.readouterr().out
-    assert "dry run: would upload README.md, data/dev.jsonl" in out
+    assert "dry run: would upload README.md (" in out
+    assert "data/dev.jsonl (" in out
+    assert "results/benchmarks.json (" in out
     assert FAKE_TOKEN not in out
     dev = (staging / "data" / "dev.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(dev) == 60
     assert json.loads(dev[0])["split"] == "dev"
     card = (staging / "README.md").read_text(encoding="utf-8")
     assert "path: data/validation.jsonl" in card
-    assert "Not included: the test split" in card
+    for section in ("## Origin and domain", "## Versions", "## Intended use", "## Known limits"):
+        assert section in card
+    assert "## Licence and attribution" in card
+    assert "The test split (kept unseen" in card
     assert not (staging / "data" / "test.jsonl").exists()
+    results = json.loads((staging / "results" / "benchmarks.json").read_text(encoding="utf-8"))
+    assert results, "aggregates of the committed reports"
+    assert not any(r["split"] in {"enron", "test"} for r in results)
+    allowed = {"report", "model", "split", "prompt_version", "provisional", "metrics"}
+    for result in results:  # aggregates only: no email text can hide in these fields
+        assert set(result) <= allowed | {"attribution"}
+        assert all(isinstance(v, float) for v in result["metrics"].values())
 
 
 def test_real_dataset_publish_uses_a_private_repo(tmp_path: Path) -> None:
@@ -132,7 +145,7 @@ def test_real_dataset_publish_uses_a_private_repo(tmp_path: Path) -> None:
 
     config = hf_publish.Settings(FAKE_TOKEN, "", "me/ds")
     message = hf_publish.publish_dataset(
-        config, False, lambda: SimpleNamespace(HfApi=Api), tmp_path / "stage"
+        config, False, lambda: SimpleNamespace(HfApi=Api), [], tmp_path / "stage"
     )
     assert message.startswith("uploaded README.md")
     assert FAKE_TOKEN not in message
@@ -182,3 +195,30 @@ def test_cli_dashboard_dry_run(
     monkeypatch.setattr(hf_publish, "publish_dashboard", lambda *a: "dry run: ok")
     assert hf_publish.main(["dashboard", "--dry-run", "--env-file", str(env)]) == 0
     assert capsys.readouterr().out.strip() == "dry run: ok"
+
+
+def _run(split: str, split_type: str, **tags: str) -> TrackedRun:
+    return TrackedRun(
+        "n",
+        "m:1b",
+        split,
+        "r.json",
+        {"prompt_version": "p"},
+        {"field_accuracy": 0.9, "emails": 10.0, "other": 1.0},
+        {"split_type": split_type, **tags},
+    )
+
+
+def test_benchmark_results_keep_aggregates_with_attribution_and_drop_enron() -> None:
+    runs = [
+        _run("dev", "dev"),
+        _run("enron", "external", local_only="true"),
+        _run("bitext", "external"),
+        _run("unknown-set", "external"),
+    ]
+    results = hf_publish.benchmark_results(runs)
+    assert [r["split"] for r in results] == ["dev", "bitext"]
+    assert results[0]["metrics"] == {"emails": 10.0, "field_accuracy": 0.9}
+    assert results[0]["provisional"] is True
+    assert "attribution" not in results[0]
+    assert "CDLA-Sharing-1.0" in results[1]["attribution"]

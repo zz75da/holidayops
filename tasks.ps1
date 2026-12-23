@@ -321,6 +321,7 @@ HolidayOps tasks (.\tasks.ps1 <task>):
   Experiment tracking (optional `tracking` group; local only, ADR 027)
     tracking-sync         log every benchmark report not logged yet to MLflow (.mlflow/) and Trackio (.trackio/)
     champion              register qwen3 (prompt .6) as email-extraction@champion in the MLflow registry
+    tracking-compare --prefix <report folder> [--split dev] [--out file.md]   comparison table read back from MLflow
     mlflow-ui             MLflow UI on http://127.0.0.1:5000 (Ctrl+C to stop)
     trackio-ui            Trackio dashboard on http://127.0.0.1:7860 (Ctrl+C to stop)
     publish-dashboard [--dry-run]     sync the Trackio project to HF_TRACKIO_SPACE (owner only; needs HF_TOKEN in .env)
@@ -597,6 +598,7 @@ function Invoke-Task {
             'bench-llm' { Invoke-BenchLlm $Rest }
             'tracking-sync' { Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'sync') + $Rest) }
             'champion' { Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'champion') }
+            'tracking-compare' { Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'compare') + $Rest) }
             'mlflow-ui' {
                 $env:MLFLOW_DISABLE_TELEMETRY = 'true'; $env:DO_NOT_TRACK = '1'
                 Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'mlflow', 'ui', '--backend-store-uri', 'sqlite:///.mlflow/mlflow.db', '--default-artifact-root', './.mlflow/artifacts', '--host', '127.0.0.1', '--port', '5000')

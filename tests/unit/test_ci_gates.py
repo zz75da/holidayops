@@ -194,3 +194,16 @@ def test_gitignore_never_hides_a_package_source_folder() -> None:
         if line.strip() and not line.startswith("#")
     }
     assert not patterns & {"src", "src/*", "src/**", "*/src", "**/src"}
+
+
+def test_serve_stack_fills_known_placeholders_and_leaves_shell_braces() -> None:
+    # The ZAP step passes shell code with a function body; str.format raised KeyError on it.
+    fill = _load_web("serve_stack").fill
+    values = {"WEB_BASE": "http://w", "API_BASE": "http://a", "WEB_REQUEST_ID": "42"}
+    script = 'zap() { docker run "$@"; }; zap -t "$WEB_BASE/login/" {API_BASE}/openapi.json'
+    assert fill(script, values) == (
+        'zap() { docker run "$@"; }; zap -t "$WEB_BASE/login/" http://a/openapi.json'
+    )
+    assert fill("--collect.url={WEB_BASE}/requests/{WEB_REQUEST_ID}/", values) == (
+        "--collect.url=http://w/requests/42/"
+    )

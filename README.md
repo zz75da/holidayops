@@ -209,6 +209,7 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `bench-llm [args]` | Heavy: model benchmark on native Ollama (`bench`, `validate`, `--offline` to replay cassettes), memory readings before/after; then `tracking-sync` |
 | `tracking-sync` | Log every benchmark report not logged yet to local MLflow (`.mlflow/`) and Trackio (`.trackio/`); idempotent, never the test split ([ADR 027](docs/adr/027-experiment-tracking.md)) |
 | `champion` | Register qwen3 (prompt `.6`) as `email-extraction@champion` in the MLflow registry |
+| `tracking-compare --prefix <folder>` | Comparison table of logged runs, read back from MLflow (`--split`, `--out`) |
 | `mlflow-ui`, `trackio-ui` | MLflow UI on http://127.0.0.1:5000, Trackio dashboard on http://127.0.0.1:7860 |
 | `publish-dashboard [--dry-run]`, `publish-eval-dataset [--dry-run]` | Owner only: Trackio project to a private HF Space, synthetic dev/validation/OOD/adversarial sets to a private HF dataset. Reads `HF_TOKEN`, `HF_TRACKIO_SPACE`, `HF_DATASET_REPO` from `.env`, refuses without the token, never prints it |
 | `demo` | Phase 4 |

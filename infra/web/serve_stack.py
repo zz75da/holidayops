@@ -49,6 +49,17 @@ CREATE_USER = (
 )
 
 
+def fill(argument: str, values: dict[str, str]) -> str:
+    """Replace the known ``{NAME}`` placeholders only.
+
+    ``str.format`` choked on shell code passed as one argument (``zap() { ...; }`` in the ZAP
+    step: KeyError, the scan never ran); every other brace is left as it is.
+    """
+    for name, value in values.items():
+        argument = argument.replace("{" + name + "}", value)
+    return argument
+
+
 def _wait(url: str, timeout_s: float = 90) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
@@ -152,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
                 "WEB_USER": web_env["WEB_USER"],
                 "WEB_PASSWORD": web_env["WEB_PASSWORD"],
             }
-            final = [a.format(**values) if "{" in a else a for a in command]
+            final = [fill(a, values) for a in command]
             print(f"stack up: {web_base} (API {api_base}); running {final[0]}", flush=True)
             # The command is the caller's (CI step or tasks.ps1), like any make target.
             result = subprocess.run(final, cwd=ROOT, env=run_env, check=False)  # noqa: S603

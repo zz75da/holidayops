@@ -1,41 +1,48 @@
 """Experiment tracking: benchmark reports -> local MLflow (and Trackio), offline.
 
-The benchmark JSON files in ``evaluation/reports/`` stay the source of truth. This module maps
-each model run in them to params, metrics and tags (pure, tested without MLflow), and logs them
-to a local MLflow store (SQLite, ``.mlflow/``) and a local Trackio project (``.trackio/``). Both
-folders are gitignored and rebuilt by ``sync``; nothing leaves the machine (telemetry off).
+The benchmark JSON files in ``evaluation/reports/`` stay the source of truth.
+``tracking_runs`` maps each (model, split) of them to params, metrics, tags and artifacts
+(pure, tested without MLflow); this module logs them to a local MLflow store (SQLite,
+``.mlflow/``) and a local Trackio project (``.trackio/``). Both folders are gitignored and
+rebuilt by ``sync``; nothing leaves the machine (telemetry off).
 
-``sync`` is idempotent: a run carries its report path, the report's SHA-256 and the model
-name, so a report already logged is skipped and a changed one is logged again. Reports that
-hold the test split are refused: the 120-email test split is never run or logged. Every run
-is tagged ``provisional``.
+``sync`` is idempotent: a run carries its report path, the report's SHA-256, the model and
+the split, so a report already logged is skipped and a changed one is logged again. Reports
+that hold the test split are refused: the 120-email test split is never run or logged. Every
+run is tagged ``provisional``.
 
 The registry entry ``email-extraction`` holds one version per registered model configuration
-(Ollama tag + prompt version + the run that measured it); the ``champion`` alias points at the
-model in production. Promotion is a human decision (ADR 027): this module never moves an alias
-on its own.
+(Ollama tag and digest, prompt version and schema fingerprint, rules and filter hashes, the
+run that measured it); the ``champion`` alias points at the model in production. Promotion is
+a human decision (ADR 027): this module never moves an alias on its own.
 
 CLI (needs the ``tracking`` dependency group)::
 
     uv run --group tracking python -m holidayops_core.evaluation.tracking sync
     uv run --group tracking python -m holidayops_core.evaluation.tracking champion
+    uv run --group tracking python -m holidayops_core.evaluation.tracking compare \\
+        --prefix evaluation/reports/model-comparison/ --split dev
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib
-import json
 import os
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-REPORTS = Path("evaluation/reports")
-REPORT_GLOB = "bench-llm*.json"
+from holidayops_core.evaluation.tracking_runs import (
+    REPORTS,
+    Context,
+    TrackedRun,
+    TrackingError,
+    compare_table,
+    discover,
+)
+
 MLFLOW_DIR = Path(".mlflow")
 TRACKIO_DIR = Path(".trackio")
 EXPERIMENT = "email-extraction-bench"
@@ -45,7 +52,22 @@ CHAMPION_ALIAS = "champion"
 # The champion measured on dev + OOD under prompt .6 (final benchmark, model card).
 CHAMPION_REPORT = REPORTS / "prompt-v6" / "qwen3-live" / "bench-llm.json"
 CHAMPION_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
-FORBIDDEN_SPLITS = frozenset({"test"})
+CHAMPION_SPLIT = "dev"
+IDENTITY_TAGS = ("report", "report_sha256", "model", "split")
+CONFIG_KEYS = (
+    "model",
+    "model_digest",
+    "prompt_version",
+    "prompt_schema_fingerprint",
+    "rules_sha256",
+    "health_filter_sha256",
+    "taxonomy_version",
+    "dataset_version",
+    "num_ctx",
+    "temperature",
+    "report",
+    "code_commit",
+)
 # Set before mlflow, trackio or huggingface_hub is imported: nothing phones home.
 QUIET_ENV = {
     "MLFLOW_DISABLE_TELEMETRY": "true",
@@ -55,88 +77,7 @@ QUIET_ENV = {
     "GRADIO_ANALYTICS_ENABLED": "False",
 }
 
-
-class TrackingError(RuntimeError):
-    """A report that must not be tracked, or a missing optional dependency."""
-
-
-@dataclass(frozen=True)
-class TrackedRun:
-    """One model in one benchmark report, ready to log."""
-
-    name: str
-    model: str
-    report: str  # repository-relative POSIX path
-    params: dict[str, str]
-    metrics: dict[str, float]
-    tags: dict[str, str] = field(default_factory=dict)
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _metric_items(prefix: str, value: Any) -> Iterator[tuple[str, float]]:
-    """Flatten numbers (ints, floats, nested dicts) into dotted metric names; skip the rest."""
-    if isinstance(value, bool) or value is None:
-        return
-    if isinstance(value, int | float):
-        yield prefix, float(value)
-    elif isinstance(value, Mapping):
-        for key, inner in value.items():
-            yield from _metric_items(f"{prefix}.{key}", inner)
-
-
-def _safe_key(name: str) -> str:
-    # MLflow accepts alphanumerics, _ - . space / ; anything else (e.g. ':') becomes '_'.
-    return "".join(c if c.isalnum() or c in "_-./ " else "_" for c in name)
-
-
-def runs_from_report(path: Path, root: Path = Path()) -> list[TrackedRun]:
-    """Map every model run of one ``bench-llm*.json`` report to a TrackedRun."""
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    relative = path.resolve().relative_to(root.resolve()).as_posix()
-    digest = _sha256(path)
-    out: list[TrackedRun] = []
-    for model, data in sorted(payload.get("models", {}).items()):
-        splits = sorted(data.get("summaries", {}))
-        if FORBIDDEN_SPLITS & set(splits):
-            raise TrackingError(f"{relative} holds the test split: never tracked")
-        metrics: dict[str, float] = {}
-        for split in splits:
-            for key, number in _metric_items(split, data["summaries"][split]):
-                metrics[_safe_key(key)] = number
-        for key, number in _metric_items("vram", data.get("vram") or {}):
-            metrics[_safe_key(key)] = number
-        for key, number in _metric_items("memory", data.get("memory") or {}):
-            if not key.startswith("memory.readings"):
-                metrics[_safe_key(key)] = number
-        params = {
-            "model": model,
-            "prompt_version": str(payload.get("prompt_version")),
-            "splits": ",".join(splits),
-            "report": relative,
-            "winner": str(payload.get("winner") == model).lower(),
-        }
-        tags = {
-            "provisional": "true",
-            "test_split": "never",
-            "source": "report",
-            "report_sha256": digest,
-            "report": relative,
-            "model": model,
-            "prompt_version": params["prompt_version"],
-        }
-        out.append(TrackedRun(f"{relative} :: {model}", model, relative, params, metrics, tags))
-    return out
-
-
-def discover(reports: Path = REPORTS, root: Path = Path()) -> list[TrackedRun]:
-    """Every model run of every benchmark report under ``reports``, in a stable order."""
-    runs: list[TrackedRun] = []
-    for path in sorted(reports.rglob(REPORT_GLOB)):
-        runs.extend(runs_from_report(path, root))
-    return runs
+__all__ = ["TrackedRun", "TrackingError", "discover"]
 
 
 def quiet_environment(environ: dict[str, str] | None = None, base: Path = Path()) -> None:
@@ -174,10 +115,8 @@ class MlflowSink:
         )
 
     def logged(self, run: TrackedRun) -> str | None:
-        """The id of the run already logged for this report (path + content) and model."""
-        query = " and ".join(
-            f"tags.{key} = '{run.tags[key]}'" for key in ("report", "report_sha256", "model")
-        )
+        """The id of the run already logged for this report (path + content), model, split."""
+        query = " and ".join(f"tags.{key} = '{run.tags[key]}'" for key in IDENTITY_TAGS)
         found = self.client.search_runs([self.experiment_id], filter_string=query, max_results=1)
         return found[0].info.run_id if found else None
 
@@ -186,36 +125,40 @@ class MlflowSink:
             self.mlflow.log_params(run.params)
             self.mlflow.log_metrics(run.metrics)
             self.mlflow.set_tags(run.tags)
-            self.mlflow.log_artifact(str(self.base / run.report), artifact_path="report")
+            for artifact in run.artifacts:
+                self.mlflow.log_artifact(str(self.base / artifact), artifact_path="report")
             return str(active.info.run_id)
 
     def register(self, run_id: str, run: TrackedRun, alias: str | None = None) -> str:
         """Register the run's model configuration as a version of ``email-extraction``."""
-        config = {
-            "ollama_tag": run.model,
-            "prompt_version": run.params["prompt_version"],
-            "report": run.report,
-        }
+        config = {key: run.params.get(key, "unknown") for key in CONFIG_KEYS}
         with self.mlflow.start_run(run_id=run_id):
             self.mlflow.log_dict(config, "model-config/config.json")
         if not list(self.client.search_registered_models(f"name = '{REGISTERED_MODEL}'")):
             self.client.create_registered_model(
                 REGISTERED_MODEL,
-                description="Ollama model + prompt version used for email field extraction.",
+                description="Extraction configuration: Ollama model + prompt + rules versions.",
             )
-        source = f"runs:/{run_id}/model-config"
         for version in self.client.search_model_versions(f"name = '{REGISTERED_MODEL}'"):
             if version.run_id == run_id:
                 number = str(version.version)
                 break
         else:
+            tags = {"ollama_tag": run.model, "prompt_version": run.params["prompt_version"]}
             created = self.client.create_model_version(
-                REGISTERED_MODEL, source, run_id=run_id, tags={"ollama_tag": run.model}
+                REGISTERED_MODEL, f"runs:/{run_id}/model-config", run_id=run_id, tags=tags
             )
             number = str(created.version)
         if alias is not None:
             self.client.set_registered_model_alias(REGISTERED_MODEL, alias, number)
         return number
+
+    def rows(self, prefix: str, split: str) -> list[tuple[str, str, dict[str, float]]]:
+        """(model, report, metrics) of the runs whose report path starts with ``prefix``."""
+        query = f"tags.report LIKE '{prefix}%' and tags.split = '{split}'"
+        found = self.client.search_runs([self.experiment_id], filter_string=query)
+        rows = [(r.data.tags["model"], r.data.tags["report"], dict(r.data.metrics)) for r in found]
+        return sorted(rows, key=lambda row: -row[2].get("field_accuracy", 0.0))
 
 
 class TrackioSink:
@@ -252,9 +195,13 @@ def sync(
 def champion(runs: Sequence[TrackedRun], mlflow_sink: MlflowSink) -> str:
     """Register the production model (qwen3, prompt .6) and point ``champion`` at it."""
     report = CHAMPION_REPORT.as_posix()
-    chosen = [r for r in runs if r.report == report and r.model == CHAMPION_MODEL]
+    chosen = [
+        r
+        for r in runs
+        if r.report == report and r.model == CHAMPION_MODEL and r.split == CHAMPION_SPLIT
+    ]
     if not chosen:
-        raise TrackingError(f"no run for {CHAMPION_MODEL} in {report}")
+        raise TrackingError(f"no {CHAMPION_SPLIT} run for {CHAMPION_MODEL} in {report}")
     run_id = mlflow_sink.logged(chosen[0]) or mlflow_sink.log(chosen[0])
     return mlflow_sink.register(run_id, chosen[0], alias=CHAMPION_ALIAS)
 
@@ -267,17 +214,31 @@ def _import(name: str) -> ModuleType:
         raise TrackingError(f"{name} is not installed; run: {hint}") from exc
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m holidayops_core.evaluation.tracking")
     parser.add_argument("--reports", type=Path, default=REPORTS)
     parser.add_argument("--no-trackio", action="store_true", help="MLflow only")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("sync", help="log every benchmark report not logged yet (idempotent)")
     sub.add_parser("champion", help="register qwen3 (prompt .6) with the champion alias")
-    args = parser.parse_args(argv)
+    compare = sub.add_parser("compare", help="Markdown table of logged runs, from MLflow")
+    compare.add_argument("--prefix", required=True, help="report path prefix")
+    compare.add_argument("--split", default="dev")
+    compare.add_argument("--out", type=Path, default=None)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     quiet_environment()
-    runs = discover(args.reports)
     sink = MlflowSink(_import("mlflow"))
+    if args.command == "compare":
+        table = compare_table(sink.rows(args.prefix, args.split))
+        if args.out is not None:
+            args.out.write_text(table, encoding="utf-8", newline="\n")
+        print(table, end="")
+        return 0
+    runs = discover(args.reports, Context.load())
     if args.command == "sync":
         trackio = None if args.no_trackio else TrackioSink(_import("trackio"))
         logged, skipped = sync(runs, sink, trackio)
