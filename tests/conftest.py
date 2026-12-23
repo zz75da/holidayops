@@ -1,5 +1,6 @@
 """API test fixtures: each test runs in a transaction rolled back at the end."""
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -15,6 +16,9 @@ from holidayops_api.models import ServiceAccount
 from holidayops_api.security.api_keys import generate_api_key
 from holidayops_core.permissions.actions import Action
 from tests.support.testdb import TestDatabase
+
+# The performance smoke is a deep gate (nightly / pre-merge), not part of the default run.
+collect_ignore = [] if os.environ.get("HOLIDAYOPS_PERF") == "1" else ["perf"]
 
 
 @pytest.fixture

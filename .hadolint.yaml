@@ -1,0 +1,4 @@
+# hadolint configuration (CI job "Dockerfile lint"). Fails on warnings and errors.
+# No rule is ignored. Any future exclusion needs a written reason on its line.
+ignored: []
+failure-threshold: warning

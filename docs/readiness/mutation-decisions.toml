@@ -1,0 +1,3 @@
+# Decisions on surviving mutants (deep gate "Mutation testing", infra/ci/mutation_score.py).
+# One line per mutant: "test added: <test>" or "accepted: <reason>". Filled from the CI run.
+[mutants]

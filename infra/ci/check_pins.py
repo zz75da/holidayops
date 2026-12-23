@@ -5,11 +5,11 @@ Fails when:
    members excepted): every package must state at least a tested lower bound;
 2. a Dockerfile installs Python packages without the lock (``uv sync`` without ``--frozen``,
    or any ``pip install``);
-3. a GitHub Actions step uses a branch (``@main``, ``@master``, ``@HEAD``) or no ref at all.
+3. a GitHub Actions step is not pinned to a full commit SHA (``@<40 hex>``; the release tag
+   goes in a comment). Tags and branches can be moved to other code; a SHA cannot.
 
 Exact versions come from ``uv.lock`` (hashed), kept in step by ``uv lock --check``.
-Actions are pinned to release tags, not commit SHAs: a known gap, recorded in
-docs/security/owasp-llm-top10.md (LLM03).
+Actions are pinned to commit SHAs (OpenSSF Scorecard "Pinned-Dependencies").
 
     python infra/ci/check_pins.py [repo root]
 """
@@ -21,6 +21,7 @@ from pathlib import Path
 
 _NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?\s*(.*)$")
 _USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
+_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 def _members(root: Path) -> set[str]:
@@ -72,9 +73,12 @@ def workflow_problems(root: Path) -> list[str]:
             match = _USES.match(line)
             if not match:
                 continue
-            ref = match.group(1).partition("@")[2]
-            if not ref or ref in {"main", "master", "HEAD"}:
-                problems.append(f"{path}:{n}: action {match.group(1)} is not pinned to a release")
+            action = match.group(1)
+            if action.startswith(("./", "docker://")):
+                continue
+            ref = action.partition("@")[2]
+            if not _SHA.fullmatch(ref):
+                problems.append(f"{path}:{n}: action {action} is not pinned to a commit SHA")
     return problems
 
 

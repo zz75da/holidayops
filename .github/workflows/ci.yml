@@ -16,8 +16,9 @@ jobs:
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           fetch-depth: 0  # scan the whole history
       - name: gitleaks
@@ -28,9 +29,10 @@ jobs:
   security:
     name: Dependency audit, SAST, pinned lock
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
         with:
           enable-cache: true
       # Every dependency is pinned in uv.lock (with hashes); fail if pyproject and lock disagree.
@@ -45,22 +47,87 @@ jobs:
       - name: bandit (static security checks; exclusions justified in pyproject.toml)
         run: uvx --from "bandit[toml]==1.9.4" bandit -c pyproject.toml -r packages services -q
 
+  licenses:
+    name: Licenses (runtime dependencies vs policy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          enable-cache: true
+      # Runtime dependencies only: development tools are not shipped (license-policy.md).
+      - run: uv sync --all-packages --frozen --no-dev
+      - name: pip-licenses report and policy check
+        run: |
+          uvx --from pip-licenses==6.0.2 pip-licenses --python .venv/bin/python \
+            --from mixed --format json --with-urls > licenses.json
+          python3 infra/ci/check_licenses.py licenses.json --report licenses.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: licenses
+          path: licenses.md
+
+  hadolint:
+    name: Dockerfile lint (hadolint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387  # v3.5.0
+        with:
+          dockerfile: services/api/Dockerfile
+          config: .hadolint.yaml
+          failure-threshold: warning
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387  # v3.5.0
+        with:
+          dockerfile: services/backoffice/Dockerfile
+          config: .hadolint.yaml
+          failure-threshold: warning
+
+  dependency-review:
+    name: Dependency review (pull requests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      # Fails when the PR adds a dependency with a known vulnerability (any severity).
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # v5.0.1
+
   quality:
     name: Lint and types
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
         with:
           enable-cache: true
       - run: uv sync --all-packages --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy packages/holidayops_core/src services/api/src services/backoffice/src
+      # The committed contract must match the code; on a PR, breaking changes since the base
+      # branch need a new info.version and a changelog entry (docs/api/CHANGELOG.md).
+      - name: OpenAPI document matches the code
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base_args=""
+          if [ -n "$BASE_REF" ]; then
+            git fetch --depth=1 origin "$BASE_REF"
+            if git show FETCH_HEAD:docs/api/openapi.json > /tmp/base-openapi.json 2>/dev/null; then
+              base_args="--base /tmp/base-openapi.json"
+            fi
+          fi
+          uv run holidayops-api openapi $base_args
 
   tests:
     name: Tests (unit + integration on PostgreSQL 16)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16.16-alpine
@@ -73,8 +140,8 @@ jobs:
     env:
       HOLIDAYOPS_REQUIRE_DB: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
         with:
           enable-cache: true
       - run: uv sync --all-packages --frozen
@@ -82,9 +149,9 @@ jobs:
         run: >-
           uv run pytest --cov --cov-report=term-missing:skip-covered --cov-report=xml
           --cov-fail-under=90
-      - name: Core coverage >= 80 %
-        run: uv run coverage report --include="packages/*" --fail-under=80
-      - uses: actions/upload-artifact@v4
+      - name: Core coverage >= 90 %
+        run: uv run coverage report --include="packages/*" --fail-under=90
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: coverage
           path: coverage.xml
@@ -106,8 +173,8 @@ jobs:
       HOLIDAYOPS_REQUIRE_DB: "1"
       HOLIDAYOPS_E2E: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
         with:
           enable-cache: true
       - run: uv sync --all-packages --group e2e --frozen
@@ -118,7 +185,7 @@ jobs:
           uv run --group e2e pytest services/backoffice/backoffice_tests/e2e -p no:cacheprovider
           --browser chromium --browser-channel chrome --output test-results
           --screenshot only-on-failure --tracing retain-on-failure
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: failure()
         with:
           name: e2e-failures
@@ -128,12 +195,13 @@ jobs:
   images:
     name: Build images
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [quality]
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3.12.0
       - name: api
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6.19.2
         with:
           context: .
           file: services/api/Dockerfile
@@ -141,7 +209,7 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
       - name: backoffice
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6.19.2
         with:
           context: .
           file: services/backoffice/Dockerfile

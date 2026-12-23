@@ -4,14 +4,18 @@ holidayops-api seed
 holidayops-api demo-requests
 holidayops-api create-service-account --name worker --scopes request.create
 holidayops-api purge-health [--days N] [--today YYYY-MM-DD] [--dry-run]
+holidayops-api openapi [--write] [--base PATH]
 """
 
 import argparse
+import json
 from datetime import date
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from holidayops_api import openapi_doc
 from holidayops_api.config import get_settings
 from holidayops_api.db import make_engine, make_session_factory
 from holidayops_api.demo import load_demo_requests
@@ -75,6 +79,30 @@ def cmd_purge_health(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_openapi(args: argparse.Namespace) -> int:
+    if args.write:
+        openapi_doc.DOC_PATH.parent.mkdir(parents=True, exist_ok=True)
+        openapi_doc.DOC_PATH.write_text(
+            openapi_doc.render(openapi_doc.generate()), encoding="utf-8", newline="\n"
+        )
+        print(f"-> {openapi_doc.DOC_PATH}")
+        return 0
+    problems = openapi_doc.check()
+    if args.base:
+        base = json.loads(Path(args.base).read_text(encoding="utf-8"))
+        changelog = openapi_doc.CHANGELOG_PATH
+        problems += openapi_doc.check_against_base(
+            base,
+            openapi_doc.generate(),
+            changelog.read_text(encoding="utf-8") if changelog.exists() else "",
+        )
+    for p in problems:
+        print(f"FAIL {p}")
+    if not problems:
+        print("OK: the committed OpenAPI document matches the code")
+    return 1 if problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="holidayops-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -93,6 +121,10 @@ def main(argv: list[str] | None = None) -> int:
     purge.add_argument("--today", help="reference date, YYYY-MM-DD (default: today)")
     purge.add_argument("--dry-run", action="store_true", help="count, change nothing")
     purge.set_defaults(func=cmd_purge_health)
+    api_doc = sub.add_parser("openapi", help="check (or --write) docs/api/openapi.json")
+    api_doc.add_argument("--write", action="store_true", help="regenerate the document")
+    api_doc.add_argument("--base", help="base document: fail on unannounced breaking changes")
+    api_doc.set_defaults(func=cmd_openapi)
     args = parser.parse_args(argv)
     result: int = args.func(args)
     return result

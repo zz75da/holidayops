@@ -1,0 +1,23 @@
+# Dependency updates (OpenSSF Scorecard "Dependency-Update-Tool"). Weekly, grouped, so the
+# merge-readiness gates review one PR per ecosystem.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories: [/services/api, /services/backoffice]
+    schedule:
+      interval: weekly

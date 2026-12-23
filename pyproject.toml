@@ -22,6 +22,10 @@ e2e = [
     "playwright==1.62.0",
     "pytest-playwright>=0.7",
 ]
+# Mutation testing (deep gate, Linux only: mutmut forks).
+mutation = [
+    "mutmut>=3.10",
+]
 
 [tool.uv]
 package = false
@@ -92,6 +96,24 @@ filterwarnings = [
     # whitenoise: collectstatic is not run for tests.
     "ignore:No directory at:UserWarning",
 ]
+
+[tool.mutmut]
+# Critical modules only (docs/readiness/mutation-testing.md): rules engine, permissions, quote
+# alignment, health filter and cues, enrichment. Pricing does not exist yet (phase 3).
+source_paths = ["packages/holidayops_core/src/"]
+only_mutate = [
+    "packages/holidayops_core/src/holidayops_core/rules/engine.py",
+    "packages/holidayops_core/src/holidayops_core/permissions/policy.py",
+    "packages/holidayops_core/src/holidayops_core/permissions/matrix.py",
+    "packages/holidayops_core/src/holidayops_core/extraction/alignment.py",
+    "packages/holidayops_core/src/holidayops_core/extraction/health_filter.py",
+    "packages/holidayops_core/src/holidayops_core/extraction/health_cues.py",
+    "packages/holidayops_core/src/holidayops_core/extraction/enrichment.py",
+]
+pytest_add_cli_args_test_selection = ["tests/unit/"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-m", "not integration", "-x", "-q"]
+also_copy = ["conftest.py", "tests/", "domain/", "docs/permissions.md", "evaluation/datasets/", "evaluation/cassettes/", "evaluation/reports/"]
+mutants_dir = ".mutants"
 
 [tool.bandit]
 # Tests use assert and dummy passwords by design.

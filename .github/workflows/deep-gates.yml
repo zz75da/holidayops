@@ -1,0 +1,122 @@
+name: Deep gates
+
+# Slow gates, run nightly and on demand before merging a phase ("pre-merge"); they must be green
+# within 24 h before a phase is merged (docs/readiness/branch-protection.md,
+# `tasks.ps1 merge-ready`). workflow_dispatch can only start a workflow that exists on the
+# default branch, so until this file is on main it also runs on pushes to phase branches.
+on:
+  schedule:
+    - cron: "41 2 * * *"  # nightly
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why this run (e.g. pre-merge of phase 2)"
+        default: "pre-merge"
+        required: true
+  push:
+    branches: ["phase-**"]
+    paths-ignore: ["docs/**", "**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Mutation testing (critical modules, target >= 70 %)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --group mutation --frozen
+      - name: mutmut run
+        run: uv run --group mutation mutmut run --max-children 4 || true  # the score decides
+      - name: Score and survivors
+        run: |
+          uv run --group mutation mutmut export-cicd-stats || true
+          uv run --group mutation mutmut results --all true > mutation-results.txt || true
+          python3 infra/ci/mutation_score.py --results mutation-results.txt \
+            --decisions docs/readiness/mutation-decisions.toml --min-score 70 \
+            --out mutation-summary.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: mutation
+          path: |
+            mutation-results.txt
+            mutation-summary.md
+            .mutants/mutmut-cicd-stats.json
+
+  images:
+    name: Image scan (Trivy) and SBOM (CycloneDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, backoffice]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - name: Build image
+        run: docker build -f services/${{ matrix.service }}/Dockerfile -t holidayops-${{ matrix.service }}:scan .
+      # Fail on HIGH/CRITICAL vulnerabilities that have a fix available.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: holidayops-${{ matrix.service }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          output: trivy-${{ matrix.service }}.txt
+      - name: Trivy findings
+        if: always()
+        run: cat trivy-${{ matrix.service }}.txt || true
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        if: always()
+        with:
+          image-ref: holidayops-${{ matrix.service }}:scan
+          format: cyclonedx
+          output: sbom-${{ matrix.service }}.cdx.json
+          skip-setup-trivy: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: image-${{ matrix.service }}
+          path: |
+            trivy-${{ matrix.service }}.txt
+            sbom-${{ matrix.service }}.cdx.json
+
+  performance:
+    name: Performance smoke (50 concurrent reads per endpoint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-postgres
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 2s --health-retries 30
+    env:
+      HOLIDAYOPS_REQUIRE_DB: "1"
+      HOLIDAYOPS_PERF: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - run: uv run pytest tests/perf -p no:cacheprovider -s
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: performance
+          path: perf-results/
