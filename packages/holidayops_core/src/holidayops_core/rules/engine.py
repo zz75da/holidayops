@@ -160,74 +160,14 @@ def evaluate(
 
     category = result.value("category")
     camp_code = result.value("camp_code")
-    check_in = _as_date(result.value("check_in"))
-    check_out = _as_date(result.value("check_out"))
-
     if category == RequestCategory.NEW_BOOKING:
-        for name in _BOOKING_FIELDS:
-            if not result.field(name).present:
-                out.findings.append(
-                    Finding("R003", FindingLevel.WARNING, f"{name} missing for a booking", name)
-                )
+        _booking_rules(result, out)
     has_reference = reference_recognised(result, references)
-    if result.field("dossier_reference").present and not has_reference:
-        out.findings.append(
-            Finding(
-                "R022",
-                FindingLevel.WARNING,
-                f"unrecognised reference: not in the booking format "
-                f"({current().reference_format}) or no such "
-                "dossier; ignored for actions, the request is handled as having no reference",
-                "dossier_reference",
-            )
-        )
-    date_change = category == RequestCategory.MODIFICATION and (
-        result.field("check_in").present or result.field("check_out").present
-    )
-    if category in _REFERENCE_CATEGORIES and not has_reference:
-        if category == RequestCategory.CANCELLATION or date_change:
-            # Impact containment: never act on a cancellation or new dates that match no
-            # dossier; the reviewer replies as to an inquiry. Phase 3/4: a reference plus a
-            # sender matching the client on file will confirm automatically.
-            out.inquiry_only = True
-            change = "cancellation" if category == RequestCategory.CANCELLATION else "date change"
-            out.findings.append(
-                Finding(
-                    "R016",
-                    FindingLevel.WARNING,
-                    f"{change} without a dossier reference: handled as an inquiry, nothing is "
-                    "changed; ask the guest for the booking reference",
-                    "category",
-                )
-            )
-        else:
-            out.findings.append(
-                Finding(
-                    "R007",
-                    FindingLevel.WARNING,
-                    "no dossier reference: match the existing booking by hand",
-                    "dossier_reference",
-                )
-            )
+    _reference_rules(result, category, has_reference, out)
     _consistency_rules(result, has_reference, out)
     _schema_vocabulary_rule(result, source, out)
     _enrichment_rules(result, out)
-
-    if check_in and check_out:
-        _date_rules(check_in, check_out, today, out)
-        camp = camps.get(camp_code) if isinstance(camp_code, str) else None
-        if camp and check_out > check_in:
-            closed = camp.closed_nights(check_in, check_out)
-            if closed:
-                out.findings.append(
-                    Finding(
-                        "R006",
-                        FindingLevel.BLOCKER,
-                        f"{camp.name} is closed on {len(closed)} requested night(s), "
-                        f"from {closed[0].isoformat()}",
-                        "camp_code",
-                    )
-                )
+    _stay_rules(result, camps, camp_code, today, out)
 
     # Under a suspected injection nothing is proposed: tasks would act on attacker text.
     if isinstance(camp_code, str) and camp_code in camps and not injected:
@@ -239,6 +179,86 @@ def evaluate(
     ):
         out.raise_priority(TaskPriority.HIGH)
     return out
+
+
+def _booking_rules(result: ExtractionResult, out: RulesOutcome) -> None:
+    for name in _BOOKING_FIELDS:
+        if not result.field(name).present:
+            out.findings.append(
+                Finding("R003", FindingLevel.WARNING, f"{name} missing for a booking", name)
+            )
+
+
+def _reference_rules(
+    result: ExtractionResult, category: object, has_reference: bool, out: RulesOutcome
+) -> None:
+    if result.field("dossier_reference").present and not has_reference:
+        out.findings.append(
+            Finding(
+                "R022",
+                FindingLevel.WARNING,
+                f"unrecognised reference: not in the booking format "
+                f"({current().reference_format}) or no such "
+                "dossier; ignored for actions, the request is handled as having no reference",
+                "dossier_reference",
+            )
+        )
+    if category not in _REFERENCE_CATEGORIES or has_reference:
+        return
+    date_change = category == RequestCategory.MODIFICATION and (
+        result.field("check_in").present or result.field("check_out").present
+    )
+    if category == RequestCategory.CANCELLATION or date_change:
+        # Impact containment: never act on a cancellation or new dates that match no
+        # dossier; the reviewer replies as to an inquiry. Phase 3/4: a reference plus a
+        # sender matching the client on file will confirm automatically.
+        out.inquiry_only = True
+        change = "cancellation" if category == RequestCategory.CANCELLATION else "date change"
+        out.findings.append(
+            Finding(
+                "R016",
+                FindingLevel.WARNING,
+                f"{change} without a dossier reference: handled as an inquiry, nothing is "
+                "changed; ask the guest for the booking reference",
+                "category",
+            )
+        )
+    else:
+        out.findings.append(
+            Finding(
+                "R007",
+                FindingLevel.WARNING,
+                "no dossier reference: match the existing booking by hand",
+                "dossier_reference",
+            )
+        )
+
+
+def _stay_rules(
+    result: ExtractionResult,
+    camps: Mapping[str, CampInfo],
+    camp_code: object,
+    today: date,
+    out: RulesOutcome,
+) -> None:
+    check_in = _as_date(result.value("check_in"))
+    check_out = _as_date(result.value("check_out"))
+    if not (check_in and check_out):
+        return
+    _date_rules(check_in, check_out, today, out)
+    camp = camps.get(camp_code) if isinstance(camp_code, str) else None
+    if camp and check_out > check_in:
+        closed = camp.closed_nights(check_in, check_out)
+        if closed:
+            out.findings.append(
+                Finding(
+                    "R006",
+                    FindingLevel.BLOCKER,
+                    f"{camp.name} is closed on {len(closed)} requested night(s), "
+                    f"from {closed[0].isoformat()}",
+                    "camp_code",
+                )
+            )
 
 
 def _grounding_rules(result: ExtractionResult, out: RulesOutcome) -> None:

@@ -264,7 +264,7 @@ section = "monitoring"
 id = "Mo6"
 title = "Computing performance has not regressed"
 status = "manual"
-evidence = [".github/workflows/deep-gates.yml::Performance smoke", "tests/perf/test_perf_smoke.py"]
+evidence = [".github/workflows/deep-gates.yml::50-user Locust load test", "tests/perf/test_perf_smoke.py"]
 note = "API latency checked nightly (performance smoke); model latency only measured in benchmark runs. Half point: the ML part is not automated."
 
 [[items]]

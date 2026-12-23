@@ -67,41 +67,42 @@ def _params(op: dict[str, Any]) -> dict[str, bool]:
     return {f"{p['in']}:{p['name']}": bool(p.get("required")) for p in op.get("parameters") or []}
 
 
+def _operation_breaks(name: str, op: dict[str, Any], new_op: dict[str, Any]) -> list[str]:
+    old_p, new_p = _params(op), _params(new_op)
+    problems = [f"{name}: parameter removed: {p}" for p in old_p if p not in new_p]
+    problems += [
+        f"{name}: parameter now required: {p}"
+        for p, req in new_p.items()
+        if req and not old_p.get(p, False)
+    ]
+    removed = set(op.get("responses") or {}) - set(new_op.get("responses") or {})
+    problems += [f"{name}: success response removed: {c}" for c in sorted(removed) if c[0] == "2"]
+    return problems
+
+
+def _schema_breaks(name: str, schema: dict[str, Any], new_schema: dict[str, Any]) -> list[str]:
+    old_props = set(schema.get("properties") or {})
+    new_props = set(new_schema.get("properties") or {})
+    problems = [f"{name}: property removed: {p}" for p in sorted(old_props - new_props)]
+    newly_required = set(new_schema.get("required") or []) - set(schema.get("required") or [])
+    return problems + [f"{name}: property now required: {p}" for p in sorted(newly_required)]
+
+
 def breaking_changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     """What a client written against ``old`` could see fail against ``new``."""
     problems = []
-    old_ops, new_ops = _operations(old), _operations(new)
-    for name, op in old_ops.items():
-        if name not in new_ops:
+    new_ops = _operations(new)
+    for name, op in _operations(old).items():
+        if name in new_ops:
+            problems += _operation_breaks(name, op, new_ops[name])
+        else:
             problems.append(f"operation removed: {name}")
-            continue
-        new_op = new_ops[name]
-        old_p, new_p = _params(op), _params(new_op)
-        problems += [f"{name}: parameter removed: {p}" for p in old_p if p not in new_p]
-        problems += [
-            f"{name}: parameter now required: {p}"
-            for p, req in new_p.items()
-            if req and not old_p.get(p, False)
-        ]
-        old_codes = set(op.get("responses") or {})
-        new_codes = set(new_op.get("responses") or {})
-        problems += [
-            f"{name}: success response removed: {c}"
-            for c in sorted(old_codes - new_codes)
-            if c.startswith("2")
-        ]
-    old_schemas = (old.get("components") or {}).get("schemas") or {}
     new_schemas = (new.get("components") or {}).get("schemas") or {}
-    for name, schema in old_schemas.items():
-        if name not in new_schemas:
+    for name, schema in ((old.get("components") or {}).get("schemas") or {}).items():
+        if name in new_schemas:
+            problems += _schema_breaks(name, schema, new_schemas[name])
+        else:
             problems.append(f"schema removed: {name}")
-            continue
-        new_schema = new_schemas[name]
-        old_props = set(schema.get("properties") or {})
-        new_props = set(new_schema.get("properties") or {})
-        problems += [f"{name}: property removed: {p}" for p in sorted(old_props - new_props)]
-        newly_required = set(new_schema.get("required") or []) - set(schema.get("required") or [])
-        problems += [f"{name}: property now required: {p}" for p in sorted(newly_required)]
     return problems
 
 

@@ -18,7 +18,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-READINESS = ROOT / "docs" / "readiness"
 
 ML_POINTS = {"automated": 1.0, "manual": 0.5, "none": 0.0, "n/a": 0.0}
 ML_SECTIONS = ("data", "model", "infrastructure", "monitoring")

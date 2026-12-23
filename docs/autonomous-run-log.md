@@ -186,3 +186,69 @@ at least every hour.
   (913 passed, core 98 %), and rely on the CI tests job (full suite on PostgreSQL) for the
   2 new DB tests, checked before Package 1 is pushed (alternative: stop the run until memory
   frees — rejected, the brief says skip and log). Docker and WSL stopped.
+- 07:10 — Dependency review fails with "Forbidden": the repository's dependency graph is
+  disabled (SBOM endpoint 404). Enabling it is a repository setting (hard limit). Decision:
+  keep the job as a real required gate that fails until the owner enables it, listed as a
+  blocking owner action in merge-readiness (alternatives: `continue-on-error` or removing the
+  job — rejected, both would hide a gate).
+- 07:12 — `workflow_dispatch` only works for workflows on the default branch, so "Deep gates"
+  also runs on pushes to phase branches (code changes only) until it reaches `main`.
+- 07:15 — No LICENSE file in the repository: the license policy assumes a permissive project
+  license (strictest common case) and the choice is listed as an open owner question.
+- 07:28 — Gate proofs (Package 1): Schemathesis blocks a temporary 500 on `GET /v1/camps`
+  (ST101); pip-audit blocks `requests==2.19.1` (3 advisories); the permission matrix blocks a
+  removed camp-level check on dossier detail (4 roles reach another camp). Finding: removing
+  only the route's `require(DOSSIER_VIEW)` opened nothing, because `_load_visible` checks the
+  same action per camp (defence in depth); the proof therefore removed the object-level check.
+  All mutations reverted (`git diff` empty). The DB step passed on the 3rd memory-guard try.
+- 07:32 — **Progress**: Package 0 done and pushed (c4c111c, CI green). Package 1: fast gates
+  (CodeQL, dependency review, hadolint, licenses, OpenAPI contract, SHA pins) and deep gates
+  (Trivy + SBOM green, performance smoke green, mutation testing being fixed in CI), rubrics,
+  merge-ready, PR template, branch-protection doc, gate proofs. Package 2 starting.
+- 07:44 — **Decision (P2, complexity)**: refactor the 8 blocks xenon ranked worse than C
+  (3 runtime: rules `evaluate`, `enrich_item`, OpenAPI `breaking_changes`; 5 offline evaluation:
+  `score_email` F, `summarise` F, `final_report` E, `summarise_negatives` E, `_attacks` E)
+  instead of excluding the evaluation package. Alternatives: a scoped xenon exclusion (rejected:
+  the brief's gate is "core and API", evaluation is core), raising the limit (forbidden).
+  Behaviour check: offline replay of `bench`, `final`, `attacks`, `external` (dev + OOD and the
+  local external cassettes, never the test split) before and after, 9 report files byte-identical
+  (`diff -r`), plus the 58 evaluation tests and the rules/enrichment/OpenAPI suites.
+- 07:44 — **Decision (P2, maintainability gates)**: one definition in `merge_ready.py`
+  (`--only-maintainability`), run by a new CI job and by `tasks.ps1 merge-ready`: xenon (C max,
+  core + API), radon MI (none below 10; lowest is `synthetic/emails.py` 13.4, the template
+  bank), vulture at 60 % with framework decorators ignored and a reviewed whitelist, pylint
+  duplicate-code at 6 lines (0 found; 8 was the first candidate, 6 is stricter and still clean),
+  import-linter. The brief asked to *confirm* import-linter contracts run in CI: none existed;
+  added two (core imports no service; API and back office independent). Vulture found two real
+  dead items, removed rather than whitelisted: the back office's unused
+  `api_client.dossier_health` (a health-data path no screen uses: data minimisation) and my own
+  unused `READINESS` constant in `rubrics.py`.
+- 08:05 — **Decision (P2, performance)**: the Locust load test runs the API as its own uvicorn
+  process (the container's command) on the test PostgreSQL, not the Compose core stack.
+  Alternatives: Compose core in CI (builds both images each night, holds ~3 GB of Docker VM
+  locally). Same server and database; documented in performance-budget.md. Locust through
+  `uvx` (no lock change). Local run: 50 users, 60 s, 2,673 requests, 0 failures, reads p95
+  41-59 ms, writes 49-160 ms.
+- 08:10 — **Decision (P2, SQL)**: EXPLAIN on a scaled throwaway database (25k requests, 7.5k
+  dossiers, 15k tasks) showed the request list sorting the whole table (30.6 ms, growing per
+  email). Migration 0004 adds indexes on `request.created_at` and `dossier.travel_start`
+  (0.22 ms and 0.09 ms after). Tasks (4.2 ms with a camp bitmap scan) left as is.
+- 08:15 — **Decision (P2, web gates)**: Lighthouse CI and ZAP run in a nightly `web` job
+  through `infra/web/serve_stack.py` (real stack up, one command, always torn down). Not run
+  locally: npm is outside the run's allowed network list and the ZAP image is large; their
+  first result is the next CI run (deep gates also run on pushes to this branch). ZAP image
+  pinned to 2.16.1. Medium/High ZAP alerts block unless accepted in writing with an expiry.
+- 08:20 — **Decision (P2, reliability)**: the API now answers 503 + Retry-After on database
+  outages (it gave a bare 500); only the exception type is logged (its text can hold SQL
+  parameters). "Ollama down -> queued and retried" cannot be tested: no worker exists yet;
+  tested what exists (visible failure, nothing invented, human review) and added an open risk.
+- 08:25 — **Decision (P1 leftover, mutation)**: the CI mutation job had never run a mutant.
+  Reproduced in a throwaway container of the project's own image (repo read-only, only PyPI),
+  fixed by staging the core package as `./src`. Full run: 75.7 % (target 70), 40 import-time
+  mutants accepted with a reason, 290 survivors listed as undecided: triage is a next step
+  (not done in this run's time box).
+- 08:30 — **Finding**: the full suite's contract test (Schemathesis) found a pre-existing 500:
+  `latency_ms` above the 32-bit column. Bounded in the schema (422), OpenAPI regenerated,
+  changelog note (not breaking: such values already failed).
+- 08:33 — **Progress**: Package 2 complete locally (all checks green, 1,237 tests, core 98 %);
+  committing and pushing. Next: P3 (MLflow, Trackio, HF publishing dry-runs).

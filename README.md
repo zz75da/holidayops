@@ -204,6 +204,8 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `review-sheet` | Write `evaluation/review_sheet.csv`: 40 emails to grade by hand |
 | `mem` | RAM, commit, free disk and top processes; run before and after heavy steps |
 | `drop-docker-cache` | Windows: drop the page cache of Docker Desktop's WSL VM when the guard trips with the test DB running (explicit only) |
+| `merge-ready` | Heavy: every local fast gate, CI and CodeQL for HEAD and a Deep gates run under 24 h (via `gh`) → [docs/merge-readiness.md](docs/merge-readiness.md), READY / NOT READY |
+| `load-test` | Heavy: 50 Locust users against the API (uvicorn) on the test DB (run `test-db` first) → `perf-results/load-test.md`, fails over the [budgets](docs/readiness/performance-budget.md) |
 | `bench-llm [args]` | Heavy: model benchmark on native Ollama (`bench`, `validate`, `--offline` to replay cassettes), memory readings before/after |
 | `demo` | Phase 4 |
 
@@ -317,15 +319,37 @@ Highlights:
 - `services/backoffice/backoffice_tests/`: per-role dashboards and Requests screen (no health detail in HTML for roles without the full view, audited reads, R015 clearance and correction flows),
   HTMX action writing through the real FastAPI app.
 
-CI (GitHub Actions): gitleaks over the full history, a security job (lock-file check,
-pip-audit on the hashed, locked dependencies, bandit with justified exclusions), ruff + mypy,
-tests against a PostgreSQL 16 service with coverage gates, Docker image builds. `dbt build`
-joins in phase 4.
+CI (GitHub Actions, every action pinned by commit SHA): gitleaks over the full history, a
+security job (lock-file check, pip-audit on the hashed, locked dependencies, bandit with
+justified exclusions), runtime licences against the policy, hadolint, dependency review,
+ruff + mypy + OpenAPI contract + readiness rubrics, tests against a PostgreSQL 16 service with
+coverage gates (core ≥ 90 %), E2E, Docker image builds, CodeQL. **Maintainability** (ISO
+25010): xenon (no block worse than C in core and API), radon maintainability index (none
+below 10), vulture with a reviewed whitelist, pylint duplicate code (6 lines),
+import-linter contracts (the core imports no service; API and back office independent).
+SQL: list endpoints run the same number of statements whatever their size
+(`tests/integration/test_query_counts.py`); fault tests cover the database down or lost,
+Ollama down, malformed and oversized emails ([performance budget](docs/readiness/performance-budget.md)).
+
+**Deep gates** (nightly, and on demand as `pre-merge`): mutation testing of the critical
+modules (score ≥ 70 %, survivors listed with decisions), Trivy + CycloneDX SBOM per image,
+performance smoke and a 50-user Locust load test against the budgets, Lighthouse CI on the
+request list and detail (LCP < 2.5 s), ZAP baseline + API scan (Medium/High block unless
+accepted in writing). `.\tasks.ps1 merge-ready` gathers everything into
+[docs/merge-readiness.md](docs/merge-readiness.md); required checks are listed in
+[docs/readiness/branch-protection.md](docs/readiness/branch-protection.md). `dbt build` joins
+in phase 4.
 
 ## Security and evaluation documents
 
-- [Threat model](docs/security/threat-model.md) and
-  [OWASP Top 10 for LLM applications mapping](docs/security/owasp-llm-top10.md), gaps marked.
+- [Threat model](docs/security/threat-model.md),
+  [OWASP Top 10:2025 mapping](docs/security/owasp-top10-2025.md) and
+  [OWASP Top 10 for LLM applications mapping](docs/security/owasp-llm-top10.md), gaps marked;
+  [DPIA-lite](docs/security/dpia-lite.md); [security policy](SECURITY.md).
+- Readiness: [ASVS 5.0 Level 1](docs/readiness/asvs-l1.md),
+  [ML Test Score](docs/readiness/ml-test-score.md),
+  [performance budget](docs/readiness/performance-budget.md),
+  [EXPLAIN of the top 5 reads](docs/readiness/explain-top5.md).
 - [State of the art and pitfalls](docs/state-of-the-art.md): how the design compares with
   current practice, with sources.
 - [Evaluation](evaluation/README.md): frozen datasets, model benchmark, external negative sets,

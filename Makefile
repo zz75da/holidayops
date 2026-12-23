@@ -8,7 +8,7 @@ ALL_PROFILES := --profile core --profile ai --profile data --profile mocks
 
 .PHONY: help init-env keys install up down ps logs seed demo-requests test-db test-db-down test test-unit e2e \
         lint format typecheck check secrets-scan zoho-auth zoho-check clean disk gen-emails review-sheet \
-        bench-llm demo
+        bench-llm demo merge-ready load-test
 
 help:
 	@echo "init-env keys install | up [PROFILES='core ai'] down ps logs seed"
@@ -67,6 +67,12 @@ e2e:  ## Browser E2E suite on a fresh test database (stopped afterwards); writes
 		services/backoffice/backoffice_tests/e2e -p no:cacheprovider --browser chromium \
 		--output test-results --screenshot only-on-failure --tracing retain-on-failure; \
 		status=$$?; $(TEST_COMPOSE) down --volumes; exit $$status
+
+merge-ready:  ## Local fast gates + CI/deep gates via gh -> docs/merge-readiness.md
+	uv run --frozen python infra/readiness/merge_ready.py
+
+load-test:  ## 50 Locust users vs the API on the test DB (run test-db first)
+	uv run --frozen python -m infra.load.run_load
 
 lint:
 	uv run ruff check .

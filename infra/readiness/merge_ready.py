@@ -54,6 +54,47 @@ def _python(env: str) -> str:
     return str(ROOT / env / sub)
 
 
+MI_JSON = ".merge-ready-mi.json"
+PACKAGE_NAMES = ["holidayops_core", "holidayops_api", "holidayops_bo"]
+SOURCES = ["packages/holidayops_core/src", "services/api/src", "services/backoffice/src"]
+PACKAGES = [f"{src}/{pkg}" for src, pkg in zip(SOURCES, PACKAGE_NAMES, strict=True)]
+XENON = ["uvx", "--from", "xenon==0.9.3", "xenon"]
+PYLINT = ["uvx", "--from", "pylint==3.3.9", "pylint", "--disable=all"]
+DUPLICATES = [
+    "--enable=duplicate-code",
+    "--min-similarity-lines=6",
+    "--ignore-imports=y",
+    "--ignore-docstrings=y",
+    "--ignore-comments=y",
+    "--ignore-signatures=y",
+    "--ignore=migrations",
+]
+
+
+def maintainability_commands() -> list[tuple[str, list[list[str]]]]:
+    """ISO 25010 maintainability: complexity, MI, dead code, duplicates, layering."""
+    radon = ["uvx", "--from", "radon==6.0.1", "radon"]
+    return [
+        (
+            "complexity (xenon, no block worse than C)",
+            [[*XENON, "--max-absolute", "C", "packages/holidayops_core/src", "services/api/src"]],
+        ),
+        (
+            "maintainability index (radon, none below 10)",
+            [
+                [*radon, "mi", "-j", "-O", MI_JSON, *SOURCES, "-e", "*/migrations/*"],
+                ["uv", "run", "--frozen", "python", "infra/ci/maintainability_index.py", MI_JSON],
+            ],
+        ),
+        ("dead code (vulture + whitelist)", [["uvx", "--from", "vulture==2.14", "vulture"]]),
+        (
+            "duplicate code (pylint, 6 lines)",
+            [[*PYLINT, *DUPLICATES, *PACKAGES]],
+        ),
+        ("import contracts (import-linter)", [["uv", "run", "--frozen", "lint-imports"]]),
+    ]
+
+
 def local_commands() -> list[tuple[str, list[list[str]]]]:
     audit_req = str(ROOT / ".merge-ready-audit.txt")
     lic_json = str(ROOT / ".merge-ready-licenses.json")
@@ -144,6 +185,7 @@ def local_commands() -> list[tuple[str, list[list[str]]]]:
             ],
         ),
         ("OpenAPI contract", [["uv", "run", "--frozen", "holidayops-api", "openapi"]]),
+        *maintainability_commands(),
         (
             "readiness rubrics",
             [["uv", "run", "--frozen", "python", "infra/readiness/rubrics.py", "--check"]],
@@ -167,9 +209,9 @@ def local_commands() -> list[tuple[str, list[list[str]]]]:
     ]
 
 
-def run_local() -> list[Gate]:
+def run_local(commands: list[tuple[str, list[list[str]]]] | None = None) -> list[Gate]:
     gates = []
-    for name, steps in local_commands():
+    for name, steps in local_commands() if commands is None else commands:
         start = time.monotonic()
         ok, detail = True, ""
         for cmd in steps:
@@ -186,7 +228,7 @@ def run_local() -> list[Gate]:
                 detail = " / ".join(tail)[:300]
                 break
         gates.append(Gate(name, ok, detail, round(time.monotonic() - start, 1)))
-    for leftover in (".merge-ready-audit.txt", ".merge-ready-licenses.json"):
+    for leftover in (".merge-ready-audit.txt", ".merge-ready-licenses.json", MI_JSON):
         (ROOT / leftover).unlink(missing_ok=True)
     return gates
 
@@ -366,7 +408,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip-local", action="store_true")
     parser.add_argument("--skip-ci", action="store_true")
     parser.add_argument("--out", type=Path, default=ROOT / "docs" / "merge-readiness.md")
+    parser.add_argument(
+        "--only-maintainability",
+        action="store_true",
+        help="run the maintainability gates only, no report (the CI job uses this)",
+    )
     args = parser.parse_args(argv)
+    if args.only_maintainability:
+        gates = run_local(maintainability_commands())
+        for g in gates:
+            print(f"{'PASS' if g.ok else 'FAIL'} {g.name} ({g.seconds} s) {g.detail}")
+        return 0 if all(g.ok for g in gates) else 1
     # git from PATH with fixed arguments (no shell).
     sha = subprocess.run(
         ["git", "rev-parse", "HEAD"],  # noqa: S607

@@ -40,3 +40,12 @@ without a fix is recorded in `docs/merge-readiness.md` (open risks) with its mit
 ## Supported versions
 
 Only the default branch.
+
+## Security documentation
+
+- [OWASP Top 10:2025 mapping](docs/security/owasp-top10-2025.md) (controls, evidence, gaps)
+- [Threat model](docs/security/threat-model.md) and
+  [OWASP Top 10 for LLM applications](docs/security/owasp-llm-top10.md)
+- [DPIA-lite](docs/security/dpia-lite.md) for guest, health and diet data
+- [OWASP ASVS 5.0 Level 1](docs/readiness/asvs-l1.md) and accepted ZAP alerts
+  ([zap-accepted.toml](docs/security/zap-accepted.toml))

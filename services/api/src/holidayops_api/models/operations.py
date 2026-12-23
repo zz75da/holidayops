@@ -21,6 +21,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -62,6 +63,10 @@ class Request(UUIDPk, Timestamps, Base):
     __tablename__ = "request"
     __table_args__ = (CheckConstraint("min_confidence BETWEEN 0 AND 1", name="confidence_range"),)
 
+    # Indexed: the request list is ordered by it, newest first (migration 0004).
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
     email_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ops.inbound_email.id"))
     client_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ops.client.id"))
     camp_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ops.camp.id"), index=True)
@@ -119,7 +124,7 @@ class Dossier(UUIDPk, Timestamps, Base):
     request_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ops.request.id"))
     channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ops.sales_channel.id"))
     status: Mapped[DossierStatus] = mapped_column(str_enum(DossierStatus, "dossier_status"))
-    travel_start: Mapped[date] = mapped_column(Date)
+    travel_start: Mapped[date] = mapped_column(Date, index=True)  # list order (0004)
     travel_end: Mapped[date] = mapped_column(Date)
     adults: Mapped[int] = mapped_column(SmallInteger)
     children: Mapped[int] = mapped_column(SmallInteger, default=0)

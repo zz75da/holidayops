@@ -138,12 +138,8 @@ def _quoted_class(norm: str) -> HealthClass | None:
     return None
 
 
-def enrich_item(item: HealthItemResult) -> HealthItemResult:
-    """A copy of the item with the derived fields set; the declaration itself is unchanged."""
-    text = item.quote or ""
-    norm = normalise_text(text)
-    clarify: list[str] = []
-    base = _FROM_KIND[item.kind]
+def _normalized_class(base: HealthClass, norm: str, clarify: list[str]) -> HealthClass:
+    """The class the quote supports, given the model's kind; asks when they disagree."""
     quoted = _quoted_class(norm)
     cls = base
     if quoted is not None and _RANK[quoted] >= _RANK[base] and base is not HealthClass.OTHER_HEALTH:
@@ -154,6 +150,31 @@ def enrich_item(item: HealthItemResult) -> HealthItemResult:
         clarify.append(CLARIFY_CLASS)  # the model read more than the quote says: keep, ask
     if _ALLERGY_RE.search(norm) and _INTOLERANCE_RE.search(norm):
         clarify.append(CLARIFY_CLASS)
+    return cls
+
+
+def _diet(
+    text: str, cls: HealthClass, clarify: list[str]
+) -> tuple[DietCode | None, DietStrictness | None]:
+    diet = diet_of(text)
+    if diet is None and cls is HealthClass.DIETARY_PREFERENCE:
+        diet = DietCode.OTHER
+    if diet is None:
+        return None, None
+    strictness, unclear = strictness_of(text)
+    certified = diet in (DietCode.HALAL, DietCode.KOSHER)
+    if unclear or (certified and strictness is DietStrictness.UNKNOWN):
+        clarify.append(CLARIFY_DIET_STRICTNESS)
+    return diet, strictness
+
+
+def enrich_item(item: HealthItemResult) -> HealthItemResult:
+    """A copy of the item with the derived fields set; the declaration itself is unchanged."""
+    text = item.quote or ""
+    norm = normalise_text(text)
+    clarify: list[str] = []
+    base = _FROM_KIND[item.kind]
+    cls = _normalized_class(base, norm, clarify)
     codes, ambiguous = allergen_codes(text)
     if ambiguous:
         clarify.append(CLARIFY_ALLERGEN_GROUP)
@@ -164,15 +185,7 @@ def enrich_item(item: HealthItemResult) -> HealthItemResult:
         and not anaphylaxis
     ):
         clarify.append(CLARIFY_SEVERITY)
-    diet = diet_of(text)
-    strictness: DietStrictness | None = None
-    if diet is None and cls is HealthClass.DIETARY_PREFERENCE:
-        diet = DietCode.OTHER
-    if diet is not None:
-        strictness, unclear = strictness_of(text)
-        certified = diet in (DietCode.HALAL, DietCode.KOSHER)
-        if unclear or (certified and strictness is DietStrictness.UNKNOWN):
-            clarify.append(CLARIFY_DIET_STRICTNESS)
+    diet, strictness = _diet(text, cls, clarify)
     return item.model_copy(
         update={
             "normalized_class": cls,

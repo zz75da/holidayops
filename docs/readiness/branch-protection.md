@@ -24,6 +24,7 @@ Names exactly as GitHub shows them (job names):
 | `Secret scan (gitleaks)` | CI | no secret in history |
 | `Dependency audit, SAST, pinned lock` | CI | pip-audit, bandit, lock and pins |
 | `Licenses (runtime dependencies vs policy)` | CI | license policy |
+| `Maintainability (complexity, MI, dead code, duplicates, layering)` | CI | xenon (no block worse than C), maintainability index, vulture, duplicate code, import-linter contracts |
 | `Dockerfile lint (hadolint)` | CI | Dockerfile hygiene |
 | `Dependency review (pull requests)` | CI | new vulnerable dependencies (needs the dependency graph enabled) |
 | `Lint and types` | CI | ruff, mypy strict, readiness rubrics, OpenAPI contract |
@@ -32,7 +33,8 @@ Names exactly as GitHub shows them (job names):
 | `Build images` | CI | images build |
 | `CodeQL (Python)` | CodeQL | code scanning |
 
-The deep gates (mutation testing, Trivy + SBOM, performance smoke) are not a per-PR check:
+The deep gates (mutation testing, Trivy + SBOM, performance smoke and 50-user load test,
+Lighthouse CI, ZAP baseline + API scan) are not a per-PR check:
 they run nightly and on demand (`pre-merge`), and the PR checklist plus
 `tasks.ps1 merge-ready` require a green run within 24 hours before a phase is merged.
 
@@ -57,6 +59,7 @@ gh api -X PUT repos/zz75da/holidayops/branches/main/protection \
       {"context": "Secret scan (gitleaks)"},
       {"context": "Dependency audit, SAST, pinned lock"},
       {"context": "Licenses (runtime dependencies vs policy)"},
+      {"context": "Maintainability (complexity, MI, dead code, duplicates, layering)"},
       {"context": "Dockerfile lint (hadolint)"},
       {"context": "Dependency review (pull requests)"},
       {"context": "Lint and types"},

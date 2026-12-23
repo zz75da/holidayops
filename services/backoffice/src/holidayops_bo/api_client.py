@@ -56,11 +56,6 @@ class ApiClient:
         )
         return result
 
-    # ------------------------------------------------------------------ dossiers
-    def dossier_health(self, dossier_id: uuid.UUID) -> dict[str, Any]:
-        result: dict[str, Any] = self._request("GET", f"/dossiers/{dossier_id}/health")
-        return result
-
     # ------------------------------------------------------------------ requests
     def list_requests(self, status: str | None = None) -> list[dict[str, Any]]:
         params = {"status": status} if status else {}

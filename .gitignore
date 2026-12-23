@@ -61,3 +61,5 @@ test-results/
 perf-results/
 .mutants/
 mutants/
+.merge-ready-*
+/src/

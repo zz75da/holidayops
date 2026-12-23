@@ -76,6 +76,10 @@ def main(argv: list[str] | None = None) -> int:
     text = summary(stats, names, decisions, args.min_score)
     if args.out:
         args.out.write_text(text, encoding="utf-8", newline="\n")
+    # Mutant names of methods contain "ǁ": a Windows console (cp1252) cannot print it.
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(encoding="utf-8", errors="replace")
     print(text)
     value, total = score(stats)
     return 0 if total and value >= args.min_score else 1

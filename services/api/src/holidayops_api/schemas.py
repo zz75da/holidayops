@@ -46,6 +46,9 @@ class CampOut(ORM):
 
 
 # ---------------------------------------------------------------- requests
+PG_INT_MAX = 2_147_483_647
+
+
 class InboundEmailIn(BaseModel):
     message_id: str = Field(max_length=255)
     mailpit_id: str | None = Field(default=None, max_length=64)
@@ -64,7 +67,8 @@ class RequestCreate(BaseModel):
     extraction: dict[str, Any] = Field(default_factory=dict)
     min_confidence: Decimal | None = Field(default=None, ge=0, le=1)
     model: str | None = None
-    latency_ms: int | None = Field(default=None, ge=0)
+    # The column is a PostgreSQL integer: larger values were a 500 (found by Schemathesis).
+    latency_ms: int | None = Field(default=None, ge=0, le=PG_INT_MAX)
 
 
 class RequestOut(ORM):

@@ -29,3 +29,8 @@ action = "Choose a license (e.g. MIT or Apache-2.0) and add LICENSE"
 risk = "Health data are not encrypted at column level (ADR 023 proposed)"
 mitigation = "Database grants, retention purge, health views per role"
 action = "Decide ADR 023"
+
+[[risks]]
+risk = "No ingestion worker yet: when Ollama is down an email is not queued and retried automatically"
+mitigation = "The extraction fails visibly (ok false, reason kept, nothing invented) and every request goes to a human (tests/unit/test_faults.py)"
+action = "Worker phase: durable queue, retry with backoff, dead-letter list on the dashboard"

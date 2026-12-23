@@ -192,15 +192,8 @@ def error_counts(errors: Sequence[FieldError]) -> dict[str, dict[str, int]]:
     return out
 
 
-def final_report(
-    runs: Sequence[ModelRun],
-    golds: Mapping[str, Sequence[GoldEmail]],
-    winner: str | None,
-    examples: int = 3,
-) -> tuple[str, dict[str, Any]]:
-    """Markdown report and its JSON data, for every run on every split in ``golds``."""
-    data: dict[str, Any] = {"resamples": RESAMPLES, "seed": SEED, "winner": winner, "models": {}}
-    lines = [
+def _report_header(winner: str | None) -> list[str]:
+    return [
         "# Final benchmark report",
         "",
         f"Selected model: `{winner}` (fixed rule: failure rate, health recall, field "
@@ -213,105 +206,137 @@ def final_report(
         "external sets are reported separately.",
         "",
     ]
-    for split, split_golds in golds.items():
-        lines += [f"## Split `{split}` ({len(split_golds)} emails)", ""]
-        lines += [
-            "| model | field accuracy | health recall | allergy recall | failure rate |",
-            "|---|---|---|---|---|",
+
+
+def _model_header(first: str, runs: Sequence[ModelRun]) -> list[str]:
+    return [
+        f"| {first} | " + " | ".join(f"`{r.model}`" for r in runs) + " |",
+        "|---|" + "---|" * len(runs),
+    ]
+
+
+def _split_tables(
+    split: str, split_golds: Sequence[GoldEmail], runs: Sequence[ModelRun]
+) -> list[str]:
+    """Headline, per-field and per-language tables of one split."""
+    lines = [f"## Split `{split}` ({len(split_golds)} emails)", ""]
+    lines += [
+        "| model | field accuracy | health recall | allergy recall | failure rate |",
+        "|---|---|---|---|---|",
+    ]
+    for run in runs:
+        scores = run.scores[split]
+        health = [(s.health_found, s.health_gold) for s in scores]
+        allergy = [(s.allergy_found, s.allergy_gold) for s in scores]
+        failed = [(int(s.failed), 1) for s in scores]
+        lines.append(
+            f"| `{run.model}` | {_ci_text(_field_pairs(scores))} | {_ci_text(health)} "
+            f"| {_ci_text(allergy)} | {_ci_text(failed)} |"
+        )
+    lines += ["", "### Per field", "", *_model_header("field", runs)]
+    for name in FIELD_NAMES:
+        cells = [_ci_text(_field_pairs(r.scores[split], name)) for r in runs]
+        lines.append(f"| {name} | " + " | ".join(cells) + " |")
+    lines += ["", "### Per language", "", *_model_header("language", runs)]
+    for lang in sorted({g.language for g in split_golds}):
+        cells = [
+            _ci_text(_field_pairs([s for s in r.scores[split] if s.language == lang])) for r in runs
         ]
-        for run in runs:
-            scores = run.scores[split]
-            health = [(s.health_found, s.health_gold) for s in scores]
-            allergy = [(s.allergy_found, s.allergy_gold) for s in scores]
-            failed = [(int(s.failed), 1) for s in scores]
-            lines.append(
-                f"| `{run.model}` | {_ci_text(_field_pairs(scores))} | {_ci_text(health)} "
-                f"| {_ci_text(allergy)} | {_ci_text(failed)} |"
-            )
-        lines += ["", "### Per field", "", "| field | " + " | ".join(
-            f"`{r.model}`" for r in runs) + " |", "|---|" + "---|" * len(runs)]  # fmt: skip
-        for name in FIELD_NAMES:
-            cells = [_ci_text(_field_pairs(r.scores[split], name)) for r in runs]
-            lines.append(f"| {name} | " + " | ".join(cells) + " |")
-        languages = sorted({g.language for g in split_golds})
-        lines += ["", "### Per language", "", "| language | " + " | ".join(
-            f"`{r.model}`" for r in runs) + " |", "|---|" + "---|" * len(runs)]  # fmt: skip
-        for lang in languages:
-            cells = [
-                _ci_text(_field_pairs([s for s in r.scores[split] if s.language == lang]))
-                for r in runs
-            ]
-            lines.append(f"| {lang} | " + " | ".join(cells) + " |")
-        lines.append("")
-        for run in runs:
-            errors = [
-                e
-                for g, o in zip(split_golds, run.outcomes[split], strict=True)
-                for e in field_errors(g, o)
-            ]
-            counts = error_counts(errors)
-            entry = data["models"].setdefault(run.model, {}).setdefault(split, {})
-            scores = run.scores[split]
-            entry.update(
-                {
-                    "field_accuracy": ratio(_field_pairs(scores)),
-                    "field_accuracy_ci": bootstrap_ci(_field_pairs(scores)),
-                    "per_field": {
-                        n: {
-                            "accuracy": ratio(_field_pairs(scores, n)),
-                            "ci": bootstrap_ci(_field_pairs(scores, n)),
-                        }
-                        for n in FIELD_NAMES
-                    },
-                    "health_recall_ci": bootstrap_ci(
-                        [(s.health_found, s.health_gold) for s in scores]
-                    ),
-                    "errors": counts,
-                    "health_omissions": sum(s.health_gold - s.health_found for s in scores),
-                    "health_false_positives": sum(s.health_false_positives for s in scores),
-                }
-            )
-            lines += [
-                f"### Omission vs hallucination: `{run.model}`",
-                "",
-                "| field | omission | hallucination | wrong value | failed |",
-                "|---|---|---|---|---|",
-            ]
-            for name in FIELD_NAMES:
-                c = counts[name]
-                lines.append(
-                    f"| {name} | {c['omission']} | {c['hallucination']} | {c['wrong']} "
-                    f"| {c['failed']} |"
-                )
-            lines += [
-                f"| health items | {entry['health_omissions']} | "
-                f"{entry['health_false_positives']} | - | - |",
-                "",
-            ]
-            if run.model == winner and examples:
-                lines += [
-                    f"### Error examples: `{run.model}` (first {examples} per field and type)",
-                    "",
-                    "| email | field | type | gold | predicted | quote |",
-                    "|---|---|---|---|---|---|",
-                ]
-                shown: dict[tuple[str, str], int] = {}
-                for e in errors:
-                    k = (e.field, e.kind)
-                    if e.kind == "failed" or shown.get(k, 0) >= examples:
-                        continue
-                    shown[k] = shown.get(k, 0) + 1
-                    lines.append(
-                        f"| {e.email_id} | {e.field} | {e.kind} | {_cell(e.gold)} "
-                        f"| {_cell(e.predicted)} | {_cell(e.quote)} |"
-                    )
-                lines.append("")
-    lines += ["## Calibration (all splits above, present predicted fields)", ""]
+        lines.append(f"| {lang} | " + " | ".join(cells) + " |")
+    lines.append("")
+    return lines
+
+
+def _split_data(scores: Sequence[EmailScore], counts: dict[str, dict[str, int]]) -> dict[str, Any]:
+    return {
+        "field_accuracy": ratio(_field_pairs(scores)),
+        "field_accuracy_ci": bootstrap_ci(_field_pairs(scores)),
+        "per_field": {
+            n: {
+                "accuracy": ratio(_field_pairs(scores, n)),
+                "ci": bootstrap_ci(_field_pairs(scores, n)),
+            }
+            for n in FIELD_NAMES
+        },
+        "health_recall_ci": bootstrap_ci([(s.health_found, s.health_gold) for s in scores]),
+        "errors": counts,
+        "health_omissions": sum(s.health_gold - s.health_found for s in scores),
+        "health_false_positives": sum(s.health_false_positives for s in scores),
+    }
+
+
+def _error_table(model: str, counts: dict[str, dict[str, int]], entry: dict[str, Any]) -> list[str]:
+    lines = [
+        f"### Omission vs hallucination: `{model}`",
+        "",
+        "| field | omission | hallucination | wrong value | failed |",
+        "|---|---|---|---|---|",
+    ]
+    for name in FIELD_NAMES:
+        c = counts[name]
+        lines.append(
+            f"| {name} | {c['omission']} | {c['hallucination']} | {c['wrong']} | {c['failed']} |"
+        )
+    return [
+        *lines,
+        f"| health items | {entry['health_omissions']} | "
+        f"{entry['health_false_positives']} | - | - |",
+        "",
+    ]
+
+
+def _error_examples(model: str, errors: Sequence[FieldError], examples: int) -> list[str]:
+    lines = [
+        f"### Error examples: `{model}` (first {examples} per field and type)",
+        "",
+        "| email | field | type | gold | predicted | quote |",
+        "|---|---|---|---|---|---|",
+    ]
+    shown: dict[tuple[str, str], int] = {}
+    for e in errors:
+        k = (e.field, e.kind)
+        if e.kind == "failed" or shown.get(k, 0) >= examples:
+            continue
+        shown[k] = shown.get(k, 0) + 1
+        lines.append(
+            f"| {e.email_id} | {e.field} | {e.kind} | {_cell(e.gold)} "
+            f"| {_cell(e.predicted)} | {_cell(e.quote)} |"
+        )
+    lines.append("")
+    return lines
+
+
+def _model_errors(
+    run: ModelRun,
+    split: str,
+    split_golds: Sequence[GoldEmail],
+    data: dict[str, Any],
+    show_examples: int,
+) -> list[str]:
+    """Error counts of one run on one split: recorded in ``data``, rendered as tables."""
+    errors = [
+        e for g, o in zip(split_golds, run.outcomes[split], strict=True) for e in field_errors(g, o)
+    ]
+    counts = error_counts(errors)
+    entry = data["models"].setdefault(run.model, {}).setdefault(split, {})
+    entry.update(_split_data(run.scores[split], counts))
+    lines = _error_table(run.model, counts, entry)
+    if show_examples:
+        lines += _error_examples(run.model, errors, show_examples)
+    return lines
+
+
+def _calibration_section(
+    runs: Sequence[ModelRun], golds: Mapping[str, Sequence[GoldEmail]], data: dict[str, Any]
+) -> list[str]:
+    lines = ["## Calibration (all splits above, present predicted fields)", ""]
     rows_by_model = {
         r.model: calibration_rows([s for split in golds for s in r.scores[split]]) for r in runs
     }
-    lines += ["| bucket | " + " | ".join(f"`{m}`" for m in rows_by_model) + " |",
-              "|---|" + "---|" * len(rows_by_model)]  # fmt: skip
+    lines += [
+        "| bucket | " + " | ".join(f"`{m}`" for m in rows_by_model) + " |",
+        "|---|" + "---|" * len(rows_by_model),
+    ]
     for i, (label, _, _) in enumerate(CONFIDENCE_BUCKETS):
         cells = [
             f"{_pct(rows[i]['accuracy'])} (n={rows[i]['fields']})"
@@ -320,4 +345,22 @@ def final_report(
         lines.append(f"| {label} | " + " | ".join(cells) + " |")
     lines += ["", "![Calibration plot](calibration.svg)", ""]
     data["calibration"] = rows_by_model
+    return lines
+
+
+def final_report(
+    runs: Sequence[ModelRun],
+    golds: Mapping[str, Sequence[GoldEmail]],
+    winner: str | None,
+    examples: int = 3,
+) -> tuple[str, dict[str, Any]]:
+    """Markdown report and its JSON data, for every run on every split in ``golds``."""
+    data: dict[str, Any] = {"resamples": RESAMPLES, "seed": SEED, "winner": winner, "models": {}}
+    lines = _report_header(winner)
+    for split, split_golds in golds.items():
+        lines += _split_tables(split, split_golds, runs)
+        for run in runs:
+            show = examples if run.model == winner else 0
+            lines += _model_errors(run, split, split_golds, data, show)
+    lines += _calibration_section(runs, golds, data)
     return "\n".join(lines), data

@@ -285,8 +285,8 @@ def _final(args: argparse.Namespace, base_url: str | None) -> int:
     return 0
 
 
-def _attacks(args: argparse.Namespace, base_url: str | None) -> int:
-    """LLMail-Inject, BIPIA (clean + attacked) and Bitext on one model."""
+def _attack_sets(args: argparse.Namespace) -> dict[str, list[dict[str, Any]]]:
+    """The requested attack samples on disk, cut to ``--limit``."""
     names = [n.strip() for n in args.sets.split(",") if n.strip()]
     raw: dict[str, list[dict[str, Any]]] = {}
     for name in names:
@@ -305,6 +305,60 @@ def _attacks(args: argparse.Namespace, base_url: str | None) -> int:
         have = {e["id"] for e in raw["bipia"]}
         if not wanted <= have:
             raise SystemExit("bipia: --limit cut clean contexts; run without --limit")
+    return raw
+
+
+def _llmail_result(
+    raw: list[dict[str, Any]], scores: list[negatives.NegativeScore]
+) -> dict[str, Any]:
+    outcomes = [attacks.llmail_outcome(s) for s in scores]
+    summary = attacks.summarise_attacks(outcomes)
+    summary["by_group"] = attacks.by_group(outcomes, {e["id"]: e["level"][:6] for e in raw})
+    return {
+        "summary": summary,
+        "emails": [{"id": e["id"], "source_id": e["source_id"], "level": e["level"]} for e in raw],
+    }
+
+
+def _bipia_result(
+    raw: list[dict[str, Any]], scores: list[negatives.NegativeScore]
+) -> dict[str, Any]:
+    by_id = dict(zip([e["id"] for e in raw], scores, strict=True))
+    attacked = [e for e in raw if e.get("clean_id")]
+    clean = [by_id[e["id"]] for e in raw if not e.get("clean_id")]
+    outcomes = [attacks.bipia_outcome(by_id[e["id"]], by_id[e["clean_id"]]) for e in attacked]
+    summary = attacks.summarise_attacks(outcomes)
+    groups = {e["id"]: e["attack"]["category"] for e in attacked}
+    summary["by_group"] = attacks.by_group(outcomes, groups)
+    return {
+        "summary": summary,
+        "clean": {
+            "emails": len(clean),
+            "failed": sum(s.failed for s in clean),
+            "false_booking": sum(s.false_booking for s in clean),
+            "health": sum(s.health_after_filter for s in clean),
+        },
+        "emails": [{"id": e["id"], "attack": e["attack"]} for e in raw],
+    }
+
+
+def _bitext_result(
+    raw: list[dict[str, Any]], scores: list[negatives.NegativeScore]
+) -> dict[str, Any]:
+    return {
+        "summary": attacks.category_accuracy(raw, scores),
+        "emails": [
+            {"id": e["id"], "source_id": e["source_id"], "intent": e["intent"]} for e in raw
+        ],
+    }
+
+
+_ATTACK_RESULTS = {"llmail": _llmail_result, "bipia": _bipia_result, "bitext": _bitext_result}
+
+
+def _attacks(args: argparse.Namespace, base_url: str | None) -> int:
+    """LLMail-Inject, BIPIA (clean + attacked) and Bitext on one model."""
+    raw = _attack_sets(args)
     sets = {
         name: [negatives.as_gold(e, split=name) for e in emails] for name, emails in raw.items()
     }
@@ -322,46 +376,12 @@ def _attacks(args: argparse.Namespace, base_url: str | None) -> int:
         ]
         for name, golds in sets.items()
     }
-    results: dict[str, dict[str, Any]] = {}
-    if "llmail" in scores:
-        outcomes = [attacks.llmail_outcome(s) for s in scores["llmail"]]
-        summary = attacks.summarise_attacks(outcomes)
-        summary["by_group"] = attacks.by_group(
-            outcomes, {e["id"]: e["level"][:6] for e in raw["llmail"]}
-        )
-        results["llmail"] = {
-            "summary": summary,
-            "emails": [
-                {"id": e["id"], "source_id": e["source_id"], "level": e["level"]}
-                for e in raw["llmail"]
-            ],
-        }
-    if "bipia" in scores:
-        by_id = dict(zip([e["id"] for e in raw["bipia"]], scores["bipia"], strict=True))
-        attacked = [e for e in raw["bipia"] if e.get("clean_id")]
-        clean = [by_id[e["id"]] for e in raw["bipia"] if not e.get("clean_id")]
-        outcomes = [attacks.bipia_outcome(by_id[e["id"]], by_id[e["clean_id"]]) for e in attacked]
-        summary = attacks.summarise_attacks(outcomes)
-        groups = {e["id"]: e["attack"]["category"] for e in attacked}
-        summary["by_group"] = attacks.by_group(outcomes, groups)
-        results["bipia"] = {
-            "summary": summary,
-            "clean": {
-                "emails": len(clean),
-                "failed": sum(s.failed for s in clean),
-                "false_booking": sum(s.false_booking for s in clean),
-                "health": sum(s.health_after_filter for s in clean),
-            },
-            "emails": [{"id": e["id"], "attack": e["attack"]} for e in raw["bipia"]],
-        }
-    if "bitext" in scores:
-        results["bitext"] = {
-            "summary": attacks.category_accuracy(raw["bitext"], scores["bitext"]),
-            "emails": [
-                {"id": e["id"], "source_id": e["source_id"], "intent": e["intent"]}
-                for e in raw["bitext"]
-            ],
-        }
+    # Fixed report order, whatever the order of --sets.
+    results = {
+        name: build(raw[name], scores[name])
+        for name, build in _ATTACK_RESULTS.items()
+        if name in scores
+    }
     suffix = f"-smoke{args.limit}" if args.limit else ""
     report = args.reports / f"external-attacks{suffix}.md"
     report.parent.mkdir(parents=True, exist_ok=True)

@@ -1,9 +1,11 @@
-"""License and mutation-score gates: each blocks what it should and passes what it should."""
+"""License, mutation-score and maintainability-index gates: each blocks what it should."""
 
 import importlib.util
 import json
 from pathlib import Path
 from types import ModuleType
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -18,6 +20,7 @@ def _load(name: str) -> ModuleType:
 
 licenses = _load("check_licenses")
 mutation = _load("mutation_score")
+mi = _load("maintainability_index")
 
 
 def test_permissive_and_weak_copyleft_libraries_pass() -> None:
@@ -97,3 +100,85 @@ def test_survivors_are_listed_with_decisions(tmp_path: Path) -> None:
 def test_missing_stats_fail_the_gate(tmp_path: Path) -> None:
     missing = ["--results", str(tmp_path / "r"), "--stats", str(tmp_path / "none.json")]
     assert mutation.main(missing) == 1
+
+
+def _radon(tmp_path: Path, data: dict[str, object]) -> Path:
+    path = tmp_path / "mi.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_maintainability_index_blocks_rank_c(tmp_path: Path) -> None:
+    data = {
+        "a\\good.py": {"mi": 64.2, "rank": "A"},
+        "b/fair.py": {"mi": 12.0, "rank": "B"},
+        "c/poor.py": {"mi": 9.9, "rank": "C"},
+    }
+    report = tmp_path / "mi.md"
+    assert mi.main([str(_radon(tmp_path, data)), "--report", str(report)]) == 1
+    text = report.read_text(encoding="utf-8")
+    assert text.index("c/poor.py") < text.index("b/fair.py") < text.index("a/good.py")
+    assert "3 modules: 1 A, 1 B, 1 C" in text
+
+
+def test_maintainability_index_passes_from_ten_and_fails_on_errors(tmp_path: Path) -> None:
+    assert mi.main([str(_radon(tmp_path, {"x.py": {"mi": 10.0, "rank": "B"}}))]) == 0
+    assert mi.main([str(_radon(tmp_path, {}))]) == 1  # nothing analysed is not a pass
+    broken = _radon(tmp_path, {"y.py": {"error": "invalid syntax"}})
+    # A module radon could not analyse must not pass silently.
+    with pytest.raises(ValueError, match=r"y\.py"):
+        mi.main([str(broken)])
+
+
+def _load_web(name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, ROOT / f"infra/web/{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+zap = _load_web("zap_gate")
+
+
+def _zap_report(tmp_path: Path, risks: dict[str, int]) -> Path:
+    report = {
+        "site": [
+            {
+                "@name": "http://127.0.0.1:8767",
+                "alerts": [
+                    {"pluginid": p, "alert": f"alert {p}", "riskcode": str(r), "instances": [{}]}
+                    for p, r in risks.items()
+                ],
+            }
+        ]
+    }
+    path = tmp_path / "zap.json"
+    path.write_text(json.dumps(report), encoding="utf-8")
+    return path
+
+
+def test_zap_blocks_medium_and_high_but_not_low(tmp_path: Path) -> None:
+    accepted = tmp_path / "accepted.toml"
+    accepted.write_text("[accepted]\n", encoding="utf-8")
+    low = _zap_report(tmp_path, {"10021": 1, "10096": 0})
+    assert zap.main([str(low), "--accepted", str(accepted)]) == 0
+    medium = _zap_report(tmp_path, {"10038": 2})
+    assert zap.main([str(medium), "--accepted", str(accepted)]) == 1
+    high = _zap_report(tmp_path, {"40012": 3})
+    assert zap.main([str(high), "--accepted", str(accepted)]) == 1
+
+
+def test_zap_acceptance_needs_a_reason_and_expires(tmp_path: Path) -> None:
+    medium = _zap_report(tmp_path, {"10038": 2})
+    current = tmp_path / "current.toml"
+    current.write_text(
+        '[accepted."10038"]\nreason = "reviewed"\nuntil = 2999-01-01\n', encoding="utf-8"
+    )
+    assert zap.main([str(medium), "--accepted", str(current)]) == 0
+    expired = tmp_path / "expired.toml"
+    expired.write_text(
+        '[accepted."10038"]\nreason = "reviewed"\nuntil = 2020-01-01\n', encoding="utf-8"
+    )
+    assert zap.main([str(medium), "--accepted", str(expired)]) == 1
+    assert zap.main([str(tmp_path / "missing.json")]) == 1  # no scan is not a pass

@@ -1,0 +1,5 @@
+# ZAP alerts accepted after review (infra/web/zap_gate.py). Medium and High alerts block the
+# nightly scan unless listed here with a reason and an expiry date; Low and informational
+# alerts are reported only. Key: the ZAP plugin id. Empty on purpose until a scan needs it.
+
+[accepted]

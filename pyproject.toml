@@ -16,6 +16,7 @@ dev = [
     "pre-commit>=4.0",
     "django-stubs[compatible-mypy]>=5.1",
     "schemathesis>=4.0",
+    "import-linter>=2.1",
 ]
 e2e = [
     "axe-playwright-python>=0.1.4",
@@ -61,6 +62,8 @@ known-first-party = ["holidayops_core", "holidayops_api", "holidayops_bo", "test
 "conftest.py" = ["PLC0415"]
 # Seeded, reproducible synthetic data: random.Random is the point, not a security risk.
 "packages/holidayops_core/src/holidayops_core/synthetic/**" = ["S311"]
+# Load-test traffic mix: picking ids and values at random is not a security function.
+"infra/load/locustfile.py" = ["S311"]
 # Read-only mirrors of Alembic tables: nullable columns stay nullable, no __str__ needed.
 "services/backoffice/src/holidayops_bo/ops/models.py" = ["DJ001", "DJ008"]
 "services/backoffice/backoffice_tests/**" = ["S101", "S105", "S106", "PLC0415", "PT018"]
@@ -98,17 +101,21 @@ filterwarnings = [
 ]
 
 [tool.mutmut]
-# Critical modules only (docs/readiness/mutation-testing.md): rules engine, permissions, quote
-# alignment, health filter and cues, enrichment. Pricing does not exist yet (phase 3).
-source_paths = ["packages/holidayops_core/src/"]
+# Critical modules only: rules engine, permissions, quote alignment, health filter and cues,
+# enrichment. Pricing does not exist yet (phase 3). mutmut names mutants after their path and
+# only understands a top-level src/ (or flat) layout, so the deep-gates job first copies the
+# core package to ./src (CI only, never committed): with the workspace path, every mutant was
+# named packages.holidayops_core.src... and none was ever run. Decisions on survivors:
+# docs/readiness/mutation-decisions.toml.
+source_paths = ["src/"]
 only_mutate = [
-    "packages/holidayops_core/src/holidayops_core/rules/engine.py",
-    "packages/holidayops_core/src/holidayops_core/permissions/policy.py",
-    "packages/holidayops_core/src/holidayops_core/permissions/matrix.py",
-    "packages/holidayops_core/src/holidayops_core/extraction/alignment.py",
-    "packages/holidayops_core/src/holidayops_core/extraction/health_filter.py",
-    "packages/holidayops_core/src/holidayops_core/extraction/health_cues.py",
-    "packages/holidayops_core/src/holidayops_core/extraction/enrichment.py",
+    "src/holidayops_core/rules/engine.py",
+    "src/holidayops_core/permissions/policy.py",
+    "src/holidayops_core/permissions/matrix.py",
+    "src/holidayops_core/extraction/alignment.py",
+    "src/holidayops_core/extraction/health_filter.py",
+    "src/holidayops_core/extraction/health_cues.py",
+    "src/holidayops_core/extraction/enrichment.py",
 ]
 # The unit tests of those modules (no database, no infra scripts).
 pytest_add_cli_args_test_selection = [
@@ -144,3 +151,34 @@ omit = ["*/migrations/*"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+# Layering (ISO 25010 modularity): the core is a library the services build on.
+[tool.importlinter]
+root_packages = ["holidayops_core", "holidayops_api", "holidayops_bo"]
+
+[[tool.importlinter.contracts]]
+name = "core imports no service"
+type = "forbidden"
+source_modules = ["holidayops_core"]
+forbidden_modules = ["holidayops_api", "holidayops_bo"]
+
+[[tool.importlinter.contracts]]
+name = "back office writes only through the API, never its code"
+type = "independence"
+modules = ["holidayops_api", "holidayops_bo"]
+
+# Dead code (vulture): framework hooks are reached by registration, not by a call.
+[tool.vulture]
+paths = [
+    "packages/holidayops_core/src", "services/api/src", "services/backoffice/src",
+    "tests", "services/backoffice/backoffice_tests", "evaluation/tools", "infra",
+    "infra/ci/vulture_whitelist.py",
+]
+exclude = ["*/migrations/*", ".mutants/", "mutants/"]
+min_confidence = 60
+ignore_decorators = [
+    "@router.*", "@health_router.*", "@model_validator", "@field_validator", "@receiver",
+    "@admin.*", "@login_required", "@require_POST", "@require_action", "@pytest.fixture",
+    "@task",
+]
+ignore_names = ["model_config", "Meta", "Command", "handle", "*Config", "ready", "wait_time", "weight"]

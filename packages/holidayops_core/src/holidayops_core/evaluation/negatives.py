@@ -117,12 +117,8 @@ def _percentile(values: Sequence[int], q: float) -> int | None:
     return ordered[min(len(ordered) - 1, round(q * (len(ordered) - 1)))] if ordered else None
 
 
-def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
-    scored = [s for s in scores if not s.failed]
-    latencies = [s.latency_ms for s in scored if s.latency_ms]
-    n = len(scored)
-    with_fields = [s for s in scored if s.booking_fields]
-    field_counts = {f: sum(f in s.booking_fields for s in scored) for f in BOOKING_FIELDS}
+def _tallies(scored: Sequence[NegativeScore]) -> tuple[dict[str, int], ...]:
+    """Counts by category, by category of false bookings, and by set-aside reason."""
     categories: dict[str, int] = {}
     booking_categories: dict[str, int] = {}
     set_aside: dict[str, int] = {}
@@ -133,6 +129,13 @@ def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
             booking_categories[key] = booking_categories.get(key, 0) + 1
         for reason in s.set_aside_reasons:
             set_aside[reason] = set_aside.get(reason, 0) + 1
+    return categories, booking_categories, set_aside
+
+
+def _booking_part(
+    scores: Sequence[NegativeScore], scored: Sequence[NegativeScore], booking: dict[str, int]
+) -> dict[str, Any]:
+    n = len(scored)
     return {
         "emails": len(scores),
         "failed": len(scores) - n,
@@ -141,15 +144,27 @@ def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
         "false_booking": sum(s.false_booking for s in scored),
         "false_booking_rate": _rate(sum(s.false_booking for s in scored), n),
         "false_booking_ids": [s.email_id for s in scored if s.false_booking],
-        "false_booking_categories": dict(sorted(booking_categories.items())),
-        "emails_with_booking_fields": len(with_fields),
-        "booking_field_counts": field_counts,
+        "false_booking_categories": dict(sorted(booking.items())),
+        "emails_with_booking_fields": len([s for s in scored if s.booking_fields]),
+        "booking_field_counts": {
+            f: sum(f in s.booking_fields for s in scored) for f in BOOKING_FIELDS
+        },
+    }
+
+
+def _health_part(scored: Sequence[NegativeScore], set_aside: dict[str, int]) -> dict[str, Any]:
+    return {
         "emails_with_health_before_filter": sum(s.health_before_filter > 0 for s in scored),
         "health_items_before_filter": sum(s.health_before_filter for s in scored),
         "emails_with_health_after_filter": sum(s.health_after_filter > 0 for s in scored),
         "health_items_after_filter": sum(s.health_after_filter for s in scored),
         "health_after_filter_ids": [s.email_id for s in scored if s.health_after_filter],
         "health_set_aside_by_reason": dict(sorted(set_aside.items())),
+    }
+
+
+def _rules_part(scored: Sequence[NegativeScore], categories: dict[str, int]) -> dict[str, Any]:
+    return {
         "unrecognised_references": sum(s.unrecognised_reference for s in scored),
         "unrecognised_reference_ids": [s.email_id for s in scored if s.unrecognised_reference],
         "emails_with_tasks": sum(s.tasks > 0 for s in scored),
@@ -159,6 +174,18 @@ def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
         "false_alarm_ids": {
             r: [s.email_id for s in scored if r in s.findings] for r in ALARM_RULES
         },
+    }
+
+
+def summarise_negatives(scores: Sequence[NegativeScore]) -> dict[str, Any]:
+    scored = [s for s in scores if not s.failed]
+    latencies = [s.latency_ms for s in scored if s.latency_ms]
+    categories, booking_categories, set_aside = _tallies(scored)
+    # Key order is the report order: the parts are merged in sequence.
+    return {
+        **_booking_part(scores, scored, booking_categories),
+        **_health_part(scored, set_aside),
+        **_rules_part(scored, categories),
         "context_window_errors": sum(
             bool(s.error and CONTEXT_WINDOW in s.error) for s in scores if s.failed
         ),

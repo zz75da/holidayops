@@ -35,6 +35,10 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --all-packages --group mutation --frozen
+      # mutmut understands a top-level src/ layout only (pyproject [tool.mutmut]): stage the
+      # core package there; the mutated copy then shadows the installed one in the tests.
+      - name: Stage the core package as ./src
+        run: mkdir -p src && cp -r packages/holidayops_core/src/holidayops_core src/
       - name: mutmut run
         run: uv run --group mutation mutmut run --max-children 4 || true  # the score decides
       - name: Score and survivors
@@ -93,7 +97,7 @@ jobs:
             sbom-${{ matrix.service }}.cdx.json
 
   performance:
-    name: Performance smoke (50 concurrent reads per endpoint)
+    name: Performance (smoke + 50-user Locust load test vs budgets)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -115,8 +119,63 @@ jobs:
           enable-cache: true
       - run: uv sync --all-packages --frozen
       - run: uv run pytest tests/perf -p no:cacheprovider -s
+      # Real uvicorn process, reads and writes, budgets of docs/readiness/performance-budget.md.
+      - run: uv run --frozen python -m infra.load.run_load
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: always()
         with:
           name: performance
+          path: perf-results/
+
+  web:
+    name: Web (Lighthouse CI on request pages, ZAP baseline + API scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-postgres
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      # The runner's Node and Google Chrome: no browser download.
+      - name: Install Lighthouse CI
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+        run: npm install --global @lhci/cli@0.15.1 puppeteer@24.10.0
+      - name: Lighthouse CI (requests list and detail; budgets in lighthouserc.json)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: >-
+          uv run --frozen python -m infra.web.serve_stack --
+          lhci autorun --config=infra/web/lighthouserc.json
+          --collect.url={WEB_BASE}/requests/
+          --collect.url={WEB_BASE}/requests/{WEB_REQUEST_ID}/
+      - name: ZAP baseline (back office) and API scan (OpenAPI), reports only
+        if: always()
+        run: |
+          mkdir -p perf-results/zap && chmod 777 perf-results/zap
+          uv run --frozen python -m infra.web.serve_stack -- bash -c '
+            zap() { docker run --rm --network host -v "$PWD/perf-results/zap:/zap/wrk:rw" \
+              ghcr.io/zaproxy/zaproxy:2.16.1 "$@"; }
+            zap zap-baseline.py -t "$WEB_BASE/login/" -J zap-web.json -r zap-web.html -I &&
+            zap zap-api-scan.py -t "$API_BASE/openapi.json" -f openapi \
+              -J zap-api.json -r zap-api.html -I'
+      - name: ZAP gate (Medium/High without a written acceptance fail)
+        if: always()
+        run: >-
+          uv run --frozen python infra/web/zap_gate.py perf-results/zap/zap-web.json
+          perf-results/zap/zap-api.json --report perf-results/zap/zap-gate.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: web
           path: perf-results/

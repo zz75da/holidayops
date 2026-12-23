@@ -145,7 +145,7 @@ if ($env:HOLIDAYOPS_MEM_MIN_FREE_GB) {
 # Heavy steps: the memory check runs inside the task itself, before anything starts, and a
 # STOP reading aborts with exit code 2 (validation log #42: a database was once started after
 # a STOP reading because the check was a separate command).
-$HeavyTasks = @('up', 'test-db', 'test', 'check', 'bench-llm', 'e2e', 'merge-ready')
+$HeavyTasks = @('up', 'test-db', 'test', 'check', 'bench-llm', 'e2e', 'merge-ready', 'load-test')
 $script:MemoryStop = $false
 $MemMaxCommitShare = 0.80
 $MemMaxRundll32 = 20
@@ -297,6 +297,7 @@ HolidayOps tasks (.\tasks.ps1 <task>):
     test-unit             tests that need no database
     e2e                   HEAVY: browser E2E suite on a fresh test DB, then DB stopped; writes docs/e2e-report.md
     merge-ready           HEAVY: fast gates locally + CI/deep gates via gh -> docs/merge-readiness.md (READY / NOT READY)
+    load-test             HEAVY: 50 Locust users vs the API (uvicorn) on the test DB (run test-db first) -> perf-results/load-test.md
     lint | format | typecheck | check (= lint + typecheck + test) | secrets-scan
 
   Emails & AI
@@ -555,6 +556,7 @@ function Invoke-Task {
             'test' { Invoke-Test $Rest }
             'e2e' { Invoke-E2e $Rest }
             'merge-ready' { Invoke-Native uv (@('run', '--frozen', 'python', 'infra/readiness/merge_ready.py') + $Rest) }
+            'load-test' { Invoke-Native uv (@('run', '--frozen', 'python', '-m', 'infra.load.run_load') + $Rest) }
             'test-unit' { Invoke-Native uv (@('run', 'pytest', '-m', 'not integration') + $Rest) }
             'lint' { Invoke-Native uv @('run', 'ruff', 'check', '.'); Invoke-Native uv @('run', 'ruff', 'format', '--check', '.') }
             'format' { Invoke-Native uv @('run', 'ruff', 'format', '.'); Invoke-Native uv @('run', 'ruff', 'check', '--fix', '.') }
