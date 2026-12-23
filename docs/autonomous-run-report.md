@@ -1,3 +1,196 @@
+# Autonomous run report — run 3 (2026-12-23 06:48 → 10:43, about 4 h of the 8 h allowed)
+
+Brief: [autonomous-run-3.md](autonomous-run-3.md). Branch `phase-2/emails-ai`, pushed after each
+package (no merge, nothing pushed to `main`, no force-push, no repository setting changed, nothing
+published to Hugging Face). Every decision is timestamped in
+[autonomous-run-log.md](autonomous-run-log.md) (section "Run 3"); corrections of my own work are
+entries #62–#71 of [ai-validation-log.md](ai-validation-log.md).
+
+## Summary
+
+| Package | Commit(s) | State |
+|---|---|---|
+| 0. Your decisions | c4c111c | done |
+| 1. Merge-readiness gate | d162077, 2646da1, 657708c | done |
+| 2. Quality gaps (ISO 25010, OWASP 2025) | 95632b8 | done; mutation survivors not triaged (see deviations) |
+| 3. Experiment tracking (MLflow, Trackio, HF dry-runs) | 1c1a3f3, 5de349a | done; tokens per second not tracked (gap) |
+| 4. Wider model comparison | 13d25da | done; no candidate qualified, champion unchanged |
+| 5. README screenshots | bf8be7e | done (5 new screens) |
+| Defects found by the new gates and fixed | 9465e72, 92d438e, de94366, 6d5d3c5, bc5a44c | done, each with a test written first |
+
+**Merge-readiness verdict: NOT READY.** Single blocking item: *Dependency review* cannot run until
+you enable the repository's dependency graph (a setting I may not change). Every other gate is
+green on bc5a44c: fast gates, CodeQL and the pre-merge Deep gates workflow (Lighthouse, ZAP, Trivy
++ SBOM, 50-user load test, mutation). Report: [merge-readiness.md](merge-readiness.md).
+
+## Per package
+
+### 0. Your decisions
+- One versioned `canonical_email_text` builds the text used by the worker, demo loader, evaluation
+  and UI highlighting; ADR 026; offset-alignment tests on every path (worker → DB → UI highlight).
+- `docs/proposals/schema-v6.md`: "Accepted, scheduled after v1.0". No work on prompt `.7`.
+- E2E is listed as a required check in `docs/readiness/branch-protection.md` (you apply it).
+
+### 1. Merge-readiness gate
+- Fast gates in CI: CodeQL, dependency review, hadolint, license policy, committed OpenAPI must match
+  the generated one, actions pinned by SHA, Dependabot, OpenSSF Scorecard.
+- Deep gates (nightly and pre-merge): Trivy on both images + CycloneDX SBOM, performance smoke,
+  mutation testing on the critical modules (75.7 %, target 70 %).
+- `docs/readiness/ml-test-score.md` (score **3.0**: data 5.5, model 3.0, infrastructure 5.0,
+  monitoring 3.5) and `docs/readiness/asvs-l1.md` (47 of 53 applicable met, 6 partial, 0 gaps).
+- `tasks.ps1 merge-ready` → `docs/merge-readiness.md`; PR template; branch-protection document with
+  the `gh` command for you to run.
+- Gate proofs, all reverted: Schemathesis blocked a temporary 500; pip-audit blocked a vulnerable
+  pin; the permission matrix blocked a removed camp-level check (removing only the route check opened
+  nothing: the object-level check is a second layer).
+
+### 2. Quality gaps
+- Maintainability gates (xenon ≤ C, radon MI ≥ 10, vulture, duplicate code at 6 lines,
+  import-linter contracts that did not exist before): 8 complex blocks refactored, with
+  byte-identical replays of the evaluation reports; 2 real dead items removed.
+- Locust load test (50 users) and budgets in `docs/readiness/performance-budget.md`; query-count
+  tests; EXPLAIN on a scaled database → migration 0004 (two indexes, 30.6 ms → 0.22 ms).
+- Lighthouse CI and ZAP (baseline + API) in the Deep gates; fault tests (database down → 503 with
+  Retry-After and recovery; malformed and oversized emails → visible error).
+- `docs/security/owasp-top10-2025.md`, `SECURITY.md`, `docs/security/dpia-lite.md`.
+
+### 3. Experiment tracking
+- Optional `tracking` group (MLflow 3.19, Trackio 0.47), not installed in CI or in the images.
+  Telemetry disabled. Stores are local (SQLite, gitignored) and rebuilt from the committed reports
+  (`tracking-sync`, idempotent, never the test split).
+- One run per (model, split) with full provenance: Ollama digest, report commit, dataset version and
+  fixture hashes, prompt + schema fingerprint, rules and health-filter hashes, `num_ctx`,
+  temperature, seed. Bootstrap intervals and error types attached when the final benchmark measured
+  the same run. External sets are logged as runs (Enron tagged `local_only`).
+- Registry `email-extraction` v1, alias `champion` = qwen3:4b-instruct-2507 under prompt `.6`;
+  promoting a challenger is a documented human decision (ADR 027).
+- `publish-dashboard` and `publish-eval-dataset`: dry-runs only, tested with a fake env file (the
+  real `.env` was never read). They refuse to run without the token, create private repositories,
+  and exclude the test split, the hold-out, external sets and Enron. The dataset card covers
+  origin, versions, intended use, limits and attribution.
+
+### 4. Wider model comparison (10 dev emails, prompt `.6`, pre-registered rule: field accuracy AND health recall within 5 points)
+
+| Model | Fields | Health recall | Invalid JSON | Licence | Verdict |
+|---|---|---|---|---|---|
+| qwen3:4b-instruct-2507 (champion, replayed) | 97.5 % | 100 % | 0 % | Apache-2.0 | baseline |
+| qwen3:1.7b | 83.8 % | 100 % | 0 % | Apache-2.0 | does not qualify |
+| llama3.2:3b | 78.8 % | 100 % | 10 % | Llama 3.2 Community | does not qualify |
+| NuExtract (3.8B) | 35.0 % | 0 % | 90 % | Apache-2.0 | does not qualify (its Ollama template drops the system prompt) |
+
+No full dev + OOD run, no challenger, champion unchanged. Table generated from MLflow:
+`evaluation/reports/model-comparison/`.
+
+### 5. Screenshots (synthetic data only)
+- Request corrected and validated, R015 cleared with its written reason, F&B task held until the
+  guest confirms, Finance → 403 page, MLflow comparison view. In the README and
+  `docs/e2e-report.md`.
+- The screenshots showed two display defects on the requests list (date and time run together; tab
+  "Needsreview"), fixed test-first.
+
+## Defects found by the new gates (all fixed, test first)
+
+| Found by | Defect | Fix |
+|---|---|---|
+| CI after 95632b8 (mine) | `/src/` in `.gitignore` made hatchling build empty wheels | line removed + regression test (9465e72) |
+| Load test (Deep gates) | concurrent lead-time writes → 500 (select-then-insert race) | atomic upsert; test with 12 concurrent writers, seen red in CI first (92d438e → de94366) |
+| Lighthouse (Deep gates) | the login script clicked "Log out" | script rewritten (de94366) |
+| ZAP (Deep gates) | never ran: `str.format` on a shell script (mine) | placeholder-only fill + test (5de349a) |
+| ZAP, first real run | back office had no CSP; static files sent `Access-Control-Allow-Origin: *` | strict CSP + Permissions-Policy, CORS off; E2E fails on any CSP console message (bc5a44c) |
+| Contract fuzzer (local full run) | NUL byte in a dossier → PostgreSQL DataError → 500 | 422 on `/v1` for NUL in query or JSON, value not echoed (6d5d3c5) |
+| Contract fuzzer (P2) | `latency_ms` beyond the 32-bit column → 500 | bounded in the schema (95632b8) |
+
+## Decisions taken without you (details in the log)
+- Brief path: you named `docs/briefs/autonomous-run-3.md`, but the file is `docs/autonomous-run-3.md`.
+  I used and committed it where it was.
+- Dependency review stays a real failing gate, not hidden with `continue-on-error`.
+- Deep gates also run on pushes to phase branches: `workflow_dispatch` works only once the workflow
+  is on `main`.
+- Complexity: the 8 blocks were refactored. The alternatives (excluding the evaluation package or
+  raising the limit) would have weakened the gate.
+- Load test: the API runs as its own uvicorn process on the test PostgreSQL, not the Compose core
+  stack, to save memory.
+- Tracking: the reports stay the source of truth. Registry versions are configurations (Ollama
+  holds the weights).
+- P4: the qualification rule was written down before any result. Health recall is part of it.
+- P5: started only the test PostgreSQL. The E2E suite serves the API in-process, so it is lighter
+  than `core`.
+- ZAP findings were fixed in code. Accepting them in `zap-accepted.toml` was rejected. The Low
+  finding (no HttpOnly on `csrftoken`) stays listed: it is Django's documented default.
+- Docker cleanup: the build cache was not pruned. Its records carry no Compose label, so I cannot
+  prove it belongs to this project.
+
+## Deviations, failures and skipped steps
+- **`ollama rm` is denied by the settings**, so I did not remove the three models I downloaded that
+  did not qualify (5.6 GB: 1.4 + 2.0 + 2.2). To remove them: `ollama rm qwen3:1.7b llama3.2:3b nuextract:latest`.
+  The protected models were not touched.
+- **Memory guard.** Local steps skipped after 3 trips, each with the controls applied (2-minute
+  wait, cache drop, `wsl --shutdown`):
+  - full PostgreSQL suite in P0;
+  - test DB at 09:27–09:30;
+  - E2E after the CSP fix at 10:30–10:33.
+  Each was verified in CI instead (green). The full suite did run locally once at 10:17: 1,284
+  passed, 0 skipped.
+- **Mutation testing:** 290 surviving mutants are listed but not yet decided. The brief asks for a
+  decision on each one; this is the main unfinished item.
+- **Tokens per second** is not tracked (the harness does not record it); listed as a gap in ADR 027.
+- **Lighthouse and ZAP** run only in CI (npm and the ZAP image are outside the allowed network
+  for local runs).
+- **External negative sets:** the committed reports do not record the prompt version, so I can't
+  confirm they were run under `.6`; the PR item stays open.
+
+## CI status (head bc5a44c)
+
+| Workflow | Wall time | Jobs (duration) |
+|---|---|---|
+| CI (push) | 193 s | Tests 187 s, E2E 62 s, Build 47 s, Lint 22 s, Maintainability 21 s, audit/SAST 15 s, gitleaks 12 s, licenses 11 s, hadolint 10 s: all green |
+| CI (pull request) | 230 s | same, all green except **Dependency review 5 s: failure** (dependency graph disabled) |
+| CodeQL | 48 s | green |
+| Deep gates (pre-merge) | 202 s | Web (Lighthouse + ZAP) 195 s, Load test 91 s, Mutation 78 s, Trivy + SBOM 41 s / 32 s: all green |
+
+Every workflow is well under the 15-minute budget.
+
+## Docker disk report
+- `docker system df` (10:23): images 12.63 GB (1.58 GB reclaimable), containers 1.5 MB, volumes
+  1.33 GB (512 MB reclaimable), build cache 657.8 MB.
+- The project's Compose label is `safariops` (the images were built before the rename). I pruned
+  dangling images labelled `safariops`, `holidayops` and `holidayops-test`. **0 B reclaimed**: none
+  were dangling, and the two project images are used by the stopped core containers. Nothing from
+  other projects was touched.
+- `docker_data.vhdx` is **25.9 GB** on disk for about 14.6 GB of data. Compacting it yourself, as
+  administrator:
+  1. `docker desktop stop`, then `wsl --shutdown` (check `wsl -l -v` shows everything Stopped).
+  2. Open PowerShell or Windows Terminal **as administrator** and run `diskpart`.
+  3. `select vdisk file="C:\Users\zobir\AppData\Local\Docker\wsl\disk\docker_data.vhdx"`
+  4. `attach vdisk readonly`
+  5. `compact vdisk`
+  6. `detach vdisk`
+  7. `exit`, then start Docker Desktop again.
+
+## Open questions for you
+1. Enable the dependency graph (Settings → Code security), which unblocks the merge verdict.
+2. Choose a project licence (MIT or Apache-2.0) and add `LICENSE`. The licence policy currently
+   assumes a permissive one.
+3. Remove the three models that did not qualify (command above).
+4. Decide ADR 023 (encryption of health data at rest), still Proposed.
+5. Review the gold-label sheet, then authorise scoring the test split once.
+6. Mutation survivors: triage all 290 before v1.0, or accept a documented sample?
+7. Apply the branch protection from `docs/readiness/branch-protection.md`, and do the manual UI review.
+
+## Next steps
+- Triage the surviving mutants (test or written acceptance for each).
+- Re-run the external negative sets under prompt `.6`, with the prompt version recorded in the report.
+- Monitoring scope for v1.0 (corrections rate, R009/R015 rates per week): the weakest ML Test
+  Score section.
+- Ingestion worker with a durable queue and retries (Ollama-down case).
+- After you publish: add the Trackio dashboard and dataset links to the README.
+
+## End state
+See the run log's last entry for the final memory reading. No model loaded, test DB and stack
+stopped, Docker Desktop stopped, WSL shut down, no MLflow/Trackio server running.
+
+---
+
 # Autonomous run report (2026-12-23 05:03 → 07:33, 2.5 h)
 
 Branch `phase-2/emails-ai`, pushed (no merge, nothing pushed to `main`, no repository setting

@@ -361,3 +361,16 @@ at least every hour.
 - 10:30–10:33 — Memory guard on E2E tripped 3 times (0.5 / 1.8 / 0.5 GB free) after test DB down,
   cache drop + 2 min wait, and `wsl --shutdown` + fresh Docker. Skipped locally per the controls;
   verified in CI instead. Docker stopped, WSL shut down.
+- 10:36 — **Progress (hourly)**: P5 done (5 new screens, 3 defects found and fixed: list labels, NUL
+  500, ZAP CSP/CORS). bc5a44c pushed, CI and Deep gates running. Next: CI result, merge-ready,
+  run report, PR checklist, end-of-run shutdown.
+- 10:40 — CI on bc5a44c: CI green except Dependency review (known); **Deep gates green, ZAP
+  included** (the CSP/CORS fix works). E2E green in CI with the new htmx-under-CSP test.
+  `tasks.ps1 merge-ready`: NOT READY, single blocking item: Dependency review (owner setting).
+- 10:42 — Run report written (run 3 section prepended; earlier reports kept). Draft PR #2 body
+  updated: items ticked only where verified in the repository; external negatives under `.6`
+  left open (the reports do not record the prompt version).
+- 10:43 — **End of run.** Checked: `ollama ps` empty; Docker Desktop stopped; WSL distributions all
+  Stopped (no vmmemWSL); no listener on 5000/7860/55432; no MLflow/Trackio/uvicorn process.
+  Final memory reading: 5.8 GB free of 15.8 GB, commit 17.4 of 59.5 GB (29 %), C: 125.6 GB free.
+  The owner's `evaluation/review_sheet_coomment.csv` was never touched.
