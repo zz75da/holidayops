@@ -26,6 +26,7 @@ from holidayops_core.permissions.actions import Action
 from holidayops_core.permissions.policy import can, is_allowed
 
 STATUSES = ("needs_review", "validated", "rejected")
+STATUS_TABS = [(s, s.replace("_", " ").capitalize()) for s in STATUSES]
 INT_FIELDS = frozenset({"adults", "children"})
 # Below this confidence a field is marked "check" in the screen (same buckets as the
 # calibration report: under 0.85 the value is not exactly grounded).
@@ -56,7 +57,9 @@ def request_list(request: HttpRequest) -> HttpResponse:
     except ApiError as exc:
         return _api_failure(request, exc, "requests/list.html")
     return render(
-        request, "requests/list.html", {"rows": rows, "status": status, "statuses": STATUSES}
+        request,
+        "requests/list.html",
+        {"rows": rows, "status": status, "statuses": STATUS_TABS},
     )
 
 

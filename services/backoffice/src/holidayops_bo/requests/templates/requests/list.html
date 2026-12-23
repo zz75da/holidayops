@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Requests</h1>
 <nav class="tabs" aria-label="Request status">
-  {% for s in statuses %}<a href="?status={{ s }}"{% if s == status %} aria-current="page"{% endif %}>{{ s|cut:"_"|capfirst }}</a>{% endfor %}
+  {% for s, label in statuses %}<a href="?status={{ s }}"{% if s == status %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 {% if api_error %}
 <section class="card" role="alert"><h2>The business API did not answer</h2>
@@ -16,7 +16,7 @@
       <th scope="col">Category</th><th scope="col">Lowest confidence</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% for r in rows %}
-      <tr><td><a href="{% url 'requests:detail' r.id %}">{{ r.created_at|slice:":16"|cut:"T"|default:"–" }}</a></td>
+      <tr><td><a href="{% url 'requests:detail' r.id %}">{% if r.created_at %}{{ r.created_at|slice:":10" }} {{ r.created_at|slice:"11:16" }}{% else %}–{% endif %}</a></td>
         <td>{{ r.subject|default:"(no subject)" }}</td><td>{{ r.camp_code|default:"unassigned" }}</td>
         <td>{% if r.category_missing %}<span class="badge warn">to choose</span>{% else %}{{ r.category }}{% endif %}</td><td>{{ r.min_confidence|default:"–" }}</td><td>{{ r.status }}</td></tr>
     {% endfor %}

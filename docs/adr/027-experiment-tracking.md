@@ -86,6 +86,8 @@ are never published.
 ## Consequences
 
 - Runs can be compared in the MLflow UI (`tasks.ps1 mlflow-ui`, port 5000) and in Trackio.
+  `evaluation/tools/mlflow_screenshot.py` starts the local server, captures the comparison view of
+  the screened models (docs/screenshots/mlflow-model-comparison.png) and stops the server tree.
 - The local store is disposable: deleting `.mlflow/` and `.trackio/` and running
   `tracking-sync` + `champion` rebuilds it from the committed reports.
 - Metrics are the report's numbers, not recomputed: a wrong report stays wrong in MLflow

@@ -1,5 +1,6 @@
 """Requests screen: split view, role-based health visibility, review actions through the API."""
 
+import re
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -224,6 +225,14 @@ def test_api_down_shows_the_error_state(
     html = _client(make_user, Role.RESERVATIONS).get("/requests/")
     assert html.status_code == 502
     assert "The business API did not answer" in html.content.decode()
+
+
+def test_list_shows_readable_tab_labels_and_received_time(
+    make_user: UserFactory, screen_api: TestClient, r015_request: uuid.UUID
+) -> None:
+    html = _client(make_user, Role.RESERVATIONS).get("/requests/").content.decode()
+    assert ">Needs review</a>" in html  # not "Needsreview"
+    assert re.search(r">\d{4}-\d{2}-\d{2} \d{2}:\d{2}</a>", html)  # date, space, time
 
 
 def test_empty_state(make_user: UserFactory, screen_api: TestClient) -> None:

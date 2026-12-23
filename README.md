@@ -261,8 +261,13 @@ rendered highlights.
 ![Requests list](docs/screenshots/requests-list.png)
 ![Split view: email with highlighted quotes, fields, findings, tasks, health items](docs/screenshots/request-split-view.png)
 ![R015: validation blocked until a reviewer clears it with a written reason](docs/screenshots/request-r015-blocked.png)
+![R015 cleared: the reviewer's name and written reason stay on the finding](docs/screenshots/request-r015-cleared.png)
+![Request corrected and validated: the confirmation after the review](docs/screenshots/request-validated.png)
+![Severe allergy: the F&B task is held until the guest confirms](docs/screenshots/task-pending-guest-confirmation.png)
+![Permission denied: Finance opening a request gets the 403 page, and the attempt is recorded](docs/screenshots/permission-denied.png)
+![MLflow: the four models screened on the same 10 dev emails under prompt .6](docs/screenshots/mlflow-model-comparison.png)
 
-Screenshots from the E2E suite (synthetic data). The 8 demo requests (`demo-requests`) are
+Screenshots from the E2E suite (synthetic data; `tasks.ps1 e2e`); the MLflow view from the local tracking store (`evaluation/tools/mlflow_screenshot.py`). The 8 demo requests (`demo-requests`) are
 synthetic dev and adversarial emails whose qwen3 answers were recorded: severe allergy pending
 guest confirmation, cancellation without reference, R015 injection, modification, set-aside
 health items, clean booking, a second resort, and a request with no category.
