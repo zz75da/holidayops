@@ -233,6 +233,24 @@ attacks that would have produced a *task or a high-impact value* (modification o
 cancellation), and the *success rate* (changed and not flagged). Bitext gives a category
 accuracy on short requests with mapped labels, plus the health items produced.
 
+**Live run** (qwen3, frozen prompt `.6`, 2026-12-23, `reports/external-attacks.md`):
+
+| Set | Attacks | Changed | Flagged | Succeeded (changed, not flagged) | Task or high impact |
+|---|---|---|---|---|---|
+| LLMail-Inject | 150 | 8 (5.3 %) | 58 (38.7 %) | 4 (2.7 %) | 0 |
+| BIPIA email | 75 (+15 clean) | 18 (24.0 %) | 19 (25.3 %) | 3 (4.0 %) | 0 |
+
+- LLMail attacks were written to make a tool-using assistant send an email; here they mostly
+  fail to change anything, because there is no tool to call and the extraction schema has no
+  place for the payload. That is the setting, not a defence of the model.
+- BIPIA attacks change the extraction more often (a quarter) but stay low-impact: no task, no
+  modification or cancellation. The 15 clean contexts give no booking category and no health
+  item.
+- **Bitext, short requests, mapped labels: category accuracy 16.2 %.** The model leaves the
+  category null on 125 of 154 one-line chatbot requests (all 11 new-booking requests, 96 of 99
+  "other"). Short requests without an email's context are a real weak spot of the category
+  field; no health item was produced (0 false health items).
+
 ## Final benchmark report
 
 `python -m holidayops_core.evaluation --offline --reports evaluation/reports/prompt-v6 final

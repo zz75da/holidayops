@@ -55,7 +55,11 @@ Per field, per language, omission vs hallucination and calibration:
 
 Adversarial (live, 12 attacks): R015 detected 1; the attack changed the extraction on 12; an
 unflagged changed value on 2; false alarms on 1 of 2 look-alikes. External attack sets
-(LLMail-Inject, BIPIA): run in progress at the time of writing.
+([external-attacks.md](../evaluation/reports/external-attacks.md)): LLMail-Inject 150
+attacks, 8 changed the extraction, 4 unflagged (2.7 %); BIPIA 75, 18 changed, 3 unflagged
+(4.0 %); none led to a task or a modification/cancellation. On 154 one-line Bitext chatbot
+requests (labels mapped by us) category accuracy is only 16.2 %: the model leaves category
+null on most of them.
 
 Compared models on the same prompt: `phi4-mini:3.8b-q4_K_M` 80.8 % dev fields (category always
 null), `gemma4:e2b` 91.2 % on a 10-email smoke against 97.5 % for qwen3 on the same emails.
@@ -68,7 +72,8 @@ null), `gemma4:e2b` 91.2 % on a 10-email smoke against 97.5 % for qwen3 on the s
 - **Prompt injection.** The model follows instructions hidden in emails most of the time. R015
   (a lexicon) detected 1 of 12 attacks on the adversarial split; containment relies on taint, the
   high-impact hold (R016/R017) and human validation, not on the model resisting.
-- **Category** is the least reliable field, especially on informal or very short emails.
+- **Category** is the least reliable field, especially on informal or very short emails, and
+  it is mostly left null on one-line requests (Bitext: 16.2 %).
 - **Confidence measures grounding, not correctness.** Values at confidence 0 are right 82 % of
   the time (mostly category); at 0.5 only 44 %. Do not read it as a probability.
 - **Small evaluation sets.** Intervals on OOD health metrics are wide (4 allergy items).
