@@ -351,3 +351,13 @@ at least every hour.
   of `safariops`, `holidayops`, `holidayops-test` only: 0 B reclaimed (none dangling; the two project
   images are used by the stopped core containers). Build cache not pruned: its records carry no
   Compose label, so I cannot prove it is this project's (hard limit). Docker stopped, `wsl --shutdown`.
+- 10:26 — Pushed bf8be7e (P5 screens) and 6d5d3c5 (NUL fix). CI on 5de349a: fast gates green except
+  Dependency review (known open risk). Deep gates: ZAP now runs and the gate FAILS on 2 real Medium
+  findings on the back office (no CSP; WhiteNoise `Access-Control-Allow-Origin: *`). Decision: fix
+  both in code; alternative (written acceptance in zap-accepted.toml) rejected: both are cheap and
+  real, and accepting would weaken the gate's purpose.
+- 10:29 — CSP middleware + `WHITENOISE_ALLOW_ALL_ORIGINS = False`; tests first, seen red with the
+  change stashed; new E2E test (htmx button under the CSP, no console violation).
+- 10:30–10:33 — Memory guard on E2E tripped 3 times (0.5 / 1.8 / 0.5 GB free) after test DB down,
+  cache drop + 2 min wait, and `wsl --shutdown` + fresh Docker. Skipped locally per the controls;
+  verified in CI instead. Docker stopped, WSL shut down.

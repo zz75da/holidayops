@@ -46,6 +46,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Before WhiteNoise so static files get the headers too.
+    "holidayops_bo.security.SecurityHeadersMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -142,6 +144,8 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
+# WhiteNoise sends `Access-Control-Allow-Origin: *` by default; same-origin pages need no CORS.
+WHITENOISE_ALLOW_ALL_ORIGINS = False
 
 # Business API and JWT (RS256, private key only on this side).
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:8000")

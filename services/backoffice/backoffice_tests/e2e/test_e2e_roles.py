@@ -200,6 +200,24 @@ def test_housekeeping_sees_the_cot_task_and_no_health_detail(
         expect(page.locator("mark.q-health")).to_have_count(0)
 
 
+def test_task_button_works_under_the_content_security_policy(
+    login: Login, url: Url, demo: dict[str, uuid.UUID]
+) -> None:
+    """htmx swaps the row in place; the browser reports no CSP violation (no inline code)."""
+    page = login(Role.HOUSEKEEPING, ["KOP"])
+    violations: list[str] = []
+    page.on(
+        "console",
+        lambda m: violations.append(m.text) if "Content Security Policy" in m.text else None,
+    )
+    page.goto(url("/"))
+    row = page.locator("tr", has_text="install baby cot in family cabin")
+    row.get_by_role("button", name="Start").click()
+    expect(row).to_contain_text("in_progress")
+    expect(row.get_by_role("button", name="Mark done")).to_be_visible()
+    assert violations == []
+
+
 # ------------------------------------------------------------------ Finance, Purchasing, Admin
 
 
