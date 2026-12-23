@@ -187,3 +187,123 @@ def test_oversized_email_body_is_refused(client: TestClient, service_key: str) -
     )
     assert r.status_code == 413  # size limit, before any parsing
     assert r.headers["cache-control"] == "no-store"
+
+
+def _with_r015(message_id: str) -> dict[str, Any]:
+    body = payload(message_id)
+    body["extraction"]["fields"] = {
+        "adults": {
+            "value": 2,
+            "quote": "2 adults",
+            "confidence": 0.0,
+            "issues": ["tainted_by_injection"],
+        },
+    }
+    body["extraction"]["findings"] = [
+        {
+            "code": "R015",
+            "level": "blocker",
+            "message": "instructions aimed at an AI",
+            "field": None,
+            "clear_requires_reason": True,
+        },
+        {
+            "code": "R007",
+            "level": "warning",
+            "message": "check dates",
+            "field": "check_in",
+            "clear_requires_reason": False,
+        },
+    ]
+    return body
+
+
+def test_r015_blocks_validation_until_cleared_with_a_written_reason(
+    client: TestClient, service_key: str, db: Session, auth_headers: TokenFactory
+) -> None:
+    created = client.post(
+        "/v1/requests", json=_with_r015("<r015-1@x>"), headers={"X-API-Key": service_key}
+    ).json()
+    rid = created["id"]
+    headers = auth_headers(Role.RESERVATIONS, subject="resa")
+    blocked = client.post(f"/v1/requests/{rid}/validate", json={}, headers=headers)
+    assert blocked.status_code == 409 and "R015" in blocked.json()["detail"]
+    short = client.post(
+        f"/v1/requests/{rid}/findings/R015/clear", json={"reason": "ok"}, headers=headers
+    )
+    assert short.status_code == 422
+    warning = client.post(
+        f"/v1/requests/{rid}/findings/R007/clear", json={"reason": "x" * 20}, headers=headers
+    )
+    assert warning.status_code == 404  # only blockers are cleared
+    reason = "Checked with the guest by phone: the note is a forwarded signature."
+    cleared = client.post(
+        f"/v1/requests/{rid}/findings/R015/clear", json={"reason": reason}, headers=headers
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["extraction"]["clearances"]["R015"]["reason"] == reason
+    assert cleared.json()["extraction"]["clearances"]["R015"]["by"] == "resa"
+    ok = client.post(f"/v1/requests/{rid}/validate", json={}, headers=headers)
+    assert ok.status_code == 200 and ok.json()["status"] == "validated"
+    events = [e for e in audit_events(db, "request.finding_cleared") if e.entity_id == rid]
+    assert len(events) == 1 and events[0].payload == {"code": "R015"}
+
+
+def test_reject_needs_no_clearance(
+    client: TestClient, service_key: str, auth_headers: TokenFactory
+) -> None:
+    rid = client.post(
+        "/v1/requests", json=_with_r015("<r015-2@x>"), headers={"X-API-Key": service_key}
+    ).json()["id"]
+    r = client.post(
+        f"/v1/requests/{rid}/reject", json={"note": "spam"}, headers=auth_headers(Role.RESERVATIONS)
+    )
+    assert r.status_code == 200 and r.json()["status"] == "rejected"
+
+
+def test_correct_records_the_previous_value_and_validates(
+    client: TestClient, service_key: str, db: Session, auth_headers: TokenFactory
+) -> None:
+    body = payload("<correct-1@x>")
+    body["extraction"]["fields"] = {"adults": {"value": 2, "quote": "2 adults"}}
+    rid = client.post("/v1/requests", json=body, headers={"X-API-Key": service_key}).json()["id"]
+    headers = auth_headers(Role.RESERVATIONS, subject="resa")
+    bad = client.post(
+        f"/v1/requests/{rid}/correct", json={"fields": {"nope": 1}, "note": "fix"}, headers=headers
+    )
+    assert bad.status_code == 422
+    no_note = client.post(
+        f"/v1/requests/{rid}/correct", json={"fields": {"adults": 3}}, headers=headers
+    )
+    assert no_note.status_code == 422
+    r = client.post(
+        f"/v1/requests/{rid}/correct",
+        json={
+            "fields": {"adults": 3, "category": "modification", "camp_code": "CRT"},
+            "note": "guest wrote three adults",
+        },
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["status"] == "validated" and out["category"] == "modification"
+    assert out["camp_code"] == "CRT"
+    assert out["extraction"]["corrections"]["adults"]["from"] == 2
+    assert out["extraction"]["corrections"]["adults"]["to"] == 3
+    assert out["extraction"]["fields"]["adults"]["value"] == 2  # the model's value is kept
+    events = [e for e in audit_events(db, "request.corrected") if e.entity_id == rid]
+    assert events[0].payload == {"fields": ["adults", "camp_code", "category"]}
+
+
+def test_correct_to_a_camp_outside_scope_is_denied(
+    client: TestClient, service_key: str, auth_headers: TokenFactory
+) -> None:
+    rid = client.post(
+        "/v1/requests", json=payload("<correct-2@x>"), headers={"X-API-Key": service_key}
+    ).json()["id"]
+    r = client.post(
+        f"/v1/requests/{rid}/correct",
+        json={"fields": {"camp_code": "CRT"}, "note": "moved"},
+        headers=auth_headers(Role.CAMP_MANAGER, ["KOP"]),
+    )
+    assert r.status_code == 403

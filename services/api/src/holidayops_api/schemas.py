@@ -95,6 +95,19 @@ class ReviewIn(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
+class CorrectionIn(BaseModel):
+    """Corrected field values (extraction field names); the model's values are kept too."""
+
+    fields: dict[str, Any] = Field(min_length=1)
+    note: str = Field(min_length=3, max_length=2000)
+
+
+class ClearanceIn(BaseModel):
+    # Findings with clear_requires_reason (R015) need at least MIN_CLEAR_REASON characters,
+    # checked in the router.
+    reason: str = Field(default="", max_length=2000)
+
+
 # ---------------------------------------------------------------- dossiers
 class ClientIn(BaseModel):
     full_name: str = Field(max_length=160)

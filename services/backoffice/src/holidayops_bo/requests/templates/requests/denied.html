@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block content %}
+<section class="card" role="alert" aria-labelledby="denied-h">
+  <h1 id="denied-h">You cannot open this</h1>
+  <p>Your role or your camps do not give access to this request. The attempt is recorded.</p>
+  {% if detail %}<p class="hint">{{ detail }}</p>{% endif %}
+  <p><a href="{% url 'dashboard' %}">Back to the dashboard</a></p>
+</section>
+{% endblock %}

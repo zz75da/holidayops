@@ -207,6 +207,27 @@ requirement to check"; everyone else, including the admin, sees nothing. Every r
 an append-only audit log, and Django's database role cannot read health tables at all.
 Accounts are deactivated, never deleted.
 
+## Requests screen
+
+`/requests/` in the back-office (Reservations and camp managers review; F&B, Housekeeping and
+Activities read within their camps). Split view: the email on the left with every quote the
+model gave highlighted (fields, health items, and spans flagged as possible prompt injection);
+on the right the extracted fields with confidence (below 0.85 is marked), rule findings,
+department tasks, and the health items that were kept or set aside by the health filter.
+
+- **Validate / Correct / Reject** go through the FastAPI endpoints; a correction records the
+  previous value, who changed it and when, and is audited (`request.corrected`).
+- Tasks waiting on the guest are shown as *pending guest confirmation*.
+- A blocking finding such as R015 (instructions found in the email) blocks validation until a
+  reviewer clears it with a **written reason** (10 characters minimum), stored and audited
+  (`request.finding_cleared`). Values the injected text may have influenced are marked
+  *tainted*.
+- Health details appear only for the roles and time window in
+  [docs/permissions.md](docs/permissions.md); others see a flag or nothing. Each detail read is
+  written to the audit log by the API.
+- Empty, API error (502), not found and permission-denied states; forms use labelled controls,
+  native keyboard order and visible focus.
+
 ## Zoho CRM (optional)
 
 The CRM sync (phase 4) uses a local mock unless Zoho credentials are present. To connect a real
@@ -231,7 +252,7 @@ Standard modules are used: **Contacts** = client, **Deals** = holiday dossier.
 .\tasks.ps1 check
 ```
 
-**1012 tests**, 97 % coverage overall, ruff and mypy strict clean.
+**1159 tests**, 97 % coverage overall (core 98 %), ruff and mypy strict clean.
 Highlights:
 
 - `tests/permissions/`: the Markdown matrix is parsed and compared with the code; the real API
@@ -243,7 +264,7 @@ Highlights:
 - `tests/unit/test_extractor.py`: the extractor runs over all 240 synthetic emails with an
   oracle client answering the gold labels; every quote must align **exactly** at the right
   code-point offsets, and confidence penalties may only appear on tagged hard cases.
-- `services/backoffice/backoffice_tests/`: per-role dashboards (no health detail in HTML),
+- `services/backoffice/backoffice_tests/`: per-role dashboards and Requests screen (no health detail in HTML for roles without the full view, audited reads, R015 clearance and correction flows),
   HTMX action writing through the real FastAPI app.
 
 CI (GitHub Actions): gitleaks over the full history, a security job (lock-file check,
@@ -268,7 +289,8 @@ packages/holidayops_core/   domain enums, camp catalogue, permission matrix + po
                            extraction (LLMClient, quote alignment), rules engine,
                            synthetic data generators (no framework, no DB)
 services/api/              FastAPI app, SQLAlchemy models, Alembic migrations, seed, CLI
-services/backoffice/       Django project: accounts (roles, JWT), read-only ops models, dashboard
+services/backoffice/       Django project: accounts (roles, JWT), read-only ops models, dashboard,
+                           Requests screen (split view, review through the API)
 infra/postgres/            roles, databases and schemas bootstrap (shared with the tests)
 tests/                     unit, integration, permissions (API + DB)
 evaluation/                review sheet, model benchmark and evaluation reports
@@ -277,8 +299,8 @@ docs/                      architecture, data model, permissions, ADRs, assumpti
 
 ## Known limitations (phase 1)
 
-- Requests are seeded; email ingestion and LLM extraction arrive in phase 2. The validation
-  screen is a phase 2 deliverable (the API endpoints exist).
+- The Requests screen works on requests already in the database; live Mailpit ingestion into
+  the screen is not wired yet.
 - No token revocation list: a deactivated user's last token stays valid for at most 10 minutes.
 - The F&B health window uses the server's UTC date.
 - Local HTTP only; production would add HTTPS, secure cookies and a secrets manager.
@@ -290,7 +312,7 @@ docs/                      architecture, data model, permissions, ADRs, assumpti
 | Phase | Content | Status |
 |---|---|---|
 | 1. Foundation | Repo, Compose profiles, PostgreSQL + roles, Alembic, FastAPI, Django + JWT + unfold, permission matrix and tests, CI, gitleaks, Zoho OAuth scripts | **done** |
-| 2. Emails & AI | Synthetic multilingual emails, Mailpit ingestion, Ollama extraction with quote alignment, LLM benchmark (`bench-llm`), rules engine, Requests screen, tasks + notifications, evaluation and calibration report | **in progress**: dataset, extraction core, alignment, rules engine done; model benchmark waits for the model download |
+| 2. Emails & AI | Synthetic multilingual emails, Mailpit ingestion, Ollama extraction with quote alignment, LLM benchmark (`bench-llm`), rules engine, Requests screen, tasks + notifications, evaluation and calibration report | **in progress**: dataset, extraction core, alignment, rules engine, model benchmark, attack sets, Requests screen done |
 | 3. Rates | Generated PDF/XLSX rate cards (incl. degraded ones), fake supplier site + Playwright, pdfplumber -> Docling -> LLM, versioning, pricing engine, explainable quotes | |
 | 4. Data | Fake PMS/accounting/payments, Airflow, dbt models and tests, exact reconciliation, FX rates, Zoho sync (or mock), Metabase, Looker Studio export, `tasks demo` + e2e test | |
 | 5. After MVP | Fuzzy reconciliation with validation, supply forecasting (fed by the anonymous diet counts), invitations + 2FA, audit screen, demo video; later ablations: schema v6 asking the model for `normalized_class` (ADR 021), second-pass injection classifier (ADR 020) | |

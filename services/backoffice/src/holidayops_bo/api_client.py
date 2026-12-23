@@ -60,3 +60,35 @@ class ApiClient:
     def dossier_health(self, dossier_id: uuid.UUID) -> dict[str, Any]:
         result: dict[str, Any] = self._request("GET", f"/dossiers/{dossier_id}/health")
         return result
+
+    # ------------------------------------------------------------------ requests
+    def list_requests(self, status: str | None = None) -> list[dict[str, Any]]:
+        params = {"status": status} if status else {}
+        result: list[dict[str, Any]] = self._request("GET", "/requests", params=params)
+        return result
+
+    def get_request(self, request_id: uuid.UUID) -> dict[str, Any]:
+        # The API decides the health view and audits every health read.
+        result: dict[str, Any] = self._request("GET", f"/requests/{request_id}")
+        return result
+
+    def review_request(self, request_id: uuid.UUID, verdict: str, note: str) -> dict[str, Any]:
+        if verdict not in ("validate", "reject"):
+            raise ValueError(verdict)
+        body = {"note": note or None}
+        result: dict[str, Any] = self._request(
+            "POST", f"/requests/{request_id}/{verdict}", json=body
+        )
+        return result
+
+    def correct_request(
+        self, request_id: uuid.UUID, fields: dict[str, Any], note: str
+    ) -> dict[str, Any]:
+        body = {"fields": fields, "note": note}
+        result: dict[str, Any] = self._request("POST", f"/requests/{request_id}/correct", json=body)
+        return result
+
+    def clear_finding(self, request_id: uuid.UUID, code: str, reason: str) -> dict[str, Any]:
+        path = f"/requests/{request_id}/findings/{code}/clear"
+        result: dict[str, Any] = self._request("POST", path, json={"reason": reason})
+        return result

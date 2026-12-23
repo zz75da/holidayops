@@ -15,6 +15,7 @@
     {% if user.is_authenticated %}
     <nav aria-label="Main">
       <a href="{% url 'dashboard' %}">Dashboard</a>
+      <a href="{% url 'requests:list' %}">Requests</a>
       {% if user.is_staff %}<a href="{% url 'admin:index' %}">Users &amp; roles</a>{% endif %}
     </nav>
     <div class="who">

@@ -10,10 +10,19 @@ from sqlalchemy.orm import Session, joinedload
 
 from holidayops_api.audit import record_event
 from holidayops_api.models import Camp, InboundEmail, Request, RequestHealth
-from holidayops_api.schemas import RequestCreate, RequestDetail, RequestOut, ReviewIn
+from holidayops_api.schemas import (
+    ClearanceIn,
+    CorrectionIn,
+    RequestCreate,
+    RequestDetail,
+    RequestOut,
+    ReviewIn,
+)
 from holidayops_api.security.deps import SessionDep, deny, require
 from holidayops_core.auth.principal import Principal
-from holidayops_core.domain.enums import RequestStatus
+from holidayops_core.domain.enums import RequestCategory, RequestStatus
+from holidayops_core.extraction.payload import blockers, uncleared_blockers
+from holidayops_core.extraction.schema import FIELD_NAMES
 from holidayops_core.permissions.actions import Action, HealthView
 from holidayops_core.permissions.policy import is_allowed, request_health_view, visible_camps
 
@@ -24,6 +33,8 @@ router = APIRouter(prefix="/requests", tags=["requests"])
 # Kept items and set-aside ones (they carry a "reason") go to request_health, never to the
 # extraction JSON, which the back-office role can read.
 HEALTH_KEYS = ("health", "discarded_health")
+# A blocker marked clear_requires_reason (R015: text aimed at an AI) needs a written reason.
+MIN_CLEAR_REASON = 10
 
 
 def _camp_code(req: Request) -> str | None:
@@ -184,13 +195,7 @@ def get_request(
     return _detail(session, principal, req)
 
 
-def _review(
-    session: Session,
-    principal: Principal,
-    request_id: uuid.UUID,
-    body: ReviewIn,
-    new_status: RequestStatus,
-) -> RequestDetail:
+def _reviewable(session: Session, principal: Principal, request_id: uuid.UUID) -> Request:
     req = _load(session, request_id)
     if not is_allowed(principal, Action.REQUEST_VALIDATE, camp=_camp_code(req)):
         raise deny(
@@ -203,6 +208,24 @@ def _review(
         )
     if req.status is not RequestStatus.NEEDS_REVIEW:
         raise HTTPException(status.HTTP_409_CONFLICT, f"request is {req.status.value}")
+    return req
+
+
+def _review(
+    session: Session,
+    principal: Principal,
+    request_id: uuid.UUID,
+    body: ReviewIn,
+    new_status: RequestStatus,
+    req: Request | None = None,
+) -> RequestDetail:
+    req = req or _reviewable(session, principal, request_id)
+    if new_status is RequestStatus.VALIDATED:
+        pending = uncleared_blockers(req.extraction or {})
+        if pending:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, f"blockers not cleared: {', '.join(pending)}"
+            )
     req.status = new_status
     req.review_note = body.note
     req.reviewed_by = principal.subject
@@ -238,3 +261,106 @@ def reject_request(
     principal: Annotated[Principal, Depends(require(Action.REQUEST_VALIDATE))],
 ) -> RequestDetail:
     return _review(session, principal, request_id, body, RequestStatus.REJECTED)
+
+
+@router.post("/{request_id}/correct", response_model=RequestDetail)
+def correct_request(
+    request_id: uuid.UUID,
+    body: CorrectionIn,
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require(Action.REQUEST_VALIDATE))],
+) -> RequestDetail:
+    """Validate with corrected values. The model's values stay in ``fields``; each
+    correction is recorded with its previous value, the reviewer and the time."""
+    req = _reviewable(session, principal, request_id)
+    unknown = sorted(set(body.fields) - set(FIELD_NAMES))
+    if unknown:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown fields: {', '.join(unknown)}"
+        )
+    extraction = dict(req.extraction or {})
+    raw_fields = extraction.get("fields")
+    stored: dict[str, Any] = raw_fields if isinstance(raw_fields, dict) else {}
+    if "category" in body.fields:
+        try:
+            req.category = RequestCategory(body.fields["category"])
+        except ValueError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid category") from exc
+    if "camp_code" in body.fields:
+        code = body.fields["camp_code"]
+        camp = session.scalar(select(Camp).where(Camp.code == code)) if code else None
+        if code and camp is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown camp_code")
+        if code and not is_allowed(principal, Action.REQUEST_VALIDATE, camp=code):
+            raise deny(
+                session,
+                principal,
+                action=Action.REQUEST_VALIDATE,
+                entity_type="request",
+                entity_id=str(req.id),
+                camp_code=code,
+            )
+        req.camp = camp
+    now = datetime.now(UTC).isoformat()
+    corrections = dict(extraction.get("corrections") or {})
+    for name, value in body.fields.items():
+        entry = stored.get(name)
+        previous = entry.get("value") if isinstance(entry, dict) else None
+        corrections[name] = {"from": previous, "to": value, "by": principal.subject, "at": now}
+    extraction["corrections"] = corrections
+    req.extraction = extraction
+    record_event(
+        session,
+        principal,
+        action="request.corrected",
+        entity_type="request",
+        entity_id=str(req.id),
+        camp_code=_camp_code(req),
+        outcome="granted",
+        payload={"fields": sorted(body.fields)},
+    )
+    return _review(
+        session, principal, request_id, ReviewIn(note=body.note), RequestStatus.VALIDATED, req
+    )
+
+
+@router.post("/{request_id}/findings/{code}/clear", response_model=RequestDetail)
+def clear_finding(
+    request_id: uuid.UUID,
+    code: str,
+    body: ClearanceIn,
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require(Action.REQUEST_VALIDATE))],
+) -> RequestDetail:
+    """Clear a blocker after checking it by hand. R015 needs a written reason."""
+    req = _reviewable(session, principal, request_id)
+    extraction = dict(req.extraction or {})
+    matching = [f for f in blockers(extraction) if f["code"] == code]
+    if not matching:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no blocker {code} on this request")
+    reason = body.reason.strip()
+    if any(f.get("clear_requires_reason") for f in matching) and len(reason) < MIN_CLEAR_REASON:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"{code} needs a written reason of at least {MIN_CLEAR_REASON} characters",
+        )
+    clearances = dict(extraction.get("clearances") or {})
+    clearances[code] = {
+        "reason": reason,
+        "by": principal.subject,
+        "at": datetime.now(UTC).isoformat(),
+    }
+    extraction["clearances"] = clearances
+    req.extraction = extraction
+    record_event(
+        session,
+        principal,
+        action="request.finding_cleared",
+        entity_type="request",
+        entity_id=str(req.id),
+        camp_code=_camp_code(req),
+        outcome="granted",
+        payload={"code": code},
+    )
+    session.flush()
+    return _detail(session, principal, req)

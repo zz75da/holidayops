@@ -92,6 +92,22 @@ class TestMatrixEnforcement:
         )
         assert r.status_code == _status(expected)
 
+    def test_request_correct_and_clear(
+        self, client: TestClient, auth_headers: TokenFactory, ids: Ids, role: Role, scope: str
+    ) -> None:
+        # Same permission as validate; the bodies are refused after the permission check
+        # (unknown field: 422; no such blocker: 404), so nothing changes state.
+        expected = is_allowed(_principal(role, scope), Action.REQUEST_VALIDATE, camp=CAMP)
+        headers = auth_headers(role, SCOPES[scope])
+        r = client.post(
+            f"/v1/requests/{ids.request}/correct",
+            json={"fields": {"nope": 1}, "note": "fix"},
+            headers=headers,
+        )
+        assert r.status_code == _status(expected, 422)
+        r = client.post(f"/v1/requests/{ids.request}/findings/R015/clear", json={}, headers=headers)
+        assert r.status_code == _status(expected, 404)
+
     def test_dossier_view(
         self, client: TestClient, auth_headers: TokenFactory, ids: Ids, role: Role, scope: str
     ) -> None:

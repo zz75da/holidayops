@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "holidayops_bo.accounts",
     "holidayops_bo.ops",
     "holidayops_bo.dashboard",
+    "holidayops_bo.requests",
 ]
 
 MIDDLEWARE = [

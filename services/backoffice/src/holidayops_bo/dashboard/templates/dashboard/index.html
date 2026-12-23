@@ -19,12 +19,12 @@
     <thead><tr><th scope="col">Received</th><th scope="col">Camp</th><th scope="col">Category</th><th scope="col">Lowest confidence</th></tr></thead>
     <tbody>
     {% for r in pending_requests %}
-      <tr><td>{{ r.created_at|date:"j M H:i" }}</td><td>{{ r.camp.code|default:"unassigned" }}</td>
+      <tr><td><a href="{% url 'requests:detail' r.id %}">{{ r.created_at|date:"j M H:i" }}</a></td><td>{{ r.camp.code|default:"unassigned" }}</td>
           <td>{{ r.category }}</td><td>{{ r.min_confidence|default:"–" }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="hint">The validation screen arrives in phase 2.</p>
+  <p><a href="{% url 'requests:list' %}">Open the Requests screen</a></p>
   {% else %}<p>Nothing to validate.</p>{% endif %}
 </section>
 {% endif %}
