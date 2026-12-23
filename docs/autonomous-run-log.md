@@ -163,11 +163,11 @@ at least every hour.
   Schemathesis 4.36.5 (MIT; deps permissive, hypothesis MPL-2.0) in the dev group.
 - 06:08 — Contract test green after documenting error responses (validation log #61); full
   suite 1179 passed (memory guard tripped once, 2 min + `drop-docker-cache`, retry passed).
-- 06:15 — Disk: C: free 155 → 137 GB during the run. Cause: Docker Desktop's data disk
+- 06:14 — Disk: C: free 155 → 137 GB during the run. Cause: Docker Desktop's data disk
   (`docker_data.vhdx`, 26 GB, grows with test-DB runs and does not shrink by itself) and the
   WSL distro disk (8 GB). No download involved; far above the 25 GB stop line. Not compacted
   (system-level operation, owner's call).
-- 06:27 — CI green on 6100a83 (all jobs). Test DB down, Docker Desktop stopped
+- 06:17 — CI green on 6100a83 (all jobs). Test DB down, Docker Desktop stopped
   (`docker desktop stop`: quitting the window left its backend restarting WSL), `wsl --shutdown`,
-  memory check OK. Run closed early (~1 h before the limit): the rest of Package 2 is cut off
+  memory check OK. Run closed early (~1 h 15 before the limit): the rest of Package 2 is cut off
   in the brief, and guessing those gates would be the less conservative choice.

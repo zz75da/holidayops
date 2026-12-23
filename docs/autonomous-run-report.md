@@ -89,7 +89,7 @@ first rather than spreading the time thin.
   types, tests on PostgreSQL 16, E2E, images); also green on 71c05a9. 0e3b246 had a red tests
   job (fixed in 71c05a9, validation log #60).
 - End state: test DB stopped, Docker Desktop stopped, WSL shut down, 4.1 GB RAM free; C: 136 GB
-  free (155 GB at start; Docker's data disk grew, see the run log, 06:15).
+  free (155 GB at start; Docker's data disk grew, see the run log, 06:14).
 
 ## Open questions for the owner
 
