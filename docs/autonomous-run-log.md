@@ -329,3 +329,25 @@ at least every hour.
   only) with a test.
 - 09:48 — **Progress (hourly)**: P3 complete against the brief, P4 done, deep-gate fixes in.
   Next: push, re-run Deep gates, then P5 screenshots.
+- 10:02 — **P5 MLflow capture**: `evaluation/tools/mlflow_screenshot.py` (local server, compare view of
+  the 4 screened dev runs, server tree stopped with `taskkill /T`). Alternative: the in-app MLflow
+  page by hand — not reproducible. No listener left on 5000 (checked).
+- 10:03 — **P5 core stack**: the brief says "start only the core stack"; the E2E suite runs the API
+  in-process on the Django live server and needs only the test PostgreSQL, so I started that (lighter
+  than `core`). Docker Desktop started for it (it had been stopped at 09:31).
+- 10:06 — **P5 screens**: two capture tests added (validation, R015 cleared, task held until the guest
+  confirms, Finance 403) reusing the role tests' flows. E2E 47/47.
+- 10:08 — **Found by the screenshots**: list shows `2026-12-2309:04` and tab `Needsreview`. Fixed with
+  a test written first. Memory guard tripped once on `test-db` (1.2 GB free): cache dropped, waited
+  2 min, retry passed.
+- 10:13 — **Found by the full local suite (contract fuzzer)**: NUL camp code on `POST /v1/dossiers`
+  -> PostgreSQL DataError -> 500. Pre-existing. Fixed with a `/v1` router dependency (422, value never
+  echoed); alternatives: a validator on each schema (misses query strings and future routes) or a
+  middleware (would need its own error format). Tests first (red, then green).
+- 10:17 — Full suite on the test DB: 1284 passed, 0 skipped; mypy strict 108 files; ruff clean.
+- 10:21 — E2E re-run for the corrected list screenshot: 47/47.
+- 10:23 — **Docker disk report**: `docker system df` before = after (images 12.63 GB, build cache
+  657.8 MB). Project label is `safariops` (images built before the rename). Pruned dangling images
+  of `safariops`, `holidayops`, `holidayops-test` only: 0 B reclaimed (none dangling; the two project
+  images are used by the stopped core containers). Build cache not pruned: its records carry no
+  Compose label, so I cannot prove it is this project's (hard limit). Docker stopped, `wsl --shutdown`.

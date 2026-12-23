@@ -50,6 +50,7 @@ shipped).
 | Database unreachable | 503 + `Retry-After`, fixed message, no driver text or stack trace | `tests/unit/test_faults.py` (mutation-checked: without the handler the test sees a 500) |
 | Database connection lost | pool pre-ping replaces it; never a 500 | `tests/integration/test_faults.py` |
 | Oversized body | 413 before the body is read (declared and chunked) | `test_http_hardening.py`, `test_faults.py` |
+| NUL byte in a query string or JSON body | 422 before any route touches PostgreSQL (which refuses NUL in text: was a 500); the value is never echoed | `test_nul_bytes.py`, `test_api_dossiers.py`, contract test |
 | Malformed body | 422 naming the field | `test_faults.py`, Schemathesis |
 | LLM unreachable, invalid JSON, context window full | failed outcome with its reason; one re-ask for invalid JSON only; truncated prompts refused, never trusted; nothing invented | `test_faults.py`, extractor and LLM client tests |
 | Unexpected server error | generic 500 (API: no debug; Django: `DEBUG` off, plain error page) | `test_faults.py` leak checks |

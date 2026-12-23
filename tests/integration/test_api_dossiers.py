@@ -193,3 +193,14 @@ def test_unknown_ids_are_404(client: TestClient, auth_headers: TokenFactory) -> 
         ).status_code
         == 404
     )
+
+
+def test_nul_byte_in_a_dossier_is_refused_not_a_500(
+    client: TestClient, auth_headers: TokenFactory
+) -> None:
+    """Found by the contract fuzzer: a NUL camp code reached PostgreSQL (DataError, 500)."""
+    body = new_dossier()
+    body["segments"][0]["camp_code"] = "\x00"
+    r = client.post("/v1/dossiers", json=body, headers=auth_headers(Role.RESERVATIONS))
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"] == ["body", "segments", 0, "camp_code"]

@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
@@ -12,6 +12,7 @@ from holidayops_api.db import make_engine, make_session_factory
 from holidayops_api.routers import dossiers, purchasing, requests, stats, system, tasks
 from holidayops_api.schemas import ERROR_RESPONSES
 from holidayops_api.security.http import RequestSizeLimit, SecurityHeaders
+from holidayops_api.security.input import reject_nul_bytes
 from holidayops_core.domain.config import current
 
 # Every business route is versioned (ADR 024); only the health probes and the OpenAPI pages
@@ -56,7 +57,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
 
     app.add_exception_handler(OperationalError, database_unavailable)
     app.include_router(system.health_router)
-    v1 = APIRouter(prefix=API_V1)
+    # NUL bytes get a 422 before any route touches the database (PostgreSQL text refuses them).
+    v1 = APIRouter(prefix=API_V1, dependencies=[Depends(reject_nul_bytes)])
     for module in (system, requests, dossiers, tasks, stats, purchasing):
         v1.include_router(module.router, responses=ERROR_RESPONSES)
     app.include_router(v1)
