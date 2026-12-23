@@ -15,6 +15,38 @@
       }
     }
   },
+  "llama3.2:3b": {
+    "dev": {
+      "live_emails": 10,
+      "memory": {
+        "max_commit_share": 0.376,
+        "min_free_ram_gb": 2.82,
+        "readings": 12
+      },
+      "prompt_version": "2026-12-22.6",
+      "vram": {
+        "gpu_share": 1.0,
+        "size_gb": 2.32,
+        "vram_gb": 2.32
+      }
+    }
+  },
+  "nuextract:latest": {
+    "dev": {
+      "live_emails": 2,
+      "memory": {
+        "max_commit_share": 0.385,
+        "min_free_ram_gb": 2.21,
+        "readings": 12
+      },
+      "prompt_version": "2026-12-22.6",
+      "vram": {
+        "gpu_share": 0.739,
+        "size_gb": 3.14,
+        "vram_gb": 2.32
+      }
+    }
+  },
   "phi4-mini:3.8b-q4_K_M": {
     "dev": {
       "live_emails": 10,
@@ -42,6 +74,22 @@
         "gpu_share": 0.692,
         "size_gb": 3.38,
         "vram_gb": 2.34
+      }
+    }
+  },
+  "qwen3:1.7b": {
+    "dev": {
+      "live_emails": 10,
+      "memory": {
+        "max_commit_share": 0.369,
+        "min_free_ram_gb": 2.62,
+        "readings": 12
+      },
+      "prompt_version": "2026-12-22.6",
+      "vram": {
+        "gpu_share": 1.0,
+        "size_gb": 1.47,
+        "vram_gb": 1.47
       }
     }
   },

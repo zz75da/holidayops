@@ -272,10 +272,41 @@ at least every hour.
   before import (network rule). Trackio storage redirected from the user profile into the repo.
 - 08:48 — **Progress**: P3 complete locally (977 unit tests, core 98 %, mypy/ruff/maintainability
   green); committing and pushing. Next: CI check of 95632b8, then P4 (model comparison).
-- 08:55 — **Finding (my regression)**: CI and Deep gates on 95632b8 failed: `/src/` in
+- 08:52 — **Finding (my regression)**: CI and Deep gates on 95632b8 failed: `/src/` in
   `.gitignore` made hatchling build empty wheels for the API and back office. Alternatives:
   keep the ignore and set `ignore-vcs` per package (touches 3 build configs), or stage
   mutmut elsewhere (mutmut needs a top-level `src/`). Decision: remove the line (CI-only copy
   on a throwaway runner), add a regression test, validation log #66.
-- 08:58 — **Progress (hourly)**: P3 committed (1c1a3f3) and pushed; CI fix in progress. Next:
+- 08:53 — **Progress (hourly)**: P3 committed (1c1a3f3) and pushed; CI fix in progress. Next:
   confirm CI green, then P4.
+- 08:54 — **P4 start.** Docker Desktop stopped, `wsl --shutdown`, test DB down before any
+  model run. Licence check without downloading weights (Ollama registry manifest + licence
+  blob): `nuextract` (3.8B, 2.18 GB) Apache-2.0; `qwen3:1.7b` Apache-2.0; `llama3.2:3b` Llama
+  3.2 Community License. **Finding**: the Ollama `nuextract` template renders only user and
+  assistant messages, so the frozen prompt `.6` system message is dropped; tested anyway
+  under `.6` as the brief requires (no prompt change), expected to fail.
+- 08:55 — **Decision (pre-registered before any candidate result)**: baseline = champion
+  replayed offline on the same 10 dev emails (97.5 % fields, 100 % health and allergy
+  recall). A candidate qualifies for full dev + OOD only if dev-smoke field accuracy AND
+  health recall are both within 5 points of the baseline. Alternative: field accuracy only;
+  rejected because allergies are health data and the critical metric. Champion unchanged
+  whatever the result. Reports in `evaluation/reports/model-comparison/<model>/`.
+- 09:01 — **qwen3:1.7b smoke**: 83.8 % fields (−13.7 points), health and allergy recall
+  100 %, 0 invalid JSON, p50 4.6 s / p95 7.9 s, 1.47 GB VRAM. Does not qualify (field gap
+  > 5 points). **Blocked**: `ollama rm` is denied by the settings deny list; not worked
+  around (no API delete). Non-qualifying models downloaded in this run are left for the
+  owner to remove (listed in the run report).
+- 09:07 — **llama3.2:3b smoke**: 78.8 % fields (−18.7 points), health and allergy recall
+  100 %, 10 % invalid JSON, p50 5.0 s / p95 7.9 s, 2.32 GB VRAM. Does not qualify.
+- 09:23 — **NuExtract smoke**: guard tripped twice at model load (exit 3; free RAM < 2 GB);
+  after the 2-minute waits (WSL already down) the third attempt completed: 35 % fields, 0 %
+  health recall, 90 % invalid JSON, 74 % on GPU, p50 38 s. Does not qualify.
+- 09:24 — **Decision**: no candidate within 5 points: no full dev + OOD run, no challenger
+  registered, champion unchanged. Cassettes and smoke reports committed as evidence;
+  `evaluation/reports/model-comparison/README.md`, model card section. Models left installed
+  for the owner (removal blocked): qwen3:1.7b, llama3.2:3b, nuextract:latest.
+- 09:25 — **Finding (Deep gates on 9465e72)**: mutation now runs and passes; two real issues:
+  (1) the 50-user load test hit a 500: concurrent `PUT /v1/purchasing/lead-times` race on
+  `uq_diet_lead_time_camp_id` (select-then-insert); (2) Lighthouse's login script failed on
+  the second URL. CI (fast gates) green on 9465e72 except dependency review (known: graph
+  disabled).

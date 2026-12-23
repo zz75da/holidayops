@@ -64,6 +64,13 @@ null on most of them.
 Compared models on the same prompt: `phi4-mini:3.8b-q4_K_M` 80.8 % dev fields (category always
 null), `gemma4:e2b` 91.2 % on a 10-email smoke against 97.5 % for qwen3 on the same emails.
 
+## Other models screened
+
+Under prompt `.6` on 10 dev emails (23 December 2026): qwen3:1.7b 83.8 % fields,
+llama3.2:3b 78.8 %, NuExtract 35.0 % (its template drops the system prompt), against 97.5 %
+for the champion on the same emails. None came within 5 points, so none was run on full
+dev + OOD. Details: [model comparison](../evaluation/reports/model-comparison/README.md).
+
 ## Known limitations
 
 - **Missed allergies.** OOD ood-009, a severe tree-nut allergy in a chatty Italian email, was
