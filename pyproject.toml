@@ -110,9 +110,20 @@ only_mutate = [
     "packages/holidayops_core/src/holidayops_core/extraction/health_cues.py",
     "packages/holidayops_core/src/holidayops_core/extraction/enrichment.py",
 ]
-pytest_add_cli_args_test_selection = ["tests/unit/"]
+# The unit tests of those modules (no database, no infra scripts).
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_rules.py",
+    "tests/unit/test_impact_rules.py",
+    "tests/unit/test_policy.py",
+    "tests/permissions/test_matrix_doc.py",
+    "tests/unit/test_alignment.py",
+    "tests/unit/test_health_filter.py",
+    "tests/unit/test_health_cues.py",
+    "tests/unit/test_enrichment.py",
+    "tests/unit/test_allergen_synonyms_off.py",
+]
 pytest_add_cli_args = ["-p", "no:cacheprovider", "-m", "not integration", "-x", "-q"]
-also_copy = ["conftest.py", "tests/", "domain/", "evaluation/"]
+also_copy = ["conftest.py", "tests/", "domain/", "evaluation/", "docs/"]
 mutants_dir = ".mutants"
 
 [tool.bandit]
