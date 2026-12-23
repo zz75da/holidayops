@@ -3,6 +3,7 @@
 All business writes from the back-office go through here: Django never writes to `ops`.
 """
 
+import re
 import uuid
 from typing import Any
 
@@ -14,6 +15,8 @@ from holidayops_bo.accounts.models import User
 
 # Version of the business API this client speaks (ADR 024); paths below are relative to it.
 API_PREFIX = "/v1"
+# Rule finding codes (R001..R022): the only values allowed as a path segment from a form.
+FINDING_CODE = re.compile(r"R\d{3}")
 
 
 class ApiError(Exception):
@@ -88,6 +91,10 @@ class ApiClient:
         return result
 
     def clear_finding(self, request_id: uuid.UUID, code: str, reason: str) -> dict[str, Any]:
+        # The code comes from a posted form and becomes part of the API path: accept only a
+        # rule code, so "../" or "/" can never steer the call elsewhere (CodeQL py/partial-ssrf).
+        if FINDING_CODE.fullmatch(code) is None:
+            raise ValueError("unknown finding code")
         path = f"/requests/{request_id}/findings/{code}/clear"
         result: dict[str, Any] = self._request("POST", path, json={"reason": reason})
         return result

@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 import pytest
 from django.test import Client
 from fastapi.testclient import TestClient
@@ -194,6 +195,35 @@ def test_r015_must_be_cleared_with_a_reason_before_validation(
     with Session(api_engine) as s:
         stored = s.get(Request, r015_request)
         assert stored is not None and stored.status is RequestStatus.VALIDATED
+
+
+@pytest.mark.parametrize("code", ["../../tasks/00000000-0000-0000-0000-000000000000", "R015/x", ""])
+def test_a_crafted_finding_code_never_reaches_the_api(code: str) -> None:
+    """CodeQL py/partial-ssrf: the posted code is a path segment of the API call."""
+    sent: list[Any] = []
+
+    def handler(request: Any) -> Any:
+        sent.append(request)
+        raise AssertionError("no request may be sent")
+
+    http = httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(handler))
+    api = ApiClient(User(username="nobody"), http=http)
+    with pytest.raises(ValueError, match="finding code"):
+        api.clear_finding(uuid.uuid4(), code, "a reason long enough")
+    assert sent == []
+
+
+def test_the_screen_refuses_a_crafted_finding_code(
+    make_user: UserFactory, screen_api: TestClient, r015_request: uuid.UUID
+) -> None:
+    client = _client(make_user, Role.RESERVATIONS)
+    r = client.post(
+        f"/requests/{r015_request}/clear",
+        {"code": "../../tasks/x", "reason": "Forwarded footer, not an instruction."},
+        follow=True,
+    )
+    html = r.content.decode()
+    assert "Unknown finding code." in html and "cleared" not in html
 
 
 def test_correct_then_validate(

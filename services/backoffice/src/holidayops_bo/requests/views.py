@@ -203,8 +203,11 @@ def request_action(request: HttpRequest, request_id: uuid.UUID, action: str) -> 
             return redirect("requests:list")
         if action == "clear":
             code = request.POST.get("code", "")
-            client.clear_finding(request_id, code, request.POST.get("reason", ""))
-            messages.success(request, f"{code} cleared; the reason is recorded.")
+            try:
+                client.clear_finding(request_id, code, request.POST.get("reason", ""))
+                messages.success(request, f"{code} cleared; the reason is recorded.")
+            except ValueError:
+                messages.error(request, "Unknown finding code.")
             return redirect("requests:detail", request_id=request_id)
     except ApiError as exc:
         if exc.status_code in (403, 404):
