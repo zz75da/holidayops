@@ -2,13 +2,16 @@
 
 Starts the MLflow UI on 127.0.0.1 against the local store (``tracking-sync`` first), opens
 the comparison of the runs under one report folder, saves a PNG and always stops the server.
-Needs the ``tracking`` and ``e2e`` groups and a local Google Chrome:
+The server is the full mlflow, run isolated and pinned with ``uvx`` (``tracking.MLFLOW_UI_TOOL``,
+outside uv.lock, ADR 027); the ``tracking`` group only holds the mlflow-skinny client. Needs the
+``tracking`` and ``e2e`` groups, ``uvx`` on PATH and a local Google Chrome:
 
     uv run --frozen --group tracking --group e2e python evaluation/tools/mlflow_screenshot.py
 """
 
 import argparse
 import json
+import shutil
 import subprocess  # nosec B404 -- one fixed local command, see _server
 import sys
 import time
@@ -26,11 +29,15 @@ PREFIX = "evaluation/reports/model-comparison/"
 
 
 def _server() -> subprocess.Popen[bytes]:
+    uvx = shutil.which("uvx")
+    if uvx is None:
+        raise SystemExit("uvx not found on PATH (it ships with uv)")
     # Fixed argument list, no shell, no user input (ruff S603 / bandit B603 do not apply).
     return subprocess.Popen(  # noqa: S603  # nosec B603
         [
-            sys.executable,
-            *("-m", "mlflow", "server", "--host", "127.0.0.1", "--port", str(PORT)),
+            uvx,
+            *("--from", tracking.MLFLOW_UI_TOOL, "mlflow", "server"),
+            *("--host", "127.0.0.1", "--port", str(PORT)),
             *("--workers", "1", "--backend-store-uri", tracking.tracking_uri()),
             *("--default-artifact-root", tracking.artifact_root()),
         ]
@@ -54,7 +61,7 @@ def _stop(server: subprocess.Popen[bytes]) -> None:
         server.kill()
 
 
-def _wait(timeout_s: float = 90) -> None:
+def _wait(timeout_s: float = 300) -> None:  # first uvx run installs mlflow
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         try:

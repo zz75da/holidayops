@@ -5,6 +5,10 @@ COMPOSE := docker compose --env-file .env -f docker-compose.yml
 TEST_COMPOSE := docker compose -f docker-compose.test.yml
 PROFILES ?= core
 ALL_PROFILES := --profile core --profile ai --profile data --profile mocks
+# Local tracking tools, isolated and pinned outside uv.lock (ADR 027; same pins as tasks.ps1).
+MLFLOW_TOOL := mlflow==3.19.0
+TRACKIO_TOOL := trackio==0.47.1
+HF_HUB_TOOL := huggingface-hub==2.8.0
 
 .PHONY: help init-env keys install up down ps logs seed demo-requests test-db test-db-down test test-unit e2e \
         lint format typecheck check secrets-scan zoho-auth zoho-check clean disk gen-emails review-sheet \
@@ -76,7 +80,7 @@ load-test:  ## 50 Locust users vs the API on the test DB (run test-db first)
 	uv run --frozen python -m infra.load.run_load
 
 tracking-sync:  ## Log benchmark reports to local MLflow + Trackio (ADR 027)
-	uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking sync
+	uv run --frozen --group tracking --with $(TRACKIO_TOOL) python -m holidayops_core.evaluation.tracking sync
 
 champion:  ## Register qwen3 (prompt .6) as email-extraction@champion
 	uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking champion
@@ -85,13 +89,13 @@ tracking-compare:  ## Comparison table from MLflow (ARGS="--prefix evaluation/re
 	uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking compare $(ARGS)
 
 mlflow-ui:  ## MLflow UI on http://127.0.0.1:5000
-	MLFLOW_DISABLE_TELEMETRY=true DO_NOT_TRACK=1 uv run --frozen --group tracking mlflow ui --backend-store-uri sqlite:///.mlflow/mlflow.db --default-artifact-root ./.mlflow/artifacts --host 127.0.0.1 --port 5000
+	MLFLOW_DISABLE_TELEMETRY=true MLFLOW_DISABLE_AGENT_HINT=1 DO_NOT_TRACK=1 uvx --from $(MLFLOW_TOOL) mlflow ui --backend-store-uri sqlite:///.mlflow/mlflow.db --default-artifact-root ./.mlflow/artifacts --host 127.0.0.1 --port 5000
 
 publish-dashboard:  ## Owner only: Trackio -> private HF Space (ARGS=--dry-run)
-	uv run --frozen --group tracking python -m holidayops_core.evaluation.hf_publish dashboard $(ARGS)
+	uv run --frozen --group tracking --with $(TRACKIO_TOOL) python -m holidayops_core.evaluation.hf_publish dashboard $(ARGS)
 
 publish-eval-dataset:  ## Owner only: synthetic eval sets -> private HF dataset (ARGS=--dry-run)
-	uv run --frozen --group tracking python -m holidayops_core.evaluation.hf_publish eval-dataset $(ARGS)
+	uv run --frozen --group tracking --with $(HF_HUB_TOOL) python -m holidayops_core.evaluation.hf_publish eval-dataset $(ARGS)
 
 lint:
 	uv run ruff check .
@@ -132,7 +136,7 @@ review-sheet:
 # Heavy step; on Windows prefer `.\tasks.ps1 bench-llm` (memory readings before/after).
 bench-llm:
 	uv run python -m holidayops_core.evaluation $(or $(ARGS),bench)
-	-uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking sync  # optional (ADR 027)
+	-uv run --frozen --group tracking --with $(TRACKIO_TOOL) python -m holidayops_core.evaluation.tracking sync  # optional (ADR 027)
 
 demo:
 	@echo "demo arrives in phase 4"

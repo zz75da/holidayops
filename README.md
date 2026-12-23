@@ -210,7 +210,7 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `tracking-sync` | Log every benchmark report not logged yet to local MLflow (`.mlflow/`) and Trackio (`.trackio/`); idempotent, never the test split ([ADR 027](docs/adr/027-experiment-tracking.md)) |
 | `champion` | Register qwen3 (prompt `.6`) as `email-extraction@champion` in the MLflow registry |
 | `tracking-compare --prefix <folder>` | Comparison table of logged runs, read back from MLflow (`--split`, `--out`) |
-| `mlflow-ui`, `trackio-ui` | MLflow UI on http://127.0.0.1:5000, Trackio dashboard on http://127.0.0.1:7860 |
+| `mlflow-ui`, `trackio-ui` | MLflow UI on http://127.0.0.1:5000, Trackio dashboard on http://127.0.0.1:7860. Both run as isolated, pinned tools (`uvx`), outside `uv.lock`: they pull packages with unfixed advisories, so they never enter the project lock, CI or an image ([ADR 027 amendment](docs/adr/027-experiment-tracking.md#amendment-23-december-2026-tools-outside-the-project-lock)); the `tracking` group holds only the `mlflow-skinny` client |
 | `publish-dashboard [--dry-run]`, `publish-eval-dataset [--dry-run]` | Owner only: Trackio project to a private HF Space, synthetic dev/validation/OOD/adversarial sets to a private HF dataset. Reads `HF_TOKEN`, `HF_TRACKIO_SPACE`, `HF_DATASET_REPO` from `.env`, refuses without the token, never prints it |
 | `demo` | Phase 4 |
 
@@ -330,7 +330,8 @@ Highlights:
   HTMX action writing through the real FastAPI app.
 
 CI (GitHub Actions, every action pinned by commit SHA): gitleaks over the full history, a
-security job (lock-file check, pip-audit on the hashed, locked dependencies, bandit with
+security job (lock-file check, pip-audit on every locked package — all dependency groups and
+extras, with a coverage check against `uv.lock` and a canary that must fail — bandit with
 justified exclusions), runtime licences against the policy, hadolint, dependency review,
 ruff + mypy + OpenAPI contract + readiness rubrics, tests against a PostgreSQL 16 service with
 coverage gates (core ≥ 90 %), E2E, Docker image builds, CodeQL. **Maintainability** (ISO
@@ -409,6 +410,12 @@ AI-assisted development: corrections made to generated code are logged in
 [docs/ai-validation-log.md](docs/ai-validation-log.md).
 
 ---
+
+## License
+
+Code: [MIT](LICENSE). Synthetic evaluation dataset (as published by `publish-eval-dataset`):
+CC BY 4.0. Open Food Facts allergen synonyms: ODbL 1.0, with attribution
+([license policy](docs/security/license-policy.md)).
 
 ## Résumé en français
 

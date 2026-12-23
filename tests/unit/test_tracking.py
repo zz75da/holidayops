@@ -437,6 +437,29 @@ def test_missing_optional_group_gives_a_hint() -> None:
         tracking._import("holidayops_no_such_module")
 
 
+def test_missing_trackio_hints_at_the_pinned_overlay(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(name: str) -> None:
+        raise ImportError(name)
+
+    monkeypatch.setattr(tracking.importlib, "import_module", refuse)
+    with pytest.raises(tracking.TrackingError, match=r"--with trackio==\d"):
+        tracking._import("trackio")
+
+
+def test_isolated_tool_pins_match_in_tasks_and_makefile() -> None:
+    """The UI and Trackio run outside uv.lock (ADR 027): one pin, three places, never drifting."""
+    root = Path(__file__).resolve().parents[2]
+    tasks = (root / "tasks.ps1").read_text(encoding="utf-8")
+    make = (root / "Makefile").read_text(encoding="utf-8")
+    for pin in (tracking.MLFLOW_UI_TOOL, *tracking.OVERLAYS.values()):
+        assert f"'{pin}'" in tasks, pin
+        assert f":= {pin}" in make, pin
+    # Full mlflow and Trackio never run from the project environment again.
+    for text in (tasks, make):
+        assert "'tracking', 'mlflow'" not in text and "'tracking', 'trackio'" not in text
+        assert "--group tracking mlflow" not in text and "--group tracking trackio" not in text
+
+
 def test_cli_sync_champion_and_compare_with_fakes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

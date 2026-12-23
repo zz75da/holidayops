@@ -29,7 +29,7 @@ Supply Chain Failures** and **A10 Mishandling of Exceptional Conditions**.
 |---|---|---|
 | Locked, hashed dependency set; installs with `--frozen` | `uv.lock` | `uv lock --check` (merge-ready), every CI job installs frozen |
 | Exact pins for Python dependencies and every GitHub Action by commit SHA | `pyproject.toml`, workflows | `infra/ci/check_pins.py` (CI, merge-ready) |
-| Known vulnerabilities block | pip-audit on the exported lock | CI `security` job, merge-ready |
+| Known vulnerabilities block | pip-audit on every locked package (all groups and extras; export coverage checked against `uv.lock`; canary must fail on a known-vulnerable pin), GitHub dependency review on PRs; tracking tools with unfixed advisories kept out of the lock with a dated review (ADR 027) | CI `security` and `dependency-review` jobs, merge-ready, `tests/unit/test_dependency_audit.py` |
 | New vulnerable or disallowed dependencies on a PR | dependency-review action | CI (needs the dependency graph: owner setting, open risk) |
 | Licences of runtime dependencies | `docs/security/license-policy.md` | CI `licenses` job |
 | Image contents | Trivy (HIGH/CRITICAL with a fix fail) + CycloneDX SBOM per image | nightly "Deep gates" |

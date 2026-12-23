@@ -119,6 +119,8 @@ def test_dry_run_stages_the_dataset_and_sends_nothing(
     for section in ("## Origin and domain", "## Versions", "## Intended use", "## Known limits"):
         assert section in card
     assert "## Licence and attribution" in card
+    assert "\nlicense: cc-by-4.0\n" in card and "CC BY 4.0" in card
+    assert "ODbL" in card  # Open Food Facts synonyms: not in the dataset, own licence
     assert "The test split (kept unseen" in card
     assert not (staging / "data" / "test.jsonl").exists()
     results = json.loads((staging / "results" / "benchmarks.json").read_text(encoding="utf-8"))

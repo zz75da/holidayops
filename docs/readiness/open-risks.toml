@@ -1,4 +1,6 @@
 # Open risks shown in docs/merge-readiness.md. Keep each entry short; remove it when closed.
+# Optional review_by (TOML date): from that day merge-ready lists the risk as blocking until it
+# is re-evaluated and the date moved or the entry removed.
 
 [[risks]]
 risk = "No production monitoring of extraction quality, drift or model staleness (ML Test Score monitoring section)"
@@ -16,16 +18,6 @@ mitigation = "Local-only use on localhost; settings documented"
 action = "Before any exposed deployment: TLS proxy, SESSION/CSRF_COOKIE_SECURE, HSTS"
 
 [[risks]]
-risk = "Dependency review cannot run: the repository's dependency graph is disabled"
-mitigation = "pip-audit blocks known vulnerabilities on every PR; Dependabot config committed"
-action = "Enable Settings > Code security > Dependency graph (repository setting, owner only)"
-
-[[risks]]
-risk = "The repository has no license file"
-mitigation = "License policy assumes a permissive project license"
-action = "Choose a license (e.g. MIT or Apache-2.0) and add LICENSE"
-
-[[risks]]
 risk = "Health data are not encrypted at column level (ADR 023 proposed)"
 mitigation = "Database grants, retention purge, health views per role"
 action = "Decide ADR 023"
@@ -36,6 +28,7 @@ mitigation = "The extraction fails visibly (ok false, reason kept, nothing inven
 action = "Worker phase: durable queue, retry with backoff, dead-letter list on the dashboard"
 
 [[risks]]
-risk = "Optional tracking group pulls orjson 3.13.0 (4 advisories) and pillow 13.0.0 (1 advisory) with no fixed release yet"
-mitigation = "Local-only tooling (ADR 027), not installed in CI or images; it parses only our own report files; ImageMath unused"
-action = "Re-run pip-audit on the tracking group; bump when upstream ships fixes (Dependabot)"
+risk = "Local tracking tools run outside uv.lock carry unfixed advisories: Trackio 0.47.1 -> orjson 3.13.0 (1 critical, 2 high, 1 moderate), full mlflow 3.19.0 -> matplotlib -> pillow 13.0.0 (1 moderate). Dependabot and pip-audit do not see them"
+mitigation = "Removed from the project lock (ADR 027 amended): run only on the owner's machine via pinned uvx / uv run --with, on our own report files and 127.0.0.1; never in CI or an image; ImageMath unused"
+action = "Check the GitHub advisories for orjson and pillow; when a fixed release exists, bump the pins in tracking.py, tasks.ps1 and the Makefile (test keeps them equal); else move review_by"
+review_by = 2027-01-22

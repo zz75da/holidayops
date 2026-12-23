@@ -53,6 +53,14 @@ CHAMPION_ALIAS = "champion"
 CHAMPION_REPORT = REPORTS / "prompt-v6" / "qwen3-live" / "bench-llm.json"
 CHAMPION_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 CHAMPION_SPLIT = "dev"
+# Tools run isolated and pinned outside uv.lock (ADR 027): the full mlflow (UI, server) pulls
+# matplotlib -> pillow and Trackio pulls orjson, both with unfixed advisories. The project lock
+# holds only the mlflow-skinny client. tasks.ps1 and the Makefile carry the same pins (tested).
+MLFLOW_UI_TOOL = "mlflow==3.19.0"  # uvx --from ... mlflow ui / server
+OVERLAYS = {  # uv run --group tracking --with ...
+    "trackio": "trackio==0.47.1",
+    "huggingface_hub": "huggingface-hub==2.8.0",
+}
 IDENTITY_TAGS = ("report", "report_sha256", "model", "split")
 CONFIG_KEYS = (
     "model",
@@ -210,7 +218,8 @@ def _import(name: str) -> ModuleType:
     try:
         return importlib.import_module(name)
     except ImportError as exc:  # optional group not installed
-        hint = "uv run --group tracking python -m holidayops_core.evaluation.tracking ..."
+        overlay = f" --with {OVERLAYS[name]}" if name in OVERLAYS else ""
+        hint = f"uv run --group tracking{overlay} python -m holidayops_core.evaluation.tracking ..."
         raise TrackingError(f"{name} is not installed; run: {hint}") from exc
 
 

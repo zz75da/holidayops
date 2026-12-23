@@ -50,11 +50,9 @@ DENIED = re.compile(
 )
 # Packages checked by hand: name -> reason. Our own workspace packages have no license
 # metadata (the project license is the owner's decision).
-REVIEWED = {
-    "holidayops-api": "this project (workspace package)",
-    "holidayops-backoffice": "this project (workspace package)",
-    "holidayops-core": "this project (workspace package)",
-}
+# Hand-reviewed packages without usable metadata: name -> reason. Empty since the workspace
+# packages declare ``license = "MIT"`` (PEP 639) and ship the LICENSE text.
+REVIEWED: dict[str, str] = {}
 
 
 def _terms(license_field: str) -> list[str]:

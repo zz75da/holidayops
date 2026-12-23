@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "HolidayOps: operations platform for a fictional Australian holiday resort operator (portfolio project)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
 
 [dependency-groups]
@@ -27,9 +29,14 @@ e2e = [
 mutation = [
     "mutmut>=3.10",
 ]
+# Experiment tracking client (ADR 027). mlflow-skinny, not the full mlflow: the full package
+# pulls matplotlib -> pillow, and Trackio pulls orjson, both with unfixed advisories. The MLflow
+# UI and Trackio run as isolated, pinned tools outside this lock (tasks.ps1, Makefile).
+# The SQLite tracking store needs SQLAlchemy and Alembic, already locked for the API.
 tracking = [
-    "mlflow>=3.1",
-    "trackio>=0.2",
+    "mlflow-skinny>=3.19",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14",
 ]
 
 [tool.uv]

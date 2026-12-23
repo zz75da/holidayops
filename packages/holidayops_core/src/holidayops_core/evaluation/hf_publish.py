@@ -159,7 +159,7 @@ def dataset_card(files: Mapping[str, list[dict[str, Any]]]) -> str:
     return f"""---
 language: [en, fr, de, it]
 pretty_name: HolidayOps synthetic booking emails (evaluation)
-license: other
+license: cc-by-4.0
 tags: [synthetic, information-extraction, evaluation]
 configs:
 - config_name: default
@@ -214,7 +214,12 @@ external email set (texts stay local), and anything derived from the Enron corpu
 
 ## Licence and attribution
 
-Licence: to be chosen by the owner before the first publish (`license: other` until then).
+The synthetic emails, gold labels and aggregate results are licensed under
+**CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/): reuse them freely, credit
+"HolidayOps synthetic booking emails". The HolidayOps code is MIT-licensed. The Open Food
+Facts allergen synonyms used by the project are not part of this dataset; they stay under
+the ODbL 1.0 with attribution in the repository
+(`packages/holidayops_core/src/holidayops_core/domain/allergen_synonyms_off.json`).
 Aggregate results on external sets are published with attribution:
 
 {attributions}

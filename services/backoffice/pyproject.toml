@@ -3,6 +3,7 @@ name = "holidayops-backoffice"
 version = "0.1.0"
 description = "HolidayOps internal back-office: authentication, roles, human validation UI"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
 dependencies = [
     "holidayops-core",
     # 5.2 LTS.

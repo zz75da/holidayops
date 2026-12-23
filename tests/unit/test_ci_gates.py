@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import tomllib
 from pathlib import Path
 from types import ModuleType
 
@@ -54,9 +55,23 @@ def test_dual_license_with_an_allowed_option_passes() -> None:
     assert licenses.verdict("pkg", "MIT OR GPL-3.0")[0] == "ok"
 
 
-def test_reviewed_packages_pass_with_their_reason() -> None:
-    state, reason = licenses.verdict("holidayops-core", "UNKNOWN")
-    assert state == "ok" and "this project" in reason
+def test_reviewed_packages_pass_with_their_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(licenses.REVIEWED, "some-lib", "checked by hand: MIT text in the sdist")
+    state, reason = licenses.verdict("some-lib", "UNKNOWN")
+    assert state == "ok" and "checked by hand" in reason
+
+
+def test_workspace_packages_are_mit_and_need_no_exception() -> None:
+    """Dependency review and pip-licenses read MIT from the metadata, not a hand review."""
+    text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert text.startswith("MIT License")
+    for folder in ("packages/holidayops_core", "services/api", "services/backoffice"):
+        project = tomllib.loads((ROOT / folder / "pyproject.toml").read_text(encoding="utf-8"))
+        assert project["project"]["license"] == "MIT", folder
+        assert (ROOT / folder / "LICENSE").read_text(encoding="utf-8") == text, folder
+        name = project["project"]["name"]
+        assert licenses.verdict(name, "MIT") == ("ok", "MIT")
+        assert licenses.verdict(name, "UNKNOWN")[0] == "fail"
 
 
 def test_license_gate_exit_code_and_report(tmp_path: Path) -> None:

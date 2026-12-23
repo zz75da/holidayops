@@ -18,7 +18,7 @@ import sys
 import time
 import tomllib
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -96,7 +96,6 @@ def maintainability_commands() -> list[tuple[str, list[list[str]]]]:
 
 
 def local_commands() -> list[tuple[str, list[list[str]]]]:
-    audit_req = str(ROOT / ".merge-ready-audit.txt")
     lic_json = str(ROOT / ".merge-ready-licenses.json")
     return [
         ("ruff check", [["uv", "run", "--frozen", "ruff", "check", "."]]),
@@ -121,28 +120,10 @@ def local_commands() -> list[tuple[str, list[list[str]]]]:
             [["uv", "run", "--frozen", "python", "infra/ci/check_pins.py"]],
         ),
         (
-            "pip-audit",
+            "pip-audit (all groups and extras, then canary)",
             [
-                [
-                    "uv",
-                    "export",
-                    "--frozen",
-                    "--all-packages",
-                    "--no-emit-workspace",
-                    "-q",
-                    "-o",
-                    audit_req,
-                ],
-                [
-                    "uvx",
-                    "--from",
-                    "pip-audit==2.10.1",
-                    "pip-audit",
-                    "--strict",
-                    "--disable-pip",
-                    "-r",
-                    audit_req,
-                ],
+                ["uv", "run", "--frozen", "python", "infra/ci/dependency_audit.py"],
+                ["uv", "run", "--frozen", "python", "infra/ci/dependency_audit.py", "--canary"],
             ],
         ),
         (
@@ -228,7 +209,7 @@ def run_local(commands: list[tuple[str, list[list[str]]]] | None = None) -> list
                 detail = " / ".join(tail)[:300]
                 break
         gates.append(Gate(name, ok, detail, round(time.monotonic() - start, 1)))
-    for leftover in (".merge-ready-audit.txt", ".merge-ready-licenses.json", MI_JSON):
+    for leftover in (".merge-ready-licenses.json", MI_JSON):
         (ROOT / leftover).unlink(missing_ok=True)
     return gates
 
@@ -344,6 +325,17 @@ def read_ci(sha: str, report: Report) -> None:
         report.notes.append("The latest deep-gates run is for another commit than HEAD.")
 
 
+def overdue_risks(risks: list[dict[str, object]], today: date) -> list[str]:
+    """Risks whose ``review_by`` date has passed: a dated check Dependabot cannot provide
+    (e.g. advisories of tools run outside uv.lock, ADR 027)."""
+    late = []
+    for r in risks:
+        review_by = r.get("review_by")
+        if isinstance(review_by, date) and review_by <= today:
+            late.append(f"open risk past its review date ({review_by.isoformat()}): {r['risk']}")
+    return late
+
+
 def _section(title: str, gates: list[Gate]) -> list[str]:
     if not gates:
         return [f"## {title}", "", "Not run.", ""]
@@ -368,6 +360,7 @@ def render(report: Report, sha: str, generated: str) -> str:
                 f"gate failed: {g.name}" + (f" ({g.detail})" if g.detail else "")
             )
     risks = tomllib.loads((ROOT / "docs/readiness/open-risks.toml").read_text(encoding="utf-8"))
+    report.blocking += overdue_risks(risks["risks"], datetime.now(UTC).date())
     verdict = "READY" if not report.blocking else "NOT READY"
     lines = [
         "# Merge readiness",
@@ -396,10 +389,13 @@ def render(report: Report, sha: str, generated: str) -> str:
         "",
         "## Open risks",
         "",
-        "| Risk | Mitigation | Owner action |",
-        "|---|---|---|",
+        "| Risk | Mitigation | Owner action | Review by |",
+        "|---|---|---|---|",
     ]
-    lines += [f"| {r['risk']} | {r['mitigation']} | {r['action']} |" for r in risks["risks"]]
+    lines += [
+        f"| {r['risk']} | {r['mitigation']} | {r['action']} | {r.get('review_by', '-')} |"
+        for r in risks["risks"]
+    ]
     return "\n".join(lines) + "\n"
 
 

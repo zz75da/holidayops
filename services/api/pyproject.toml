@@ -3,6 +3,7 @@ name = "holidayops-api"
 version = "0.1.0"
 description = "HolidayOps business API: owns the ops schema and all business logic"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
 dependencies = [
     "holidayops-core",
     "fastapi>=0.115",

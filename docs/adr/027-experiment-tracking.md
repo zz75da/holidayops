@@ -1,7 +1,8 @@
 # ADR 027: Local experiment tracking (MLflow, Trackio) and owner-run publishing
 
 **Status:** Accepted (phase 2, autonomous run 3, package 3, 23 December 2026). Runs are
-tagged `provisional` until the owner reviews this setup.
+tagged `provisional` until the owner reviews this setup. **Amended 23 December 2026**
+(owner decision): the tracking tools leave the project lock; see "Amendment" below.
 
 ## Context
 
@@ -79,9 +80,10 @@ are never published.
    included, known limits, licence and attribution. `--dry-run` lists every file and its size. Never: the test split, the
    adversarial hold-out (refused by path before it is opened), any external set (tasksource,
    LLMail-Inject, BIPIA, Bitext) and never the Enron sample. The dataset card says the licence
-   is the owner's choice before the first publish.
-9. **Optional dependency group `tracking`** (mlflow, trackio): CI installs only the dev group,
-   so the fast gates do not grow; the tests use fakes.
+   is CC BY 4.0 (owner decision, 23 December 2026; see the license policy).
+9. **Optional dependency group `tracking`** (since the amendment: `mlflow-skinny` plus the
+   SQLAlchemy and Alembic its SQLite store needs): CI installs only the dev group, so the fast
+   gates do not grow; the tests use fakes. pip-audit still audits the group.
 
 ## Consequences
 
@@ -94,10 +96,51 @@ are never published.
   until the report is fixed and re-synced (the SHA changes, a new run is logged).
 - MLflow's SQLite store is single-user; a shared server would be a new decision.
 
+## Amendment (23 December 2026): tools outside the project lock
+
+**Why.** With the dependency graph enabled, GitHub dependency review failed PR #2 on two
+packages that only the `tracking` group pulled: **orjson 3.13.0** (from Trackio; one critical,
+two high, one moderate advisory) and **pillow 13.0.0** (from the full `mlflow` via matplotlib,
+and from Trackio; one moderate advisory). Neither has a fixed release ("unfixed upstream as of
+3.13.0"; Pillow 13.0.0 is the latest release). pip-audit had not seen them because its export
+skipped every non-default group (ai-validation-log #72). Waiving the advisories in the gates
+was rejected: the gates stay strict with zero exceptions.
+
+**Decision.**
+
+- The project lock keeps only the **`mlflow-skinny`** client (no orjson, pillow, matplotlib or
+  graphene in its tree, checked with `uv tree`). It reads and writes the same SQLite store, so
+  `tracking-sync`, `champion` and `tracking-compare` and the bench-llm post-step keep working
+  (verified: 25 runs found already logged, the champion alias resolves to version 1).
+- The **MLflow UI/server** (full `mlflow`) and **Trackio** run as **isolated, pinned tools**
+  outside `uv.lock`: `uvx --from mlflow==3.19.0 mlflow ui|server` and
+  `uv run --group tracking --with trackio==0.47.1 ...` (`--with huggingface-hub==2.8.0` for the
+  dataset publish). The pins live in `holidayops_core.evaluation.tracking`
+  (`MLFLOW_UI_TOOL`, `OVERLAYS`), `tasks.ps1` and the Makefile; a unit test keeps them equal
+  and checks that neither tool runs from the project environment again.
+- They are local developer tools: never installed in CI or an image, bound to 127.0.0.1, fed
+  only the project's own report files.
+
+**Consequences.**
+
+- Dependency review and pip-audit pass with no exception; a unit test fails if `mlflow` or
+  `trackio` comes back into the `tracking` group.
+- The known advisories now affect only the owner's machine while the tools run. Dependabot
+  and pip-audit cannot see tools outside the lock, so `docs/readiness/open-risks.toml` carries
+  a dated entry (`review_by`): from that date `merge-ready` reports it as blocking until
+  someone checks the orjson and pillow advisories and bumps the pins or moves the date.
+- Pins cover the tool's version only, not its transitive dependencies (`uvx` resolves them at
+  install time, without hashes). Acceptable for a local tool; not acceptable for anything that
+  ships.
+
 ## Alternatives considered
 
 - **MLflow only:** enough locally, but Trackio gives a free, static dashboard the owner can
   publish to a Space without running a server.
+- **Dated exceptions in dependency review and pip-audit** (amendment): would keep a critical
+  advisory in the lock behind a waiver; rejected.
+- **Dropping Trackio or the whole tracking group** (amendment): removes the vulnerable code but
+  also the dashboard and the MLflow UI; isolation keeps both without shipping them.
 - **Weights & Biases / hosted MLflow:** accounts and, past free tiers, cost; rejected.
 - **Logging pyfunc models:** nothing to load (the model is served by Ollama); a JSON model
   configuration is honest and small.

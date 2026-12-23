@@ -32,10 +32,25 @@ counted from the day the issue is known (report, pip-audit, Trivy, Dependabot, C
 | Medium (4.0-6.9) | 30 days |
 | Low (< 4.0) | next planned dependency update (at most 90 days) |
 
-Enforcement: pip-audit fails CI on **any** known vulnerability in the locked dependencies, so
-a vulnerable package cannot be merged; Trivy (nightly and pre-merge) fails on fixable HIGH and
-CRITICAL vulnerabilities in the images; Dependabot opens update PRs weekly. A vulnerability
-without a fix is recorded in `docs/merge-readiness.md` (open risks) with its mitigation.
+Enforcement: pip-audit fails CI on **any** known vulnerability in **every** locked package:
+runtime and every dependency group (`dev`, `e2e`, `mutation`, `tracking`) and extra
+(`infra/ci/dependency_audit.py` first proves the export covers the whole `uv.lock`, and a
+canary step proves pip-audit still fails on a known-vulnerable pin). GitHub dependency review
+fails a PR that adds a vulnerable dependency. Trivy (nightly and pre-merge) fails on fixable
+HIGH and CRITICAL vulnerabilities in the images; Dependabot opens update PRs weekly. A
+vulnerability without a fix is never waived in the gates: the package leaves the lock, or the
+risk is recorded in `docs/readiness/open-risks.toml` with a `review_by` date that makes
+`merge-ready` blocking once it passes.
+
+## Accepted third-party exceptions
+
+| Component | Why it is accepted | Review |
+|---|---|---|
+| Local tracking tools outside `uv.lock` (ADR 027): full `mlflow==3.19.0` (UI, server) and `trackio==0.47.1`, run with pinned `uvx` / `uv run --with` | They pull **orjson 3.13.0** (GHSA-x24x-6cph-g679 critical, GHSA-gxwc-9pfr-x84p and GHSA-8w9h-qcf8-jg86 high, GHSA-xx49-6mph-j9xm moderate) and **pillow 13.0.0** (GHSA-rr9w-vmjp-9cg9 moderate, ImageMath), unfixed upstream as of 2026-12-23. Removed from the project lock so no gate carries an exception; they run only on the owner's machine, bound to 127.0.0.1, on the project's own report files; never in CI or an image. Dependabot and pip-audit cannot see them | dated entry in `docs/readiness/open-risks.toml` (`review_by`) |
+| `text-unidecode` 1.3 (OpenSSF Scorecard 2.2, below the dependency-review warning threshold of 3) | Test-only: `pytest-playwright` -> `python-slugify` -> `text-unidecode`, in the `e2e` group; never installed in an image. No known vulnerability (pip-audit audits it) | with the next Playwright update |
+
+`graphql-relay` (Scorecard 2.8) left the lock with the full `mlflow` package (it came from
+`mlflow` -> `graphene`); nothing at runtime pulled it.
 
 ## Supported versions
 

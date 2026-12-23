@@ -37,6 +37,12 @@ $GeneratedSecrets = @(
     'DEMO_USER_PASSWORD'
 )
 # Rough RAM needs (GB) per profile, used for a warning before `up`.
+# Local experiment-tracking tools, run isolated and pinned outside uv.lock (ADR 027): the full
+# mlflow (UI) and Trackio pull pillow/orjson with unfixed advisories, so they never enter the
+# project lock, CI or an image. Keep in step with holidayops_core.evaluation.tracking (MLFLOW_UI_TOOL, OVERLAYS).
+$MlflowTool = 'mlflow==3.19.0'
+$TrackioTool = 'trackio==0.47.1'
+$HfHubTool = 'huggingface-hub==2.8.0'
 $ProfileRamGb = @{ core = 1.0; ai = 0.5; 'ollama-docker' = 3.0; data = 2.5; mocks = 0.5 }
 $AllProfiles = @('core', 'ai', 'ollama-docker', 'data', 'mocks')
 $ZohoScopes = 'ZohoCRM.users.READ,ZohoCRM.settings.fields.READ,ZohoCRM.modules.contacts.ALL,ZohoCRM.modules.deals.ALL'
@@ -271,14 +277,16 @@ function Invoke-BenchLlm([string[]]$Arguments) {
     if ($code) { throw "Benchmark stopped with exit code $code." }
     # Log the new report to the local MLflow store and Trackio (ADR 027). Optional: a bench
     # never fails because tracking is missing; `tracking-sync` can be run again later.
-    & uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking sync
+    & uv run --frozen --group tracking --with $TrackioTool python -m holidayops_core.evaluation.tracking sync
     if ($LASTEXITCODE) { Write-Warning 'Tracking sync failed: run .\tasks.ps1 tracking-sync later.' }
 }
 
 function Invoke-Publish([string]$What, [string[]]$Arguments) {
     # The token stays in .env: the module reads it there and never prints it. --dry-run sends nothing.
+    # Trackio / huggingface_hub come from a pinned overlay, not from uv.lock (ADR 027).
     Assert-GitIgnored '.env'
-    Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.hf_publish', $What) + $Arguments)
+    $tool = if ($What -eq 'dashboard') { $TrackioTool } else { $HfHubTool }
+    Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', '--with', $tool, 'python', '-m', 'holidayops_core.evaluation.hf_publish', $What) + $Arguments)
 }
 
 # ------------------------------------------------------------------ tasks
@@ -318,7 +326,8 @@ HolidayOps tasks (.\tasks.ps1 <task>):
                           --reload-every N: fresh model process every N live emails (default 20, 0 = never)
     review-sheet          write evaluation/review_sheet.csv (40 emails to grade by hand)
 
-  Experiment tracking (optional `tracking` group; local only, ADR 027)
+  Experiment tracking (optional `tracking` group = mlflow-skinny client; MLflow UI and Trackio run
+  isolated and pinned outside uv.lock; local only, ADR 027)
     tracking-sync         log every benchmark report not logged yet to MLflow (.mlflow/) and Trackio (.trackio/)
     champion              register qwen3 (prompt .6) as email-extraction@champion in the MLflow registry
     tracking-compare --prefix <report folder> [--split dev] [--out file.md]   comparison table read back from MLflow
@@ -596,16 +605,16 @@ function Invoke-Task {
             'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'emails') }
             'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'review-sheet') }
             'bench-llm' { Invoke-BenchLlm $Rest }
-            'tracking-sync' { Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'sync') + $Rest) }
+            'tracking-sync' { Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', '--with', $TrackioTool, 'python', '-m', 'holidayops_core.evaluation.tracking', 'sync') + $Rest) }
             'champion' { Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'champion') }
             'tracking-compare' { Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'compare') + $Rest) }
             'mlflow-ui' {
-                $env:MLFLOW_DISABLE_TELEMETRY = 'true'; $env:DO_NOT_TRACK = '1'
-                Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'mlflow', 'ui', '--backend-store-uri', 'sqlite:///.mlflow/mlflow.db', '--default-artifact-root', './.mlflow/artifacts', '--host', '127.0.0.1', '--port', '5000')
+                $env:MLFLOW_DISABLE_TELEMETRY = 'true'; $env:MLFLOW_DISABLE_AGENT_HINT = '1'; $env:DO_NOT_TRACK = '1'
+                Invoke-Native uvx @('--from', $MlflowTool, 'mlflow', 'ui', '--backend-store-uri', 'sqlite:///.mlflow/mlflow.db', '--default-artifact-root', './.mlflow/artifacts', '--host', '127.0.0.1', '--port', '5000')
             }
             'trackio-ui' {
                 $env:TRACKIO_DIR = (Join-Path $Root '.trackio'); $env:DO_NOT_TRACK = '1'; $env:GRADIO_ANALYTICS_ENABLED = 'False'
-                Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'trackio', 'show', '--project', 'holidayops-email-extraction', '--host', '127.0.0.1')
+                Invoke-Native uvx @('--from', $TrackioTool, 'trackio', 'show', '--project', 'holidayops-email-extraction', '--host', '127.0.0.1')
             }
             'publish-dashboard' { Invoke-Publish 'dashboard' $Rest }
             'publish-eval-dataset' { Invoke-Publish 'eval-dataset' $Rest }
