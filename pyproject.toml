@@ -27,6 +27,10 @@ e2e = [
 mutation = [
     "mutmut>=3.10",
 ]
+tracking = [
+    "mlflow>=3.1",
+    "trackio>=0.2",
+]
 
 [tool.uv]
 package = false

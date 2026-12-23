@@ -56,6 +56,16 @@ split: field accuracy, health recall, grounding (exact / fuzzy / not found), lat
 `reports/baseline-v3/` keeps the first valid live smoke run (prompt `.3`, qwen3, 10 dev emails)
 as evidence; its cassette is in `cassettes/` (tag `baseline-v3`).
 
+## Experiment tracking (ADR 027)
+
+`.\tasks.ps1 tracking-sync` logs every `bench-llm*.json` report to a local MLflow store
+(`.mlflow/`) and Trackio project (`.trackio/`), both gitignored and rebuilt from the reports.
+It is idempotent, tags each run `provisional`, and refuses a report that holds the test split.
+`bench-llm` runs it after each benchmark. `champion` registers qwen3 (prompt `.6`) as
+`email-extraction@champion`; promoting a challenger is the owner's decision (ADR 027).
+`mlflow-ui` (port 5000) and `trackio-ui` show the runs. Publishing to Hugging Face
+(`publish-dashboard`, `publish-eval-dataset`, `--dry-run` first) is run by the owner only.
+
 ## Health post-filter
 
 Small models fill the health list when an email has none. After grounding, a deterministic

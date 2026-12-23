@@ -8,7 +8,8 @@ ALL_PROFILES := --profile core --profile ai --profile data --profile mocks
 
 .PHONY: help init-env keys install up down ps logs seed demo-requests test-db test-db-down test test-unit e2e \
         lint format typecheck check secrets-scan zoho-auth zoho-check clean disk gen-emails review-sheet \
-        bench-llm demo merge-ready load-test
+        bench-llm demo merge-ready load-test tracking-sync champion mlflow-ui \
+        publish-dashboard publish-eval-dataset
 
 help:
 	@echo "init-env keys install | up [PROFILES='core ai'] down ps logs seed"
@@ -74,6 +75,21 @@ merge-ready:  ## Local fast gates + CI/deep gates via gh -> docs/merge-readiness
 load-test:  ## 50 Locust users vs the API on the test DB (run test-db first)
 	uv run --frozen python -m infra.load.run_load
 
+tracking-sync:  ## Log benchmark reports to local MLflow + Trackio (ADR 027)
+	uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking sync
+
+champion:  ## Register qwen3 (prompt .6) as email-extraction@champion
+	uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking champion
+
+mlflow-ui:  ## MLflow UI on http://127.0.0.1:5000
+	MLFLOW_DISABLE_TELEMETRY=true DO_NOT_TRACK=1 uv run --frozen --group tracking mlflow ui --backend-store-uri sqlite:///.mlflow/mlflow.db --default-artifact-root ./.mlflow/artifacts --host 127.0.0.1 --port 5000
+
+publish-dashboard:  ## Owner only: Trackio -> private HF Space (ARGS=--dry-run)
+	uv run --frozen --group tracking python -m holidayops_core.evaluation.hf_publish dashboard $(ARGS)
+
+publish-eval-dataset:  ## Owner only: synthetic eval sets -> private HF dataset (ARGS=--dry-run)
+	uv run --frozen --group tracking python -m holidayops_core.evaluation.hf_publish eval-dataset $(ARGS)
+
 lint:
 	uv run ruff check .
 	uv run ruff format --check .
@@ -113,6 +129,7 @@ review-sheet:
 # Heavy step; on Windows prefer `.\tasks.ps1 bench-llm` (memory readings before/after).
 bench-llm:
 	uv run python -m holidayops_core.evaluation $(or $(ARGS),bench)
+	-uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking sync  # optional (ADR 027)
 
 demo:
 	@echo "demo arrives in phase 4"

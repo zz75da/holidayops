@@ -252,3 +252,23 @@ at least every hour.
   changelog note (not breaking: such values already failed).
 - 08:33 — **Progress**: Package 2 complete locally (all checks green, 1,237 tests, core 98 %);
   committing and pushing. Next: P3 (MLflow, Trackio, HF publishing dry-runs).
+- 08:37 — **Decision**: optional `tracking` dependency group (mlflow 3.19, trackio 0.47) so CI
+  and the fast gates install nothing new. Alternatives: dev group (heavier CI), separate venv
+  (two lock files). Reason: the brief asks for an optional group; tests use injected fakes.
+- 08:40 — **Decision**: the JSON reports stay the source of truth; MLflow/Trackio stores are
+  rebuilt from them (`tracking-sync`, idempotent) and gitignored. Alternative: log only from
+  live bench runs (no backfill, store becomes a second truth). Reason: offline backfill without
+  rerunning any model, never the test split (reports holding it are refused).
+- 08:41 — **Finding/correction**: two committed reports are byte-identical; the first
+  idempotence key (SHA + model) skipped one. Key now report path + SHA + model; store rebuilt.
+- 08:42 — **Decision**: registry versions are model *configurations* (Ollama tag + prompt
+  version, JSON artifact), not pyfunc models: Ollama holds the weights. `champion` = qwen3
+  prompt `.6`; promotion of a `challenger` is documented as a human decision (ADR 027).
+- 08:44 — **Decision**: publish commands read only the HF keys from an env file (`.env` by
+  default, `--env-file` for tests), refuse even a dry run without the token, create private
+  repos. Dataset excludes test split, hold-out (refused by path before opening), external and
+  Enron. My dry-runs used a fake temp env file; the real `.env` was never read. No publish.
+- 08:46 — **Finding**: MLflow 3.19 sends usage telemetry by default; disabled with env vars
+  before import (network rule). Trackio storage redirected from the user profile into the repo.
+- 08:48 — **Progress**: P3 complete locally (977 unit tests, core 98 %, mypy/ruff/maintainability
+  green); committing and pushing. Next: CI check of 95632b8, then P4 (model comparison).

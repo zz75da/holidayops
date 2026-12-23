@@ -28,3 +28,4 @@
 | 024 | [URL versioning of the business API (`/v1`)](024-api-versioning.md) | Accepted (phase 2) |
 | 025 | [A dossier reference counts only when it is recognised (R022)](025-dossier-reference-recognition.md) | Accepted (phase 2) |
 | 026 | [One canonical email text for every quote offset](026-canonical-email-text.md) | Accepted (phase 2) |
+| 027 | [Local experiment tracking (MLflow, Trackio) and owner-run publishing](027-experiment-tracking.md) | Accepted (phase 2, runs provisional) |

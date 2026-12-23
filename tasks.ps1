@@ -269,6 +269,16 @@ function Invoke-BenchLlm([string[]]$Arguments) {
         Invoke-Mem
     }
     if ($code) { throw "Benchmark stopped with exit code $code." }
+    # Log the new report to the local MLflow store and Trackio (ADR 027). Optional: a bench
+    # never fails because tracking is missing; `tracking-sync` can be run again later.
+    & uv run --frozen --group tracking python -m holidayops_core.evaluation.tracking sync
+    if ($LASTEXITCODE) { Write-Warning 'Tracking sync failed: run .\tasks.ps1 tracking-sync later.' }
+}
+
+function Invoke-Publish([string]$What, [string[]]$Arguments) {
+    # The token stays in .env: the module reads it there and never prints it. --dry-run sends nothing.
+    Assert-GitIgnored '.env'
+    Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.hf_publish', $What) + $Arguments)
 }
 
 # ------------------------------------------------------------------ tasks
@@ -307,6 +317,14 @@ HolidayOps tasks (.\tasks.ps1 <task>):
                                bench-llm validate --model <tag>     (add --offline to replay)
                           --reload-every N: fresh model process every N live emails (default 20, 0 = never)
     review-sheet          write evaluation/review_sheet.csv (40 emails to grade by hand)
+
+  Experiment tracking (optional `tracking` group; local only, ADR 027)
+    tracking-sync         log every benchmark report not logged yet to MLflow (.mlflow/) and Trackio (.trackio/)
+    champion              register qwen3 (prompt .6) as email-extraction@champion in the MLflow registry
+    mlflow-ui             MLflow UI on http://127.0.0.1:5000 (Ctrl+C to stop)
+    trackio-ui            Trackio dashboard on http://127.0.0.1:7860 (Ctrl+C to stop)
+    publish-dashboard [--dry-run]     sync the Trackio project to HF_TRACKIO_SPACE (owner only; needs HF_TOKEN in .env)
+    publish-eval-dataset [--dry-run]  upload the synthetic dev/validation/OOD/adversarial sets to HF_DATASET_REPO
 
   Zoho CRM (optional; the local mock is used when ZOHO_* is empty)
     zoho-auth             exchange a Self Client grant code for a refresh token -> .env
@@ -577,6 +595,18 @@ function Invoke-Task {
             'gen-emails' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'emails') }
             'review-sheet' { Invoke-Native uv @('run', 'python', '-m', 'holidayops_core.synthetic', 'review-sheet') }
             'bench-llm' { Invoke-BenchLlm $Rest }
+            'tracking-sync' { Invoke-Native uv (@('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'sync') + $Rest) }
+            'champion' { Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'python', '-m', 'holidayops_core.evaluation.tracking', 'champion') }
+            'mlflow-ui' {
+                $env:MLFLOW_DISABLE_TELEMETRY = 'true'; $env:DO_NOT_TRACK = '1'
+                Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'mlflow', 'ui', '--backend-store-uri', 'sqlite:///.mlflow/mlflow.db', '--default-artifact-root', './.mlflow/artifacts', '--host', '127.0.0.1', '--port', '5000')
+            }
+            'trackio-ui' {
+                $env:TRACKIO_DIR = (Join-Path $Root '.trackio'); $env:DO_NOT_TRACK = '1'; $env:GRADIO_ANALYTICS_ENABLED = 'False'
+                Invoke-Native uv @('run', '--frozen', '--group', 'tracking', 'trackio', 'show', '--project', 'holidayops-email-extraction', '--host', '127.0.0.1')
+            }
+            'publish-dashboard' { Invoke-Publish 'dashboard' $Rest }
+            'publish-eval-dataset' { Invoke-Publish 'eval-dataset' $Rest }
             'demo' { Write-Warning 'demo arrives in phase 4 (Data).' }
             default { Show-Help; throw "Unknown task '$Task'." }
         }

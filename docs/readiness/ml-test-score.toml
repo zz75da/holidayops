@@ -208,8 +208,13 @@ section = "infrastructure"
 id = "I7"
 title = "Serving models can be rolled back"
 status = "manual"
-evidence = ["docs/adr/007-llm-client-and-model-choice.md::OLLAMA_MODEL", ".env.example::OLLAMA_MODEL"]
-note = "Model tag and prompt version are configuration; rollback is a config change, not rehearsed."
+evidence = [
+  "docs/adr/007-llm-client-and-model-choice.md::OLLAMA_MODEL",
+  ".env.example::OLLAMA_MODEL",
+  "docs/adr/027-experiment-tracking.md::champion",
+  "tests/unit/test_tracking.py::test_champion_registers_one_version_and_sets_the_alias",
+]
+note = "Model tag and prompt version are configuration; the MLflow registry keeps each configuration as a version with a champion alias (ADR 027). Rollback = move the alias and OLLAMA_MODEL back; not rehearsed."
 
 [[items]]
 section = "monitoring"

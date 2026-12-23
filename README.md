@@ -206,7 +206,11 @@ Windows: `.\tasks.ps1 <task>`. Linux/macOS/CI: `make <task>` (same names).
 | `drop-docker-cache` | Windows: drop the page cache of Docker Desktop's WSL VM when the guard trips with the test DB running (explicit only) |
 | `merge-ready` | Heavy: every local fast gate, CI and CodeQL for HEAD and a Deep gates run under 24 h (via `gh`) → [docs/merge-readiness.md](docs/merge-readiness.md), READY / NOT READY |
 | `load-test` | Heavy: 50 Locust users against the API (uvicorn) on the test DB (run `test-db` first) → `perf-results/load-test.md`, fails over the [budgets](docs/readiness/performance-budget.md) |
-| `bench-llm [args]` | Heavy: model benchmark on native Ollama (`bench`, `validate`, `--offline` to replay cassettes), memory readings before/after |
+| `bench-llm [args]` | Heavy: model benchmark on native Ollama (`bench`, `validate`, `--offline` to replay cassettes), memory readings before/after; then `tracking-sync` |
+| `tracking-sync` | Log every benchmark report not logged yet to local MLflow (`.mlflow/`) and Trackio (`.trackio/`); idempotent, never the test split ([ADR 027](docs/adr/027-experiment-tracking.md)) |
+| `champion` | Register qwen3 (prompt `.6`) as `email-extraction@champion` in the MLflow registry |
+| `mlflow-ui`, `trackio-ui` | MLflow UI on http://127.0.0.1:5000, Trackio dashboard on http://127.0.0.1:7860 |
+| `publish-dashboard [--dry-run]`, `publish-eval-dataset [--dry-run]` | Owner only: Trackio project to a private HF Space, synthetic dev/validation/OOD/adversarial sets to a private HF dataset. Reads `HF_TOKEN`, `HF_TRACKIO_SPACE`, `HF_DATASET_REPO` from `.env`, refuses without the token, never prints it |
 | `demo` | Phase 4 |
 
 ## Permissions in one paragraph
@@ -352,6 +356,8 @@ in phase 4.
   [EXPLAIN of the top 5 reads](docs/readiness/explain-top5.md).
 - [State of the art and pitfalls](docs/state-of-the-art.md): how the design compares with
   current practice, with sources.
+- Experiment tracking: [ADR 027](docs/adr/027-experiment-tracking.md) (local MLflow and
+  Trackio, registry alias `champion`, challenger promotion, owner-run publishing).
 - [Evaluation](evaluation/README.md): frozen datasets, model benchmark, external negative sets,
   and realistic attack sets (LLMail-Inject, BIPIA, Bitext;
   [licences](evaluation/datasets/external/README.md)).

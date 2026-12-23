@@ -63,3 +63,7 @@ perf-results/
 mutants/
 .merge-ready-*
 /src/
+# Local experiment tracking (rebuilt by tracking sync; ADR 027)
+.mlflow/
+.trackio/
+.hf-staging/

@@ -34,3 +34,8 @@ action = "Decide ADR 023"
 risk = "No ingestion worker yet: when Ollama is down an email is not queued and retried automatically"
 mitigation = "The extraction fails visibly (ok false, reason kept, nothing invented) and every request goes to a human (tests/unit/test_faults.py)"
 action = "Worker phase: durable queue, retry with backoff, dead-letter list on the dashboard"
+
+[[risks]]
+risk = "Optional tracking group pulls orjson 3.13.0 (4 advisories) and pillow 13.0.0 (1 advisory) with no fixed release yet"
+mitigation = "Local-only tooling (ADR 027), not installed in CI or images; it parses only our own report files; ImageMath unused"
+action = "Re-run pip-audit on the tracking group; bump when upstream ships fixes (Dependabot)"
