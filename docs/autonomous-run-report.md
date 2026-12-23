@@ -39,8 +39,8 @@ Reports: [final-benchmark.md](../evaluation/reports/prompt-v6/final-benchmark.md
 Tests: **1159 pass** on PostgreSQL 16 (unit, integration, permissions, back-office), 97 %
 overall, core 98 %. ruff, ruff format and mypy strict are clean.
 
-CI: green on every push it finished (d07ad9d, 9df5045 and their pull-request runs). The run
-for the last push (8b6a5c5) was still in progress when this report was written.
+CI: green on d07ad9d, 9df5045 and 9e85da0 (push and pull-request runs). The run for
+8b6a5c5 was cancelled when the next push superseded it; 9e85da0 contains it.
 
 ## Decisions (details in the run log)
 
