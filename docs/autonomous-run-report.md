@@ -85,7 +85,11 @@ first rather than spreading the time thin.
   strict clean. E2E via `tasks.ps1 e2e`: **45 passed** (44 checks + screenshot capture).
 - Memory guard: tripped once (`test`, 0.8 GB free with Docker's VM at 4.9 GB); 2 min wait +
   `drop-docker-cache`, retry passed. No other trip.
-- CI: see the last line of this section (filled at the end of the run).
+- CI: **all jobs green on 6100a83** (gitleaks, dependency audit/SAST/pinned lock, lint and
+  types, tests on PostgreSQL 16, E2E, images); also green on 71c05a9. 0e3b246 had a red tests
+  job (fixed in 71c05a9, validation log #60).
+- End state: test DB stopped, Docker Desktop stopped, WSL shut down, 4.1 GB RAM free; C: 136 GB
+  free (155 GB at start; Docker's data disk grew, see the run log, 06:15).
 
 ## Open questions for the owner
 

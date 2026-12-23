@@ -167,3 +167,7 @@ at least every hour.
   (`docker_data.vhdx`, 26 GB, grows with test-DB runs and does not shrink by itself) and the
   WSL distro disk (8 GB). No download involved; far above the 25 GB stop line. Not compacted
   (system-level operation, owner's call).
+- 06:27 — CI green on 6100a83 (all jobs). Test DB down, Docker Desktop stopped
+  (`docker desktop stop`: quitting the window left its backend restarting WSL), `wsl --shutdown`,
+  memory check OK. Run closed early (~1 h before the limit): the rest of Package 2 is cut off
+  in the brief, and guessing those gates would be the less conservative choice.
