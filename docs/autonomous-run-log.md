@@ -310,3 +310,9 @@ at least every hour.
   `uq_diet_lead_time_camp_id` (select-then-insert); (2) Lighthouse's login script failed on
   the second URL. CI (fast gates) green on 9465e72 except dependency review (known: graph
   disabled).
+- 09:31 — **Guard x3 (test-db)**: 09:27 (1.3 GB free, Docker starting), 09:29 (0.5 GB,
+  vmmemWSL 4.8 GB, after a 2-minute wait), 09:30 (1.4 GB, after `drop-docker-cache`). Per the
+  controls: local test-DB step skipped; Docker stopped and WSL shut down (6.2 GB free).
+  Decision: verify the lead-time race fix in CI, which runs PostgreSQL 16: first a commit
+  with the regression test only (to see CI catch the race), then the fix. Alternative: close
+  Chrome/VS Code to free RAM: refused, not my processes.
